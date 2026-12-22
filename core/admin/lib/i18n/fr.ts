@@ -232,6 +232,7 @@ export const fr: Dictionary = {
     redisCache: 'Cache Redis',
     connected: 'Connecté',
     disconnected: 'Déconnecté',
+    disabled: 'Désactivé',
     search: 'Recherche',
     quickActions: 'Actions rapides',
     createContent: 'Créer du contenu',

@@ -1,12 +1,15 @@
 """One definition of translation freshness for editors and weekly reports."""
 
 import json
+import re
 from typing import Any
 
-from sqlalchemy import Connection, and_, case, func, select
+from sqlalchemy import Connection, Text, and_, case, cast, func, select
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.core_models import Content
+from app.db.models.content_type import ContentType
 from app.db.models.content_version import ContentVersion
 from app.db.models.translation import ContentTranslation, Locale
 
@@ -39,18 +42,71 @@ def version_differences(old: Any, new: Any, path: list[str | int]):
         yield {"path": path, "kind": "replace", "old": old, "new": new}
 
 
+def shared_names(fields: list[dict]) -> tuple[str, ...]:
+    return tuple(sorted(field["name"] for field in fields if field.get("shared")))
+
+
+def translation_progress(definition: dict, original: dict, translated: dict) -> int:
+    names = original.keys() - set(shared_names(definition.get("fields", [])))
+    return int(100 * len(names & translated.keys()) / len(names)) if names else 100
+
+
+async def shared_schema(session: AsyncSession) -> dict[str, tuple[str, ...]]:
+    rows = await session.execute(select(ContentType.name, ContentType.fields))
+    return {kind: names for kind, fields in rows if (names := shared_names(fields))}
+
+
+def translation_fields(value: Any, shared: tuple[str, ...] = ()) -> Any:
+    """Drop inherited fields and block formatting only in the translation view."""
+    if isinstance(value, dict):
+        block = isinstance(value.get("type"), str)
+        return {
+            k: translation_fields(v)
+            for k, v in value.items()
+            if k not in shared and not (block and k == "_design")
+        }
+    if isinstance(value, list):
+        return [translation_fields(item) for item in value]
+    return value
+
+
+def retained_numbers(old: dict, new: dict, translated: dict) -> list[str]:
+    """Flag only a number removed from the source but still visible in that same field."""
+    def numbers(value):
+        return set(re.findall(r"\d+", str(value))) if type(value) in (str, int, float) else set()
+
+    affected = []
+    for change in version_differences(old, new, []):
+        if change["kind"] != "replace":
+            continue
+        value = translated
+        for key in change["path"]:
+            if isinstance(value, dict):
+                value = value.get(key)
+            elif isinstance(value, list) and isinstance(key, int) and key < len(value):
+                value = value[key]
+            else:
+                value = None
+                break
+        if (numbers(change["old"]) - numbers(change["new"])) & numbers(value):
+            affected.append(".".join(map(str, change["path"])))
+    return affected
+
+
 def _sqlite_helpers(connection: Connection) -> None:
     """SQLite stores JSON as text, so compare decoded fields for changed versions."""
     if connection.info.get("translation_helpers"):
         return
 
-    def same_fields(old: str, new: str) -> bool:
-        return (
-            old == new
-            or next(version_differences(json.loads(old), json.loads(new), []), None) is None
-        )
+    def same_fields(old: str, new: str, excluded: str) -> bool:
+        if old == new:
+            return True
+        names = tuple(json.loads(excluded))
+        left = translation_fields(json.loads(old), names)
+        right = translation_fields(json.loads(new), names)
+        return next(version_differences(left, right, []), None) is None
 
-    connection.connection.create_function("mdhaps_same_fields", 2, same_fields)
+    connection.connection.create_function("mdhaps_same_fields", 3, same_fields)
     connection.info["translation_helpers"] = True
 
 
@@ -83,11 +139,22 @@ async def translation_cells(session: AsyncSession):
     if sqlite:
         await (await session.connection()).run_sync(_sqlite_helpers)
 
-    equal = (
-        func.mdhaps_same_fields(ContentVersion.fields, Content.fields)
-        if sqlite
-        else ContentVersion.fields == Content.fields
-    )
+    shared = await shared_schema(session)
+    if sqlite:
+        exclusions = {kind: json.dumps(names) for kind, names in shared.items()}
+        ignored = case(exclusions, value=Content.content_type_id, else_="[]") if shared else "[]"
+        equal = func.mdhaps_same_fields(ContentVersion.fields, Content.fields, ignored)
+    else:
+        def project(column):
+            if shared:
+                cases = {kind: column.op("-")(cast(list(names), ARRAY(Text))) for kind, names in shared.items()}
+                column = case(cases, value=Content.content_type_id, else_=column)
+            return func.mdhaps_translation_fields(column)
+
+        equal = case(
+            (ContentVersion.fields == Content.fields, True),
+            else_=project(ContentVersion.fields) == project(Content.fields),
+        )
     # A new version alone (publication, metadata, revert) is not a text change.
     # Unknown baseline means a manual check, never a fabricated difference.
     cell_state = case(

@@ -4,10 +4,10 @@
 
 Um tema é uma aplicação Next.js com um manifesto `theme.json`. O processo do site serve as páginas. A API lê o manifesto ativo para validar recursos. Escolher um tema no painel altera a configuração. Implante a interface correspondente separadamente e encaminhe o tráfego a ela. O instalador padrão inicia o tema padrão.
 
-| Tema | Local | Porta local | Blocos de página |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010` | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio | `themes/studio` | `3012` | `hero`, `service_grid` |
+| Tema    | Local            | Porta local | Blocos de página                             |
+| ------- | ---------------- | ----------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`      | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`      | `hero`, `service_grid`                       |
 
 Default inclui blog, páginas de conteúdo e busca. Studio é um catálogo de serviços com perfis de especialistas e consultas. Ambos oferecem dez idiomas de interface. Os dicionários fornecem os rótulos e o CMS, o material traduzido. Se a interface mudar de idioma e um artigo continuar no original, confira o [fluxo de tradução](translations.md).
 
@@ -53,8 +53,10 @@ O Studio busca conteúdo a cada solicitação. Na API, aponte `THEME_RUNTIME_URL
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+A opção `--set-source-ru` altera o idioma padrão de todo o site. Use-a apenas na demonstração com originais em russo. Informe o prazo mínimo comum em `minimum_weeks` e o especialista em `specialist`. Para prazos sem número de semanas, traduza `duration`.
 
 Confira `/services/house` e `/specialists/vera`, mude para árabe e teste o formulário de consulta em um ambiente de entrega isolado. Omita `--content` nas próximas importações de perfis para evitar conflitos com endereços existentes.
 

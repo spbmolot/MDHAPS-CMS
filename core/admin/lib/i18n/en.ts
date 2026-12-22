@@ -236,6 +236,7 @@ export const en = {
     redisCache: 'Redis cache',
     connected: 'Connected',
     disconnected: 'Disconnected',
+    disabled: 'Disabled',
     search: 'Search',
     quickActions: 'Quick actions',
     createContent: 'Create content',

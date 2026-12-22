@@ -62,7 +62,7 @@ Operationen aus OpenAPI. Ein Sternchen kennzeichnet erforderliche Abfrageparamet
 | `GET` | `/api/content/{content_type}` | `page, limit, status, tag, locale` |
 | `POST` | `/api/content/{content_type}` | `—` |
 | `DELETE` | `/api/content/{content_type}/{slug}` | `expected_version` |
-| `GET` | `/api/content/{content_type}/{slug}` | `draft_token` |
+| `GET` | `/api/content/{content_type}/{slug}` | `draft_token, studio_locale` |
 | `PUT` | `/api/content/{content_type}/{slug}` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/preview-token` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/publish` | `expected_version` |
@@ -95,6 +95,7 @@ Operationen aus OpenAPI. Ein Sternchen kennzeichnet erforderliche Abfrageparamet
 | `GET` | `/api/fleet/sites/{site_id}/backups` | `—` |
 | `GET` | `/api/forms` | `—` |
 | `POST` | `/api/forms` | `—` |
+| `GET` | `/api/forms/catalog-impact` | `content_id*` |
 | `GET` | `/api/forms/options` | `locale` |
 | `PUT` | `/api/forms/{form_id}` | `—` |
 | `GET` | `/api/geo/locale` | `—` |
@@ -148,10 +149,11 @@ Operationen aus OpenAPI. Ein Sternchen kennzeichnet erforderliche Abfrageparamet
 | `POST` | `/api/plugins/{slug}/enable` | `—` |
 | `GET` | `/api/plugins/{slug}/settings` | `—` |
 | `PUT` | `/api/plugins/{slug}/settings` | `—` |
-| `GET` | `/api/public/forms/{slug}` | `locale` |
+| `GET` | `/api/public/forms/{slug}` | `locale, offer, link_service` |
 | `POST` | `/api/public/forms/{slug}/field` | `—` |
 | `POST` | `/api/public/forms/{slug}/submit` | `—` |
 | `POST` | `/api/public/forms/{slug}/view` | `—` |
+| `POST` | `/api/public/studio/services` | `—` |
 | `POST` | `/api/revalidate/all` | `—` |
 | `POST` | `/api/revalidate/content` | `—` |
 | `POST` | `/api/revalidate/path` | `—` |
@@ -224,6 +226,7 @@ Beispiele und Dienstgruppen finden Sie unter [Konfiguration](configuration.md).
 | `DB_POOL_MAX_OVERFLOW` | `int` |
 | `DB_POOL_TIMEOUT_SECONDS` | `float` |
 | `REDIS_URL` | `str` |
+| `SEARCH_ENABLED` | `bool` |
 | `MEILISEARCH_URL` | `str` |
 | `MEILISEARCH_MASTER_KEY` | `str / None` |
 | `MEILISEARCH_REINDEX_TIMEOUT_SECONDS` | `int` |

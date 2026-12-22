@@ -66,7 +66,7 @@ def exercise(temp: Path):
     moved.mkdir()
     copy_files(files(Path(__file__).resolve().parents[2]), source)
     sync(site, source, initial=True)
-    password = secrets.token_urlsafe(16)
+    password = secrets.token_hex(16)
     run(site, "app/db/init_db.py", "--admin-email", "pilot@example.test", "--admin-password", password)
     head = revision(site)
     elapsed(f"Install source, SQLite {head} and administrator")

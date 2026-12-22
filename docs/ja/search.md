@@ -2,7 +2,7 @@
 
 ## キーワード検索を有効にする
 
-API は Meilisearch なしでも動きます。利用できない間は検索が 503 を返し、更新が同期キューにたまります。隔離したローカルサイトではルートでコンテナを起動して稼働状態を確認します。
+`SEARCH_ENABLED=false` の場合、検索要求に対して API は 503 を返します。サービスの死活監視と新しいインデックス作成ジョブの追加を停止し、既存のジョブを一時停止します。検索が有効な状態で Meilisearch に障害が起きると、監視システムが通知し、変更はキューに蓄積されます。プロジェクトのルートでローカルコンテナを起動し、稼働状況を確認します。
 
 ```sh
 docker compose up -d meilisearch
@@ -12,6 +12,7 @@ curl http://127.0.0.1:7710/health
 ホスト上の API では `core/api/.env` に次の設定を追加しプロセスを再起動します。ローカルの Compose はループバックのポートだけを公開します。サーバーでは Meilisearch の認証を設定し、対応する `MEILISEARCH_MASTER_KEY` はサーバーだけに渡してブラウザーからの直接アクセスを遮断します。サイトごとに検索インスタンスを分けます。
 
 ```dotenv
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:7710
 MEILISEARCH_REINDEX_TIMEOUT_SECONDS=300
 ```

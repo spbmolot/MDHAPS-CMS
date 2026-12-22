@@ -2,7 +2,7 @@
 
 ## Stichwortsuche aktivieren
 
-Die API läuft auch ohne Meilisearch. Bei Ausfall des Dienstes liefern Suchanfragen 503 und Aktualisierungen sammeln sich in der Synchronisierungswarteschlange. Starten Sie für eine isolierte lokale Website den Container im Projektstamm und prüfen Sie seinen Zustand.
+Mit `SEARCH_ENABLED=false` liefert die API bei Suchanfragen 503. Sie überspringt Dienstprüfungen und neue Indizierungsaufträge und pausiert bereits vorhandene Aufträge. Fällt Meilisearch bei aktiver Suche aus, meldet die Überwachung den Ausfall und die Warteschlange speichert Änderungen. Starten Sie den lokalen Container im Projektstamm und prüfen Sie seinen Zustand.
 
 ```sh
 docker compose up -d meilisearch
@@ -12,6 +12,7 @@ curl http://127.0.0.1:7710/health
 Läuft die API auf dem Host, ergänzen Sie in `core/api/.env` diese Einstellungen und starten Sie den Prozess neu. Lokales Compose gibt nur einen Loopback-Port frei. Richten Sie auf Servern die Meilisearch-Authentifizierung ein, übergeben Sie den zugehörigen `MEILISEARCH_MASTER_KEY` nur dem Server und sperren Sie direkten Browserzugriff. Nutzen Sie für getrennte Websites eigene Suchinstanzen.
 
 ```dotenv
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:7710
 MEILISEARCH_REINDEX_TIMEOUT_SECONDS=300
 ```

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,7 +45,7 @@ class HealthResponse(BaseModel):
     status: Literal["ok", "degraded", "unavailable"]
     database: Literal["healthy", "degraded"]
     redis: Literal["connected", "disconnected"]
-    meilisearch: Literal["connected", "disconnected"]
+    meilisearch: Literal["connected", "disconnected", "disabled"]
     version: str
     environment: str
     timestamp: datetime
@@ -67,6 +67,10 @@ class ReadinessResponse(BaseModel):
     version: str
     checks: dict[str, bool]
     timestamp: datetime
+
+
+class PublicReadinessResponse(ReadinessResponse):
+    search_enabled: bool
 
 
 async def probe_database(settings: Settings) -> bool:
@@ -110,6 +114,8 @@ async def probe_meilisearch(settings: Settings) -> bool:
     /health of Meilisearch is public (no master key needed) and this probe does
     not block the event loop, unlike the synchronous client in app.core.search.
     """
+    if not settings.search_enabled:
+        return False
     url = f"{settings.meilisearch_url.rstrip('/')}/health"
     try:
         async with httpx.AsyncClient(timeout=CHECK_TIMEOUT_SECONDS) as client:
@@ -150,7 +156,7 @@ async def health_check(settings: SettingsDep) -> HealthResponse:
         status="ok" if database_ok else "degraded",
         database="healthy" if database_ok else "degraded",
         redis="connected" if redis_ok else "disconnected",
-        meilisearch="connected" if meilisearch_ok else "disconnected",
+        meilisearch=("connected" if meilisearch_ok else "disconnected") if settings.search_enabled else "disabled",
         version=__version__,
         environment=settings.environment,
         timestamp=utc_now(),
@@ -173,8 +179,8 @@ async def liveness_check(settings: SettingsDep) -> LivenessResponse:
     )
 
 
-@router.get("/health/ready", response_model=ReadinessResponse)
-async def readiness_check(settings: SettingsDep, response: Response) -> ReadinessResponse:
+@router.get("/health/ready", response_model=PublicReadinessResponse)
+async def readiness_check(settings: SettingsDep, response: Response) -> PublicReadinessResponse:
     """
     Kubernetes readiness probe endpoint
 
@@ -196,8 +202,9 @@ async def readiness_check(settings: SettingsDep, response: Response) -> Readines
     if not ready:
         response.status_code = 503
 
-    return ReadinessResponse(
+    return PublicReadinessResponse(
         status="ready" if ready else "not_ready",
+        search_enabled=settings.search_enabled,
         version=__version__,
         checks=checks,
         timestamp=utc_now(),
@@ -282,6 +289,7 @@ async def operations(settings: SettingsDep, session: AsyncSession = Depends(get_
     return {
         "redis": redis,
         "meilisearch": meili,
+        "search_enabled": settings.search_enabled,
         "last_backup_at": backup,
         "analytics_process": buffer_status(),
         "database_pool": pool.snapshot() if isinstance(pool, MeasuredPool) else None,
@@ -299,5 +307,6 @@ async def retry_operations(session: AsyncSession = Depends(get_session)) -> dict
 
 @router.post("/health/operations/reindex", dependencies=_operations, status_code=202)
 async def schedule_reindex(session: AsyncSession = Depends(get_session)) -> dict:
-    sync_jobs.enqueue(session, "search", action="locales")
+    if not sync_jobs.enqueue(session, "search", action="locales"):
+        raise HTTPException(503, "Search is disabled")
     return {"queued": True}

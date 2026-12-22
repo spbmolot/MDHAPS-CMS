@@ -31,6 +31,7 @@ import {
   totalLabel,
 } from '@/components/LibraryControls';
 import { apiFetch } from '@/lib/api';
+import { catalogWarning } from '@/components/forms/catalogImpact';
 import { useAccess } from '@/lib/access';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { useContentTypes } from '@/lib/contentTypes';
@@ -184,8 +185,8 @@ export default function ContentPage() {
   const handleAction = async (item: Content, action: 'publish' | 'unpublish' | 'delete') => {
     const origin = requestId.current;
     const deleting = action === 'delete';
+    let message = deleting ? t('content.confirmDelete') : '';
     if (deleting) {
-      let message = t('content.confirmDelete');
       if (canVisit('/dependencies')) {
         const l = checkLabels[locale];
         dismissCheck();
@@ -230,8 +231,16 @@ export default function ContentPage() {
           if (!controller.signal.aborted) setCheckingId(undefined);
         }
       }
-      if (origin !== requestId.current || !confirm(message)) return;
     }
+    if (
+      action !== 'publish' &&
+      item.status === 'published' &&
+      ['service', 'specialist'].includes(contentType)
+    ) {
+      const warning = await catalogWarning(item.id, locale);
+      if (warning) message = [message, warning].filter(Boolean).join('\n\n');
+    }
+    if (origin !== requestId.current || (message && !confirm(message))) return;
 
     try {
       const path = `/api/content/${encodeURIComponent(contentType)}/${encodeURIComponent(item.slug)}`;

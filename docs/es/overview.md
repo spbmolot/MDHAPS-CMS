@@ -21,12 +21,12 @@ node start.js
 
 Cuando se solicite, introduce tu propio correo y contraseña de administrador. El instalador crea el entorno Python, instala los paquetes del archivo de bloqueo del espacio de trabajo, prepara la configuración local y aplica las migraciones de la base de datos. Consulta la [guía de automatización](installation.md) para usar `node install.js --yes`, un Redis existente o PostgreSQL. Mantén todos los secretos fuera de Git.
 
-| Servicio | Dirección local |
-| ------------------------------ | ---------------------------------------------- |
-| Administración | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
-| Tema predeterminado | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
-| Estado de la API | [Estado](http://127.0.0.1:8020/api/health) |
-| API interactiva en desarrollo | [OpenAPI](http://127.0.0.1:8020/docs) |
+| Servicio                      | Dirección local                                |
+| ----------------------------- | ---------------------------------------------- |
+| Administración                | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
+| Tema predeterminado           | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| Estado de la API              | [Estado](http://127.0.0.1:8020/api/health)     |
+| API interactiva en desarrollo | [OpenAPI](http://127.0.0.1:8020/docs)          |
 
 ## Por dónde empezar
 
@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Antes de actualizar un sitio existente, [haz una copia de seguridad y ensaya la restauración](recovery.md). La revisión actual del esquema es `026`. El iniciador de desarrollo no configura un servidor web público.
+Antes de actualizar un sitio existente, [haz una copia de seguridad y ensaya la restauración](recovery.md). Al actualizar MDHAPS de `1.0.0` a `1.0.1`, el esquema de la base de datos pasa de la revisión `026` a la `027`. Si solo cambia el estilo de un bloque, el sistema ya no marca la traducción como desactualizada. El iniciador de desarrollo no configura un servidor web público.
 
 ## Comunidad y licencias
 

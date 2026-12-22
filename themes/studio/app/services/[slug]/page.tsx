@@ -31,7 +31,17 @@ export default async function Service({
           <small>{data.fields.duration}</small>
           <h1>{data.fields.title}</h1>
           <p>{data.fields.summary}</p>
-          <ConsultationLink locale={locale} service={data.slug} specialist={specialist?.slug} />
+          <ConsultationLink
+            locale={locale}
+            service={data.slug}
+            specialist={specialist?.slug}
+            shown={{
+              id: data.id,
+              version: data.version,
+              title: data.fields.title,
+              duration: data.fields.duration,
+            }}
+          />
           {specialist && (
             <Link
               className="person"

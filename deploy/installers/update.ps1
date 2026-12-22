@@ -254,7 +254,11 @@ try {
     } finally { Pop-Location }
     Write-Success "Готово"
 
-    $hasSearch = [bool](Get-Service -Name "mdhaps-search" -ErrorAction SilentlyContinue)
+    # An old local service can remain installed after an opt-out or move to a remote provider.
+    $searchFlag = (Read-EnvValue "SEARCH_ENABLED").Trim().Trim('"').Trim("'")
+    $hasSearch = ($searchFlag -notmatch '^(false|f|no|n|off|0)$') -and
+        ((Read-EnvValue "MEILISEARCH_URL") -like 'http://127.0.0.1:*') -and
+        [bool](Get-Service -Name "mdhaps-search" -ErrorAction SilentlyContinue)
     if ($hasSearch) {
         # индекс заполняется из уже обновлённой базы
         Write-Step "Поиск..."
@@ -307,4 +311,4 @@ Write-Host ""
 Write-Success "Обновление завершено"
 if ($backupFile) { Write-Info "Бэкап перед обновлением: $backupFile" }
 if ($sourceCopy) { Write-Info "Предыдущий код: $sourceCopy" }
-if (-not $hasSearch) { Write-Info "Поиск не установлен; включить: $installDir\deploy\installers\setup-search.ps1" }
+if (-not $hasSearch) { Write-Info "Локальный поиск пропущен. Настроить: $installDir\deploy\installers\setup-search.ps1" }

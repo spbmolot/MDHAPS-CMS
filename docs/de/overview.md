@@ -21,12 +21,12 @@ node start.js
 
 Geben Sie auf Aufforderung Ihre eigene E-Mail-Adresse und Ihr Passwort für das Administratorkonto ein. Der Installer erstellt die Python-Umgebung, installiert Pakete gemäß dem Lockfile des Workspace, richtet die lokale Konfiguration ein und führt Datenbankmigrationen aus. Für `node install.js --yes`, ein bestehendes Redis oder PostgreSQL nutzen Sie die [Anleitung zur Automatisierung](installation.md). Halten Sie alle Geheimnisse aus Git heraus.
 
-| Dienst | Lokale Adresse |
-| ------------------------------ | ---------------------------------------------- |
-| Verwaltung | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
-| Standard-Theme | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
-| API-Zustand | [Statusprüfung](http://127.0.0.1:8020/api/health) |
-| Interaktive API in der Entwicklung | [OpenAPI](http://127.0.0.1:8020/docs) |
+| Dienst                             | Lokale Adresse                                    |
+| ---------------------------------- | ------------------------------------------------- |
+| Verwaltung                         | [http://127.0.0.1:3011](http://127.0.0.1:3011)    |
+| Standard-Theme                     | [http://127.0.0.1:3010](http://127.0.0.1:3010)    |
+| API-Zustand                        | [Statusprüfung](http://127.0.0.1:8020/api/health) |
+| Interaktive API in der Entwicklung | [OpenAPI](http://127.0.0.1:8020/docs)             |
 
 ## Erste Schritte
 
@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Die aktuelle Schemarevision ist `026`. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
+Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Das Update von MDHAPS `1.0.0` auf `1.0.1` hebt das Datenbankschema von Revision `026` auf `027` an. Ändert sich nur die Gestaltung eines Blocks, gilt die Übersetzung nicht mehr als veraltet. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
 
 ## Community und Lizenzierung
 

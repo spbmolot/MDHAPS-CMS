@@ -34,6 +34,7 @@ export interface ScalarItem {
 }
 
 export interface FieldDefinition {
+  shared?: boolean | null;
   name: string;
   type: FieldType;
   label: string;

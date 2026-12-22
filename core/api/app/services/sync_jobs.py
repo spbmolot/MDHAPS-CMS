@@ -45,7 +45,15 @@ async def _lease_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
-def enqueue(session: AsyncSession, channel: str, **payload) -> str:
+def enabled_channels() -> tuple[str, ...]:
+    """Configuration, never the outcome of the most recent network probe."""
+    active = {"search": get_settings().search_enabled, "theme": theme_enabled()}
+    return tuple(channel for channel in CHANNELS if active[channel])
+
+
+def enqueue(session: AsyncSession, channel: str, **payload) -> str | None:
+    if channel not in enabled_channels():
+        return None
     job = SyncJob(id=str(uuid4()), channel=channel, payload=payload)
     session.add(job)
     return job.id
@@ -64,7 +72,7 @@ def enqueue_content(
     if theme_enabled():
         jobs.append(enqueue(session, "theme", action="content", content_type=content["content_type_id"],
                             slug=content["slug"], previous_slug=previous_slug))
-    return jobs
+    return [job for job in jobs if job is not None]
 
 
 async def _dispatch(job: SyncJob, followers: list[SyncJob]) -> revalidation.RevalidationResult | None:
@@ -116,7 +124,8 @@ async def _claim(job_id: str) -> SyncJob | None:
         try:
             claim = (
                 update(SyncJob)
-                .where(SyncJob.id == job_id, SyncJob.due_at <= utc_now())
+                .where(SyncJob.id == job_id, SyncJob.due_at <= utc_now(),
+                       SyncJob.channel.in_(enabled_channels()))
                 .values(active_channel=case((SyncJob.channel == "search", "search"), else_=None), lease_id=str(uuid4()),
                         due_at=_deadline())
                 .returning(SyncJob)
@@ -240,6 +249,8 @@ async def _complete(job: SyncJob, error: str | None, followers: list[SyncJob]) -
 @asynccontextmanager
 async def rebuild_lease(content_type: str | None) -> AsyncIterator[None]:
     """CLI and background rebuilds must use the same single-writer lock."""
+    if not get_settings().search_enabled:
+        raise RuntimeError("Search is disabled (SEARCH_ENABLED=false)")
     if search.write_guard.get() is not None:
         yield
         return
@@ -301,9 +312,9 @@ async def _deliver_owned(
     return result if await _complete(job, error, followers) else None
 
 
-async def deliver_background(*job_ids: str) -> None:
+async def deliver_background(*job_ids: str | None) -> None:
     for start in range(0, len(job_ids), THEME_CONCURRENCY):
-        chunk = job_ids[start:start + THEME_CONCURRENCY]
+        chunk = [i for i in job_ids[start:start + THEME_CONCURRENCY] if i is not None]
         for result in await asyncio.gather(*(deliver(i) for i in chunk), return_exceptions=True):
             if isinstance(result, Exception):
                 logger.error("Synchronization worker interrupted", error=type(result).__name__)
@@ -341,6 +352,9 @@ async def _followers(job: SyncJob, limit: int) -> list[SyncJob]:
 
 
 async def process_due(channel: str, limit: int = SEARCH_BATCH_SIZE) -> int:
+    # Retain pending work from an earlier configuration for when it is enabled again.
+    if channel not in enabled_channels():
+        return 0
     async with get_session_context() as session:
         if channel == "search" and await session.scalar(
             select(SyncJob.id).where(SyncJob.active_channel == "search", SyncJob.due_at > utc_now())
@@ -384,7 +398,8 @@ async def worker(channel: str) -> None:
 async def retry_failed(session: AsyncSession) -> int:
     retry = await session.execute(
         update(SyncJob)
-        .where(SyncJob.lease_id.is_(None), SyncJob.last_error.is_not(None))
+        .where(SyncJob.lease_id.is_(None), SyncJob.last_error.is_not(None),
+               SyncJob.channel.in_(enabled_channels()))
         .values(due_at=utc_now())
     )
     return retry.rowcount
@@ -400,6 +415,7 @@ async def status(session: AsyncSession) -> dict:
         )).one()
         since = normalize_datetime_to_utc(oldest)
         result[channel] = {
+            "enabled": channel in enabled_channels(),
             "pending": count, "retrying": attempted, "running": active,
             "oldest_seconds": max(0, int((now - since).total_seconds())) if since else 0,
         }

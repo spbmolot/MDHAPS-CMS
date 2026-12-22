@@ -391,7 +391,7 @@ def test_studio_uses_published_localized_choices_and_rechecks_them(api):
         assert response.status_code == 201, response.text
         return response.json()["id"]
 
-    add("specialist", "vera", "Вера")
+    vera_id = add("specialist", "vera", "Вера")
     add("specialist", "hidden", "Hidden", status="draft")
     service = add("service", "house", "Дом", specialist="vera")
     other = add("service", "loft", "Лофт", specialist="hidden")
@@ -433,12 +433,176 @@ def test_studio_uses_published_localized_choices_and_rechecks_them(api):
     assert saved["fields"][0]["options"] == [services["options"][0]]
     assert saved["values"] == {"offer": "house", "staff": "vera"}
     assert stats(api)["submissions"] == 1
+    check = FORMS + "/catalog-impact?content_id="
+    assert client.get(check + vera_id).status_code == 401
+    assert client.get(check + vera_id, headers=admin).json() == {"affected": 1}
+    assert client.get(check + service, headers=admin).json() == {"affected": 0}
     assert client.post("/api/content/specialist/vera/unpublish", headers=admin).status_code == 200
     assert client.get(PUBLIC).json()["fields"][1]["options"] == []
+    assert client.get(FORMS, headers=admin).json()["blocked_forms"] == [form["id"]]
     path = FORMS + "/" + form["id"]
     blocked = client.put(path, headers=admin, json=dict(required, version=1))
     assert blocked.status_code == 422 and blocked.json()["detail"]["kind"] == "specialist"
     assert stats(api)["published"] and stats(api)["version"] == 1
+    assert client.post("/api/content/specialist/vera/publish", headers=admin).status_code == 200
+    assert client.get(PUBLIC).json()["fields"][1]["options"][0]["value"] == "vera"
+    assert client.get(FORMS, headers=admin).json()["blocked_forms"] == []
+    add("specialist", "ilya", "Илья")
+    assert client.get(check + vera_id, headers=admin).json() == {"affected": 0}
+    assert client.post("/api/content/specialist/vera/unpublish", headers=admin).status_code == 200
+    assert client.get(PUBLIC).json()["fields"][1]["options"][0]["value"] == "ilya"
     assert client.put(
         path, headers=admin, json=dict(required, version=1, published=False)
     ).is_success
+
+
+def test_offer_survives_a_later_edit_but_cannot_move_between_choices(api):
+    client, admin = api
+    create_locale(client, admin, "ru", "Russian", "Русский", is_default=True)
+    create_locale(client, admin, "en", "English", "English")
+    create_type(
+        client,
+        admin,
+        {
+            "name": "service",
+            "label": "Service",
+            "fields": [
+                {"name": "title", "type": "text", "label": "Title"},
+                {"name": "duration", "type": "text", "label": "Duration"},
+            ],
+        },
+    )
+    path = "/api/content/service"
+    for slug in ("house", "interior"):
+        response = client.post(
+            path,
+            headers=admin,
+            json={
+                "slug": slug,
+                "status": "published",
+                "fields": {"title": slug, "duration": "от 12 недель"},
+            },
+        )
+        assert response.status_code == 201, response.text
+    translation = "/api/i18n/content/service/house/translations"
+    assert (
+        client.post(
+            translation,
+            headers=admin,
+            json={
+                "locale_code": "en",
+                "status": "published",
+                "fields": {"title": "House", "duration": "From 12 weeks"},
+            },
+        ).status_code
+        == 201
+    )
+    create(api, definition(field("project", "service")))
+
+    def options(**query):
+        result = client.get(PUBLIC, params={"locale": "en", **query})
+        assert result.status_code == 200, result.text
+        return [option["offer"] for option in result.json()["fields"][0]["options"]]
+
+    assert client.get(PUBLIC, params={"link_service": ""}).json()["fields"] == []
+    assert options(link_service="absent") == []
+    assert len(options(link_service="house")) == 1
+    initial, _ = options()
+    legacy = visitor(client)
+    legacy["values"] = {"project": "house"}
+    assert send(client, legacy).status_code == 201
+    assert "offer" not in client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]
+    assert initial["duration"] == "From 12 weeks" and initial["translation_version"] == 1
+    data = visitor(client)
+    data["values"] = {"project": "house"}
+    data["offers"] = {"project": {"current": initial["token"]}}
+    # Editing the translation after the tab opened must not rewrite the submitted offer.
+    assert (
+        client.put(
+            translation + "/en",
+            headers=admin,
+            json={"fields": {"title": "New house", "duration": "From 16 weeks"}},
+        ).status_code
+        == 200
+    )
+    assert send(client, data).status_code == 201
+    saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]
+    assert saved["options"] == [{"value": "house", "label": {"en": "House"}}]
+    assert saved["offer"] == {k: v for k, v in initial.items() if k != "token"}
+    assert "token" not in json.dumps(saved)
+    # If the offer changed between the detail page and the form, keep both.
+    changed, interior = options(offer=initial["token"])
+    assert changed["previous"] == initial and changed["duration"] == "From 16 weeks"
+    assert "previous" not in interior
+    assert "previous" not in options(offer="not-a-valid-offer")[0]
+    data = visitor(client)
+    data["values"] = {"project": "house"}
+    for bad in (
+        {},
+        {"current": "invalid"},
+        {"current": interior["token"]},
+        {"current": changed["token"], "previous": interior["token"]},
+    ):
+        data["offers"] = {"project": bad} if bad else {}
+        assert send(client, data).status_code == 409
+    data["offers"] = {"project": {"current": changed["token"], "previous": initial["token"]}}
+    assert send(client, data).status_code == 201
+    saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]["offer"]
+    assert saved["previous"]["duration"] == "From 12 weeks"
+    assert saved["duration"] == "From 16 weeks" and saved["translation_version"] == 2
+    # The current publication status is still checked against the live catalog.
+    data = visitor(client)
+    data.update(values={"project": "house"}, offers={"project": {"current": changed["token"]}})
+    assert client.post(path + "/house/unpublish", headers=admin).status_code == 200
+    assert send(client, data).status_code == 422
+
+
+def test_studio_keeps_the_french_offer_across_a_source_change(api):
+    from tests.test_studio_shared import STUDIO
+
+    client, admin = api
+    schema = json.loads((STUDIO / "site.json").read_text("utf8"))["types"]["service"]
+    create_type(client, admin, {"name": "service", **schema})
+    create_locale(client, admin, "fr", "French", "Français")
+    fields = {"title": "Дом", "summary": "Проект", "specialist": "vera", "minimum_weeks": 12}
+    path = "/api/content/service"
+    assert (
+        client.post(
+            path, headers=admin, json={"slug": "house", "fields": fields, "status": "published"}
+        ).status_code
+        == 201
+    )
+    tr = client.post(
+        "/api/i18n/content/service/house/translations",
+        headers=admin,
+        json={
+            "locale_code": "fr",
+            "status": "published",
+            "fields": {"title": "Maison", "summary": "Projet"},
+        },
+    )
+    assert tr.status_code == 201, tr.text
+    create(api, definition(field("service", "service")))
+
+    def page():
+        return client.get(path + "/house?studio_locale=fr").json()["fields"]["duration"]
+
+    def form(**kwargs):
+        result = client.get(PUBLIC, params={"locale": "fr", **kwargs})
+        return result.json()["fields"][0]["options"][0]["offer"]
+
+    before = form()
+    assert page() == before["duration"] == "À partir de 12 semaines"
+    data = visitor(client, locale="fr")
+    data.update(values={"service": "house"}, offers={"service": {"current": before["token"]}})
+    assert client.put(
+        path + "/house", headers=admin, json={"fields": {"minimum_weeks": 16}}
+    ).is_success
+    after = form(offer=before["token"])
+    assert page() == after["duration"] == "À partir de 16 semaines"
+    assert after["previous"] == before
+    assert send(client, data).status_code == 201
+    saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]["offer"]
+    assert saved["duration"] == "À partir de 12 semaines" and saved["version"] == 1
+    assert saved["translation_version"] == 1
+    assert after["version"] == 2 and after["translation_version"] == 1

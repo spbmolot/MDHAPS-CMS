@@ -250,6 +250,7 @@ def _site_env(path: Path, ports: dict[str, int]) -> str:
             "JWT_SECRET_KEY": secrets.token_hex(32),
             "DATABASE_URL": "sqlite+aiosqlite:///../../data/site.db",
             "REDIS_URL": "redis://127.0.0.1:9/0?socket_connect_timeout=0.1",
+            "SEARCH_ENABLED": "false",
             "MEILISEARCH_URL": "http://127.0.0.1:9",
             "PLUGIN_HOST_SECRET": secrets.token_hex(32),
             "REVALIDATE_SECRET": secrets.token_hex(32),

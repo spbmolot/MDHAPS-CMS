@@ -41,9 +41,16 @@ export type Form = FormInput & {
   submissions: number;
   counts: Partial<Record<Status, number>>;
 };
-export type Catalog = { forms: Form[]; available_channels: Channel[] };
+export type Catalog = { forms: Form[]; blocked_forms?: string[]; available_channels: Channel[] };
 export const statuses = ['new', 'in_progress', 'won', 'lost', 'spam'] as const;
 export type Status = (typeof statuses)[number];
+type Offer = {
+  title: string;
+  duration: string;
+  version: number;
+  translation_version: number | null;
+  previous?: Offer;
+};
 export type Lead = {
   id: string;
   form_id: string;
@@ -56,7 +63,7 @@ export type Lead = {
   form_version: number;
   consent_at: string;
   values: Record<string, string>;
-  fields: Field[];
+  fields: (Field & { offer?: Offer })[];
   files: { id: string; key: string; name: string; size: number }[];
   deliveries: { channel: Channel; status: 'pending' | 'sent' | 'failed'; attempts: number }[];
   history: { at: string; actor_id: string | null; status: Status; note: string }[];

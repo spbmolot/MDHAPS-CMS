@@ -1,6 +1,10 @@
 import type { Locale } from './schema';
 
 const en = {
+  offerDuration: 'Duration',
+  previousOffer: 'On the service page',
+  noChoices: 'Booking is temporarily unavailable. A required field has no choices.',
+  contact: 'Contact us',
   consultation: 'Request a consultation',
   required: 'Required fields',
   missing: 'Please complete this field.',
@@ -31,6 +35,10 @@ const en = {
 export const copy: Record<Locale, typeof en> = {
   en,
   ru: {
+    offerDuration: 'Срок',
+    previousOffer: 'На странице услуги',
+    noChoices: 'Запись временно недоступна. Для обязательного поля пока нет вариантов.',
+    contact: 'Связаться с нами',
     consultation: 'Записаться на консультацию',
     required: 'Обязательные поля',
     missing: 'Заполните это поле.',
@@ -58,6 +66,11 @@ export const copy: Record<Locale, typeof en> = {
     review: 'Проверьте данные и вложения и повторите отправку.',
   },
   de: {
+    offerDuration: 'Dauer',
+    previousOffer: 'Auf der Leistungsseite',
+    noChoices:
+      'Die Buchung ist vorübergehend nicht möglich. Für ein Pflichtfeld fehlen die Optionen.',
+    contact: 'Kontakt aufnehmen',
     consultation: 'Beratung anfragen',
     required: 'Pflichtfelder',
     missing: 'Bitte füllen Sie dieses Feld aus.',
@@ -87,6 +100,11 @@ export const copy: Record<Locale, typeof en> = {
     review: 'Prüfen Sie Ihre Angaben und Anhänge und versuchen Sie es erneut.',
   },
   es: {
+    offerDuration: 'Plazo',
+    previousOffer: 'En la página del servicio',
+    noChoices:
+      'La reserva no está disponible temporalmente. Un campo obligatorio no tiene opciones.',
+    contact: 'Contactar',
     consultation: 'Solicitar una consulta',
     required: 'Campos obligatorios',
     missing: 'Completa este campo.',
@@ -114,6 +132,11 @@ export const copy: Record<Locale, typeof en> = {
     review: 'Revisa los datos y los archivos adjuntos e inténtalo de nuevo.',
   },
   fr: {
+    offerDuration: 'Délai',
+    previousOffer: 'Sur la page de la prestation',
+    noChoices:
+      'La prise de rendez-vous est momentanément indisponible. Un champ obligatoire ne propose aucun choix.',
+    contact: 'Nous contacter',
     consultation: 'Demander une consultation',
     required: 'Champs obligatoires',
     missing: 'Remplissez ce champ.',
@@ -141,6 +164,10 @@ export const copy: Record<Locale, typeof en> = {
     review: 'Vérifiez les champs et les pièces jointes, puis réessayez.',
   },
   pt: {
+    offerDuration: 'Prazo',
+    previousOffer: 'Na página do serviço',
+    noChoices: 'A marcação está temporariamente indisponível. Um campo obrigatório não tem opções.',
+    contact: 'Entre em contato',
     consultation: 'Solicitar uma consulta',
     required: 'Campos obrigatórios',
     missing: 'Preencha este campo.',
@@ -168,6 +195,10 @@ export const copy: Record<Locale, typeof en> = {
     review: 'Verifique os dados e anexos e tente novamente.',
   },
   zh: {
+    offerDuration: '周期',
+    previousOffer: '服务页面上的周期',
+    noChoices: '暂时无法预约。必填字段没有可选项。',
+    contact: '联系我们',
     consultation: '预约咨询',
     required: '必填项',
     missing: '请填写此项。',
@@ -195,6 +226,10 @@ export const copy: Record<Locale, typeof en> = {
     review: '请检查填写的内容和附件后重试。',
   },
   ja: {
+    offerDuration: '期間',
+    previousOffer: 'サービスページでの表示',
+    noChoices: '必須項目に選択肢がないため、現在お申し込みいただけません。',
+    contact: 'お問い合わせ',
     consultation: '相談を申し込む',
     required: '必須項目',
     missing: 'この項目を入力してください。',
@@ -222,6 +257,10 @@ export const copy: Record<Locale, typeof en> = {
     review: '入力内容と添付ファイルを確認してもう一度お試しください。',
   },
   ar: {
+    offerDuration: 'المدة',
+    previousOffer: 'في صفحة الخدمة',
+    noChoices: 'الحجز غير متاح مؤقتًا. لا تتوفر خيارات لأحد الحقول المطلوبة.',
+    contact: 'تواصل معنا',
     consultation: 'احجز استشارة',
     required: 'حقول مطلوبة',
     missing: 'يرجى تعبئة هذا الحقل.',
@@ -249,6 +288,10 @@ export const copy: Record<Locale, typeof en> = {
     review: 'راجع البيانات والمرفقات ثم حاول مجددًا.',
   },
   hi: {
+    offerDuration: 'अवधि',
+    previousOffer: 'सेवा पृष्ठ पर',
+    noChoices: 'फ़िलहाल बुकिंग उपलब्ध नहीं है। एक ज़रूरी फ़ील्ड में कोई विकल्प नहीं है।',
+    contact: 'हमसे संपर्क करें',
     consultation: 'परामर्श बुक करें',
     required: 'अनिवार्य फ़ील्ड',
     missing: 'कृपया यह फ़ील्ड भरें।',

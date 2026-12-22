@@ -53,8 +53,10 @@ Studio fetches content for each request. Point `THEME_RUNTIME_URL` on the API at
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+The `--set-source-ru` flag changes the default language of the entire site. Use it only for the demo with Russian originals. Set the shared minimum in `minimum_weeks` and the specialist in `specialist`. Use translatable `duration` for terms without a week count.
 
 Check `/services/house` and `/specialists/vera`, switch to Arabic and test the consultation form in an isolated delivery environment. Omit `--content` on subsequent profile imports to avoid collisions with existing addresses.
 

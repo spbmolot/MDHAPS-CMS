@@ -230,6 +230,7 @@ export const hi: Dictionary = {
     redisCache: 'Redis कैश',
     connected: 'जुड़ा हुआ',
     disconnected: 'डिस्कनेक्ट',
+    disabled: 'सेटिंग में बंद',
     search: 'खोज',
     quickActions: 'त्वरित क्रियाएँ',
     createContent: 'कंटेंट बनाएँ',

@@ -1,0 +1,15 @@
+{
+  "/": 200,
+  "/ru/home": 200,
+  "/ar/home": 200,
+  "/services/house?lang=fr": 200,
+  "/services/house?lang=ru": 200,
+  "/specialists/vera?lang=ar": 200,
+  "/ar/forms/consultation": 200,
+  "/fr/services/house": 404,
+  "/ru/services/house": 404,
+  "/ar/specialists/vera": 404,
+  "/services/missing": 404,
+  "/xy/home": 404,
+  "/fr/forms/missing": 404
+}

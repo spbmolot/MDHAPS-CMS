@@ -347,6 +347,8 @@ if [ -f "$ENV_FILE" ]; then
     REVALIDATE_SECRET=$(grep -E '^REVALIDATE_SECRET=' "$ENV_FILE" | cut -d= -f2- || true)
     PLUGIN_HOST_SECRET=$(grep -E '^PLUGIN_HOST_SECRET=' "$ENV_FILE" | cut -d= -f2- || true)
     MEILISEARCH_MASTER_KEY=$(grep -E '^MEILISEARCH_MASTER_KEY=' "$ENV_FILE" | cut -d= -f2- || true)
+    PREV_SEARCH_URL=$(grep -E '^MEILISEARCH_URL=' "$ENV_FILE" | tail -1 | cut -d= -f2- || true)
+    PREV_SEARCH_ENABLED=$(grep -E '^SEARCH_ENABLED=' "$ENV_FILE" | tail -1 | cut -d= -f2- || true)
     # подключение к ClickHouse (своему или внешнему) при переустановке сохраняется
     ANALYTICS_ENV=$(grep -E '^(CLICKHOUSE_[A-Z_]+|ANALYTICS_[A-Z_]+)=' "$ENV_FILE" || true)
     # трассировка OpenTelemetry — тоже
@@ -358,7 +360,6 @@ SECRET_KEY=${SECRET_KEY:-$(openssl rand -hex 32)}
 JWT_SECRET_KEY=${JWT_SECRET_KEY:-$(openssl rand -hex 32)}
 REVALIDATE_SECRET=${REVALIDATE_SECRET:-$(openssl rand -hex 32)}
 PLUGIN_HOST_SECRET=${PLUGIN_HOST_SECRET:-$(openssl rand -hex 32)}
-MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-$(openssl rand -hex 32)}
 if [ -n "${ANALYTICS_ENV:-}" ]; then
     ANALYTICS_ENV="# Аналитика посещений (ClickHouse)
 $ANALYTICS_ENV"
@@ -367,12 +368,21 @@ else
 CLICKHOUSE_HOST="
 fi
 if [ "$SEARCH" = "1" ]; then
+    MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-$(openssl rand -hex 32)}
     SEARCH_ENV="# Поиск: служба mdhaps-search (deploy/installers/setup-search.sh)
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:$PORT_SEARCH
 MEILISEARCH_MASTER_KEY=$MEILISEARCH_MASTER_KEY"
+elif [ -n "${PREV_SEARCH_URL:-}" ] && [[ "$PREV_SEARCH_URL" != http://127.0.0.1:* ]]; then
+    # Пропуск локальной службы не меняет конфигурацию внешнего сервера.
+    SEARCH_ENV="SEARCH_ENABLED=${PREV_SEARCH_ENABLED:-true}
+MEILISEARCH_URL=$PREV_SEARCH_URL
+MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-}"
 else
     SEARCH_ENV="# Поиск выключен (/api/search отвечает 503). Включить: sudo bash $INSTALL_DIR/deploy/installers/setup-search.sh
-MEILISEARCH_URL=http://127.0.0.1:$DEFAULT_PORT_SEARCH"
+SEARCH_ENABLED=false
+MEILISEARCH_URL=${PREV_SEARCH_URL:-http://127.0.0.1:$DEFAULT_PORT_SEARCH}
+MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-}"
 fi
 
 install -m 600 /dev/null "$ENV_FILE"

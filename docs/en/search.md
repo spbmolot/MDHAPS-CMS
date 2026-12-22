@@ -2,7 +2,7 @@
 
 ## Enable keyword search
 
-The API can run without Meilisearch. While the service is unavailable, search requests return 503 and updates accumulate in the synchronization queue. For an isolated local site, start the container from the project root and check its health.
+With `SEARCH_ENABLED=false` the API returns 503 for search. It skips probes and new indexing jobs and pauses existing jobs. If search is enabled but Meilisearch fails, monitoring still reports the outage and the queue retains changes. Start the local container from the project root and check its health.
 
 ```sh
 docker compose up -d meilisearch
@@ -12,6 +12,7 @@ curl http://127.0.0.1:7710/health
 For an API on the host, add these settings to `core/api/.env` and restart the process. Local Compose exposes only a loopback port. On a server, configure Meilisearch authentication, provide the corresponding `MEILISEARCH_MASTER_KEY` only to the server and block direct browser access. Use separate search instances for separate sites.
 
 ```dotenv
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:7710
 MEILISEARCH_REINDEX_TIMEOUT_SECONDS=300
 ```

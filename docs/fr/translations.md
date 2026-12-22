@@ -12,13 +12,15 @@ Dans `/settings/locales`, activez les langues et choisissez la langue par défau
 
 ## Lire la matrice
 
-| État | Action |
-| ----------- | ------------------------------------------------------------- |
-| `missing` | Créer une traduction dans la langue cible. |
-| `unknown` | Historique source incomplet. Comparer manuellement l’intégralité du texte. |
-| `stale` | Examiner les différences enregistrées et actualiser cette traduction. |
-| `draft` | Terminer les modifications avant de demander une révision. |
-| `review` | Demander une décision à la personne chargée de la révision. |
-| `published` | Confirmer l’URL publique et la source actuelle. |
+| État        | Action                                                                     |
+| ----------- | -------------------------------------------------------------------------- |
+| `missing`   | Créer une traduction dans la langue cible.                                 |
+| `unknown`   | Historique source incomplet. Comparer manuellement l’intégralité du texte. |
+| `stale`     | Examiner les différences enregistrées et actualiser cette traduction.      |
+| `draft`     | Terminer les modifications avant de demander une révision.                 |
+| `review`    | Demander une décision à la personne chargée de la révision.                |
+| `published` | Confirmer l’URL publique et la source actuelle.                            |
 
 La matrice compte les cellules par langue. Chaque page de résultats présente des originaux distincts. En cas de modifications simultanées, rouvrez la dernière traduction et résolvez les différences avant d’enregistrer. Le serveur utilise l’identifiant de révision et la version pour distinguer le remplacement d’une traduction de sa modification. La première requête après redémarrage construit un index des états en mémoire.
+
+Appliquez la migration `027` lors de la mise à jour. La matrice ignore les styles de bloc `_design` et les champs de premier niveau marqués `shared: true`. L’historique conserve toutes les modifications. Si le texte traduit contient encore un ancien nombre, corrigez-le ou confirmez l’écart. Dans l’API, envoyez `confirm_numbers` avec la valeur actuelle de `expected_source_version`.

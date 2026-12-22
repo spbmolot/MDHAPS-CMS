@@ -12,13 +12,15 @@ Ative os idiomas e escolha o padrão em `/settings/locales`. A interface oferece
 
 ## Como ler a matriz
 
-| Estado | O que fazer |
-| ----------- | ------------------------------------------------------------- |
-| `missing` | Crie uma tradução para o idioma de destino. |
-| `unknown` | O histórico do original está incompleto. Compare o texto inteiro manualmente. |
-| `stale` | Confira as diferenças salvas e atualize a tradução. |
-| `draft` | Conclua a edição antes de solicitar revisão. |
-| `review` | Peça uma decisão ao revisor responsável. |
-| `published` | Confirme a URL pública e o original atual. |
+| Estado      | O que fazer                                                                   |
+| ----------- | ----------------------------------------------------------------------------- |
+| `missing`   | Crie uma tradução para o idioma de destino.                                   |
+| `unknown`   | O histórico do original está incompleto. Compare o texto inteiro manualmente. |
+| `stale`     | Confira as diferenças salvas e atualize a tradução.                           |
+| `draft`     | Conclua a edição antes de solicitar revisão.                                  |
+| `review`    | Peça uma decisão ao revisor responsável.                                      |
+| `published` | Confirme a URL pública e o original atual.                                    |
 
 A matriz conta células de idioma. Cada página de resultados contém originais distintos. Em edições simultâneas, reabra a tradução mais recente e concilie as diferenças antes de salvar. O servidor usa a identidade e a versão da revisão para distinguir uma tradução substituída de uma edição. A primeira solicitação após reiniciar cria um índice de estados na memória.
+
+Ao atualizar, aplique a migração `027`. A matriz ignora os estilos de bloco em `_design` e os campos de primeiro nível com `shared: true`. O histórico mantém todas as alterações. Se a tradução ainda tiver um número antigo, corrija-o ou confirme a diferença. Na API, envie `confirm_numbers` com o valor atual de `expected_source_version`.

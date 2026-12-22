@@ -40,6 +40,7 @@ from app.services.publication import (
     validate_fields_or_422,
 )
 from app.services.search_indexer import content_to_dict
+from app.services.studio import localized_fields
 from app.services.themes import check_page_release
 
 router = APIRouter()
@@ -362,6 +363,7 @@ async def get_content_by_slug(
     content_type: str,
     slug: str,
     draft_token: str | None = Query(None),
+    studio_locale: str | None = Query(None, pattern="^[a-z]{2}$"),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     current_user: TokenData | None = Depends(get_current_user_optional),
@@ -392,7 +394,20 @@ async def get_content_by_slug(
                 detail=f"Content not found: {content_type}/{slug}",
             )
 
-    return content_to_response(content)
+    response = content_to_response(content)
+    if content_type == "service" and studio_locale and not draft_token:
+        translated = await session.scalar(
+            select(ContentTranslation.fields)
+            .join(Locale, Locale.id == ContentTranslation.locale_id)
+            .where(
+                ContentTranslation.content_id == content.id,
+                ContentTranslation.status == "published",
+                Locale.is_active,
+                Locale.code == studio_locale,
+            )
+        )
+        response.fields = localized_fields(content_type, content.fields, translated, studio_locale)
+    return response
 
 
 async def plugins_before_save(

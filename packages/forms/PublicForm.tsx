@@ -9,6 +9,8 @@ import {
   choose,
   initialChoices,
   localized,
+  missingChoices,
+  selectedOffer,
   visibleFields,
   type Locale,
   type Definition,
@@ -24,6 +26,8 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
   const id = useId();
   const [choices, setChoices] = useState(() => initialChoices(form.fields, prefill));
   const fields = visibleFields(form.fields, choices);
+  const blocked = fields.find(missingChoices);
+  const unavailable = form.fields.some((field) => !field.condition && missingChoices(field));
   const paired = new Set<string>();
   let unpaired: string | undefined;
   for (const field of fields) {
@@ -42,6 +46,7 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
   const notice = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (unavailable) return;
     // Next link prefetch and server renders must never count as views.
     // Defer one tick so Strict Mode can cancel its first mount as well.
     const ctrl = new AbortController();
@@ -80,7 +85,7 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
       ctrl.abort();
       clearTimeout(timer);
     };
-  }, [endpoint, locale, form.version, attempt]);
+  }, [endpoint, locale, form.version, attempt, unavailable]);
 
   useEffect(() => {
     if (error?.id) document.getElementById(error.id)?.focus();
@@ -89,10 +94,11 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (sending || sent || !challenge || !('token' in challenge)) return;
+    if (blocked || sending || sent || !challenge || !('token' in challenge)) return;
     const inputs = new FormData(event.currentTarget);
     const body = new FormData();
     const values: Record<string, string> = {};
+    const offers: Record<string, { current: string; previous?: string }> = {};
     for (const field of fields) {
       const key = id + '-' + field.key;
       const raw = inputs.get(key);
@@ -115,6 +121,8 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
       )
         return setError({ id: key, text: labels.phone });
       values[field.key] = value;
+      const offer = selectedOffer(field, value);
+      if (offer) offers[field.key] = { current: offer.token, previous: offer.previous?.token };
     }
     if (!inputs.has('consent'))
       return setError({ id: id + '-consent-check', text: labels.needsConsent });
@@ -127,6 +135,7 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
         consent: true,
         website: inputs.get('website') ?? '',
         values,
+        ...(Object.keys(offers).length ? { offers } : {}),
       })
     );
     setSending(true);
@@ -192,6 +201,19 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
         <strong>{labels.success}</strong>
       </div>
     );
+  const unavailableNotice = blocked && (
+    <div className="mf-unavailable" role="status" data-testid="public-catalog-empty">
+      <strong>{labels.noChoices}</strong>
+      <div>
+        <bdi>{localized(blocked.label, locale)}</bdi> · {labels.empty}
+      </div>
+      {form.canContact && <a href={'/' + locale + '/forms/contact'}>{labels.contact}</a>}
+      <button className="mf-action" type="button" onClick={() => location.reload()}>
+        {labels.reload}
+      </button>
+    </div>
+  );
+  if (unavailable) return <div className="mf-panel">{unavailableNotice}</div>;
   const consent = id + '-consent-check';
   const problem = challenge && 'error' in challenge ? challenge.error : null;
   return (
@@ -208,6 +230,7 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
       }}
       data-testid="public-form"
     >
+      {unavailableNotice}
       <fieldset
         disabled={sending || !challenge}
         className="mf-fields"
@@ -250,82 +273,84 @@ export function PublicForm({ form, locale, prefill = {} }: Props) {
           );
         })}
       </fieldset>
-      <div className="mf-footer">
-        <span className="mf-hint">
-          <span className="mf-star">*</span> {labels.required}
-        </span>
-        <label className="mf-check">
-          <input
-            id={consent}
-            type="checkbox"
-            name="consent"
-            required
-            data-testid="public-consent"
-            aria-invalid={error?.id === consent}
-            aria-describedby={error?.id === consent ? id + '-error' : undefined}
-            disabled={sending || !challenge}
-          />
-          <span>
-            {labels.consent}
-            <span className="mf-star" aria-hidden="true">
-              {' '}
-              *
-            </span>
+      {!blocked && (
+        <div className="mf-footer">
+          <span className="mf-hint">
+            <span className="mf-star">*</span> {labels.required}
           </span>
-        </label>
-        {(problem || error) && (
-          <div
-            ref={notice}
-            id={id + '-error'}
-            tabIndex={-1}
-            className="mf-error"
-            data-testid="public-error"
-            role="alert"
-          >
-            {problem
-              ? labels[problem]
-              : error?.id && error.id !== consent
-                ? labels.review
-                : error?.text}
-          </div>
-        )}
-        <noscript>{labels.unavailable}</noscript>
-        {problem ? (
-          <button
-            className="mf-action"
-            type="button"
-            onClick={() => {
-              if (problem === 'changed') location.reload();
-              else {
-                setChallenge(undefined);
-                setAttempt((value) => value + 1);
-              }
-            }}
-          >
-            {problem === 'changed' ? labels.reload : labels.retry}
-          </button>
-        ) : (
-          <button
-            type="submit"
-            className="mf-action"
-            disabled={sending || !challenge}
-            data-testid="public-submit"
-          >
-            {sending ? labels.sending : localized(form.submit_label, locale) || labels.send}
-            <svg
-              width="21"
-              height="21"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
+          <label className="mf-check">
+            <input
+              id={consent}
+              type="checkbox"
+              name="consent"
+              required
+              data-testid="public-consent"
+              aria-invalid={error?.id === consent}
+              aria-describedby={error?.id === consent ? id + '-error' : undefined}
+              disabled={sending || !challenge}
+            />
+            <span>
+              {labels.consent}
+              <span className="mf-star" aria-hidden="true">
+                {' '}
+                *
+              </span>
+            </span>
+          </label>
+          {(problem || error) && (
+            <div
+              ref={notice}
+              id={id + '-error'}
+              tabIndex={-1}
+              className="mf-error"
+              data-testid="public-error"
+              role="alert"
             >
-              <path d="M3 12h17m-7-7 7 7-7 7" />
-            </svg>
-          </button>
-        )}
-      </div>
+              {problem
+                ? labels[problem]
+                : error?.id && error.id !== consent
+                  ? labels.review
+                  : error?.text}
+            </div>
+          )}
+          <noscript>{labels.unavailable}</noscript>
+          {problem ? (
+            <button
+              className="mf-action"
+              type="button"
+              onClick={() => {
+                if (problem === 'changed') location.reload();
+                else {
+                  setChallenge(undefined);
+                  setAttempt((value) => value + 1);
+                }
+              }}
+            >
+              {problem === 'changed' ? labels.reload : labels.retry}
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="mf-action"
+              disabled={sending || !challenge}
+              data-testid="public-submit"
+            >
+              {sending ? labels.sending : localized(form.submit_label, locale) || labels.send}
+              <svg
+                width="21"
+                height="21"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+              >
+                <path d="M3 12h17m-7-7 7 7-7 7" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
     </form>
   );
 }

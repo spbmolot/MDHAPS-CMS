@@ -24,7 +24,7 @@ const ru = {
   manual: 'Версия оригинала неизвестна. Сверьте перевод вручную.',
   newTranslation: 'Этот перевод ещё не создан.',
   version: 'Версия перевода',
-  current: 'После этой версии перевода поля оригинала не менялись.',
+  current: 'Переводимые поля оригинала не изменились.',
 };
 
 const en: typeof ru = {
@@ -51,7 +51,7 @@ const en: typeof ru = {
   manual: 'The source version is unavailable. Compare the translation manually.',
   newTranslation: 'This translation has not been created yet.',
   version: 'Translation version',
-  current: 'The source fields have not changed since this translation was saved.',
+  current: 'The translatable fields of the source have not changed.',
 };
 
 const de: typeof ru = {
@@ -78,7 +78,7 @@ const de: typeof ru = {
   manual: 'Die Originalversion fehlt. Prüfe die Übersetzung manuell.',
   newTranslation: 'Diese Übersetzung wurde noch nicht erstellt.',
   version: 'Übersetzungsversion',
-  current: 'Die Felder des Originals sind seit der Übersetzung unverändert.',
+  current: 'Die übersetzbaren Felder des Originals sind unverändert.',
 };
 
 const fr: typeof ru = {
@@ -105,7 +105,7 @@ const fr: typeof ru = {
   manual: 'La version source est indisponible. Vérifiez la traduction manuellement.',
   newTranslation: 'Cette traduction reste à créer.',
   version: 'Version de la traduction',
-  current: 'Les champs de la source sont inchangés depuis cette traduction.',
+  current: 'Les champs à traduire de l’original sont inchangés.',
 };
 
 const es: typeof ru = {
@@ -132,7 +132,7 @@ const es: typeof ru = {
   manual: 'La versión original no está disponible. Revisa la traducción manualmente.',
   newTranslation: 'Esta traducción aún no existe.',
   version: 'Versión de la traducción',
-  current: 'Los campos del original no han cambiado desde esta traducción.',
+  current: 'Los campos traducibles del original no han cambiado.',
 };
 
 const pt: typeof ru = {
@@ -159,7 +159,7 @@ const pt: typeof ru = {
   manual: 'A versão original está indisponível. Verifique a tradução manualmente.',
   newTranslation: 'Esta tradução ainda não foi criada.',
   version: 'Versão da tradução',
-  current: 'Os campos do original não mudaram desde esta tradução.',
+  current: 'Os campos traduzíveis do original não mudaram.',
 };
 
 const zh: typeof ru = {
@@ -186,7 +186,7 @@ const zh: typeof ru = {
   manual: '无法获取原文版本，请手动核对翻译。',
   newTranslation: '尚未创建此翻译。',
   version: '翻译版本',
-  current: '保存此翻译后，原文字段未发生更改。',
+  current: '原文中需要翻译的字段没有变化。',
 };
 
 const ja: typeof ru = {
@@ -213,7 +213,7 @@ const ja: typeof ru = {
   manual: '原文のバージョンが不明です。翻訳を手動で確認してください。',
   newTranslation: 'この翻訳はまだ作成されていません。',
   version: '翻訳のバージョン',
-  current: '翻訳の保存後、原文のフィールドに変更はありません。',
+  current: '原文の翻訳対象の項目に変更はありません。',
 };
 
 const ar: typeof ru = {
@@ -240,7 +240,7 @@ const ar: typeof ru = {
   manual: 'إصدار النص الأصلي غير متوفر. راجع الترجمة يدويًا.',
   newTranslation: 'لم تُنشأ هذه الترجمة بعد.',
   version: 'إصدار الترجمة',
-  current: 'لم تتغير حقول النص الأصلي منذ حفظ الترجمة.',
+  current: 'لم تتغيّر الحقول القابلة للترجمة في النص الأصلي.',
 };
 
 const hi: typeof ru = {
@@ -267,7 +267,7 @@ const hi: typeof ru = {
   manual: 'मूल संस्करण उपलब्ध नहीं है। अनुवाद की जाँच खुद करें।',
   newTranslation: 'यह अनुवाद अभी बनाया नहीं गया है।',
   version: 'अनुवाद संस्करण',
-  current: 'इस अनुवाद को सहेजने के बाद से मूल फ़ील्ड नहीं बदले हैं।',
+  current: 'मूल पाठ के अनुवाद योग्य फ़ील्ड नहीं बदले हैं।',
 };
 
 export const centerLabels = { ru, en, de, fr, es, pt, zh, ja, ar, hi } satisfies Record<

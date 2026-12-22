@@ -75,6 +75,15 @@ function application(dir, port) {
   return { cwd, next, port: Number(port) };
 }
 
+function themeEndpoints(theme, port) {
+  // Override both dotenv and shell values after a theme or port switch.
+  const base = 'http://' + host + ':' + port + '/api/';
+  return {
+    THEME_RUNTIME_URL: base + 'theme-runtime',
+    THEME_REVALIDATE_URL: theme === 'studio' ? '' : base + 'revalidate',
+  };
+}
+
 async function start() {
   const flags = process.argv.slice(2);
   if (flags.includes('--help')) {
@@ -138,7 +147,7 @@ async function start() {
     CORS_ORIGINS: origins([admin.port, site.port]),
     ADMIN_ORIGINS: origins([admin.port]),
     APPEARANCE_ORIGINS: origins([site.port]),
-    THEME_REVALIDATE_URL: 'http://' + host + ':' + site.port + '/api/revalidate',
+    ...themeEndpoints(theme, site.port),
   };
   const probe = spawnSync(
     python,
@@ -205,7 +214,11 @@ async function start() {
   console.log('API ' + origin + '/api/health/editorial   Ctrl+C to stop');
 }
 
-start().catch((error) => {
-  console.error(error.message);
-  stop(1);
-});
+if (require.main === module) {
+  start().catch((error) => {
+    console.error(error.message);
+    stop(1);
+  });
+}
+
+module.exports = { themeEndpoints };

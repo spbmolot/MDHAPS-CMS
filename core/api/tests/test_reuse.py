@@ -4,13 +4,15 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from sqlalchemy import event
 
 from app.config import get_settings
 from app.core.datetimes import utc_now
+from app.db.session import get_engine
 from app.services.scheduling import process_due_content
 from scripts.site_bundle import export_site, import_site
 from tests.test_editorial import body
-from tests.test_i18n import create_locale, add_user, bearer, roles
+from tests.test_i18n import add_user, bearer, create_locale, roles
 
 STUDIO = Path(__file__).resolve().parents[3] / "examples" / "studio"
 PAGE = "/api/content/page/home"
@@ -43,6 +45,81 @@ def test_transfer(studio):
         import_site(client, exported, apply=True, content=content)
     assert client.put("/api/themes/active", json={"name": "default"}).status_code == 409
     assert client.get("/api/settings/theme").json()["theme"] == "studio"
+
+
+def test_studio_demo_import_needs_consent_to_switch_default(studio, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(STUDIO.parents[1]))
+    from examples.studio.translations import seed_translations
+
+    client, profile, content = studio
+    import_site(client, profile, apply=True, content=content)
+    create_locale(client, {}, "en", "English", "English", is_default=True)
+    before = client.get("/api/i18n/locales").json()
+    assert seed_translations(client, {}, dry_run=True) == 54
+    assert "--set-source-ru" in capsys.readouterr().out
+    with pytest.raises(ValueError, match="--set-source-ru"):
+        seed_translations(client, {})
+    assert client.get("/api/i18n/locales").json() == before
+    assert client.get("/api/i18n/content/service/house/translations").json()["total"] == 0
+
+    assert seed_translations(client, {}, set_source_ru=True) == 54
+    locales = client.get("/api/i18n/locales").json()
+    assert [row["code"] for row in locales if row["is_default"]] == ["ru"]
+    counts = client.get("/api/i18n/center").json()["counts"]
+    assert counts["missing"] == 0 and counts["published"] == 54
+    assert seed_translations(client, {}) == 0
+
+
+def test_studio_services_batch_public_only_in_one_query(studio):
+    client, profile, content = studio
+    import_site(client, profile, apply=True, content=content)
+    create_locale(client, {}, is_default=True)
+    create_locale(client, {}, "fr", "French", "Français")
+    for slug, status, title in (
+        ("house", "published", "Maison"),
+        ("interior", "draft", "SECRET"),
+        ("site", "published", "SECRET"),
+    ):
+        response = client.post(
+            f"/api/i18n/content/service/{slug}/translations",
+            json={"locale_code": "fr", "fields": {"title": title}, "status": status},
+        )
+        assert response.status_code == 201, response.text
+    assert client.post("/api/content/service/site/unpublish").is_success
+    url = "/api/public/studio/services"
+    slugs = ["interior", "missing", "house", "site", "house", "vera"]
+    # Even the editor must see the same public cards when previewing a page.
+    data = {"slugs": slugs, "locale": "fr"}
+    interior = {"slug": "interior", "title": "Интерьер", "duration": "À partir de 8 semaines"}
+    house = {"slug": "house", "title": "Maison", "duration": "À partir de 12 semaines"}
+    expected = {"items": [interior, None, house, None, house, None]}
+    assert client.post(url, json=data).json() == expected
+
+    headers = client.headers.pop("Authorization")
+    statements = []
+
+    def capture(conn, cursor, statement, *args):
+        if statement.lstrip().upper().startswith("SELECT"):
+            statements.append(statement)
+
+    engine = get_engine(get_settings()).sync_engine
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        assert client.post(url, json=data).json() == expected
+        for count in (3, 12, 48):
+            cards = client.post(url, json={"slugs": [f"test-{i}" for i in range(count)]})
+            assert cards.json() == {"items": [None] * count}
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert len(statements) == 4
+    assert client.post(url, json={"slugs": ["house"]}).json()["items"][0]["title"] == "Загородный дом"
+    assert client.put(
+        "/api/i18n/locales/fr", headers={"Authorization": headers}, json={"is_active": False}
+    ).is_success
+    assert client.post(url, json=data).json()["items"][2]["title"] == "Загородный дом"
+    for invalid in ([], ["../house"], ["a" * 256], ["house"] * 101):
+        assert client.post(url, json={"slugs": invalid}).status_code == 422
+    assert client.post(url, json={**data, "draft_token": "ignored"}).status_code == 422
 
 
 def test_section_snapshots(studio):

@@ -4,10 +4,10 @@
 
 थीम में Next.js ऐप और `theme.json` मैनिफ़ेस्ट होते हैं। साइट प्रक्रिया पृष्ठ परोसती है। API सुविधाएँ जाँचने के लिए सक्रिय मैनिफ़ेस्ट पढ़ता है। एडमिन पैनल में थीम चुनने से कॉन्फ़िगरेशन बदलता है। संबंधित फ़्रंटएंड अलग से तैनात करें और ट्रैफ़िक उसकी ओर भेजें। मानक इंस्टॉलर डिफ़ॉल्ट थीम शुरू करता है।
 
-| थीम | स्थान | स्थानीय पोर्ट | पृष्ठ ब्लॉक |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| थीम     | स्थान            | स्थानीय पोर्ट | पृष्ठ ब्लॉक                                  |
+| ------- | ---------------- | ------------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`        | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`        | `hero`, `service_grid`                       |
 
 Default में ब्लॉग, सामग्री पृष्ठ और खोज हैं। Studio में सेवाओं का कैटलॉग, विशेषज्ञ प्रोफ़ाइल और परामर्श हैं। दोनों के इंटरफ़ेस दस भाषाओं में हैं। इंटरफ़ेस लेबल शब्दकोशों से और अनूदित सामग्री CMS से आती है। इंटरफ़ेस की भाषा बदलने पर भी लेख मूल भाषा में रहे तो [अनुवाद प्रक्रिया](translations.md) जाँचें।
 
@@ -53,8 +53,10 @@ Studio हर अनुरोध पर सामग्री लाता ह�
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+`--set-source-ru` पूरी साइट की डिफ़ॉल्ट भाषा बदलता है। इसे केवल रूसी मूल सामग्री वाली डेमो साइट पर इस्तेमाल करें। सभी भाषाओं के लिए न्यूनतम अवधि `minimum_weeks` में और विशेषज्ञ `specialist` में दर्ज करें। जहाँ अवधि हफ़्तों में नहीं दी जाती, वहाँ अनुवाद योग्य `duration` इस्तेमाल करें।
 
 `/services/house` और `/specialists/vera` जाँचें, अरबी चुनें और अलग डिलीवरी वातावरण में परामर्श फ़ॉर्म आज़माएँ। अगली बार प्रोफ़ाइल आयात करते समय मौजूदा पतों से टकराव रोकने के लिए `--content` हटाएँ।
 

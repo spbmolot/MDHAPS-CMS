@@ -55,6 +55,7 @@ def test_installation_and_maintenance_are_isolated(tmp_path, monkeypatch):
     assert (one / "Caddyfile").read_text().startswith("https://journal.test")
     assert not (two / "Caddyfile").exists()
     env1, env2 = (dotenv_values(site / "core/api/.env") for site in (one, two))
+    assert env1["SEARCH_ENABLED"] == env2["SEARCH_ENABLED"] == "false"
     for key in ("JWT_SECRET_KEY", "SECRET_KEY", "PLUGIN_HOST_SECRET"):
         assert env1[key] != env2[key] and env1[key] != "not-for-children"
     assert "FLEET_DIR" not in env1 and "FLEET_DIR" not in env2

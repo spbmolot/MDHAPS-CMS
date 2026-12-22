@@ -17,11 +17,10 @@ from app.api.content import (
     content_preview_token_allows,
     content_type_definition,
 )
-from app.services.publication import validate_fields_or_422
-from app.services.themes import check_page_release
 from app.config import Settings, get_settings
 from app.core.webhooks import WebhookEvent
 from app.db.core_models import Content
+from app.db.models.content_version import ContentVersion
 from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session
 from app.security.auth import (
@@ -31,8 +30,16 @@ from app.security.auth import (
 )
 from app.services.audit import record_audit, request_ip
 from app.services.events import emit_content_event, emit_webhook_events
+from app.services.publication import validate_fields_or_422
 from app.services.search_indexer import content_types_in_use
 from app.services.sync_jobs import deliver_background, enqueue
+from app.services.themes import check_page_release
+from app.services.translation_state import (
+    retained_numbers,
+    shared_names,
+    translation_fields,
+    translation_progress,
+)
 
 router = APIRouter()
 
@@ -79,6 +86,7 @@ class TranslationCreate(SourceExpectation):
 
 
 class TranslationUpdate(SourceExpectation):
+    confirm_numbers: bool = Field(False, strict=True)
     expected_version: int | None = Field(None, ge=1, strict=True)
     expected_id: str | None = Field(None, min_length=1)
     fields: Optional[dict] = None
@@ -683,9 +691,7 @@ async def create_translation(
     if data.status == "published":
         await check_page_release(session, content_type, fields, slug=content.slug)
     # Calculate progress
-    original_fields = set(content.fields.keys())
-    translated_fields = set(fields)
-    progress = int((len(translated_fields & original_fields) / len(original_fields)) * 100) if original_fields else 100
+    progress = translation_progress(definition, content.fields, fields)
 
     translation = ContentTranslation(
         content_id=content.id,
@@ -775,18 +781,32 @@ async def update_translation(
     before_audit = audit_translation_snapshot(content_type, slug, locale.code, translation)
     if "published" in (translation.status, data.status) and not current_user.can("translations:publish"):
         raise HTTPException(403, "translations:publish required")
-    if data.fields is not None:
-        translation.source_version = content.version
-
     if data.fields is not None or data.status == "published":
         definition = await content_type_definition(session, settings, content_type)
         fields = data.fields if data.fields is not None else translation.fields
         translation.fields = validate_fields_or_422(definition, fields, translation=True)
     if data.fields is not None:
-        # Recalculate progress
-        original_fields = set(content.fields.keys())
-        translated_fields = set(translation.fields)
-        translation.progress = int((len(translated_fields & original_fields) / len(original_fields)) * 100) if original_fields else 100
+        if translation.source_version and translation.source_version != content.version and not (
+            data.confirm_numbers and data.expected_source_version == content.version
+        ):
+            baseline = await session.scalar(select(ContentVersion.fields).where(
+                ContentVersion.content_id == content.id,
+                ContentVersion.version == translation.source_version,
+            ))
+            if baseline is not None:
+                shared = shared_names(definition["fields"])
+                paths = retained_numbers(
+                    translation_fields(baseline, shared),
+                    translation_fields(content.fields, shared),
+                    translation.fields,
+                )
+                if paths:
+                    raise HTTPException(422, detail={
+                        "code": "review_numbers", "fields": paths[:20],
+                        "message": "Review numbers from the previous source before saving.",
+                    })
+        translation.source_version = content.version
+        translation.progress = translation_progress(definition, content.fields, translation.fields)
 
     if data.meta is not None:
         translation.meta = data.meta

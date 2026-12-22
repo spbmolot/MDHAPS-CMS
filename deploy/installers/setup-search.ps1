@@ -99,11 +99,12 @@ if (-not $masterKey) {
     $masterKey = -join ($buffer | ForEach-Object { $_.ToString("x2") })
 }
 $searchUrl = "http://127.0.0.1:$Port"
-$envChanged = ((Read-EnvValue "MEILISEARCH_URL") -ne $searchUrl) -or ((Read-EnvValue "MEILISEARCH_MASTER_KEY") -ne $masterKey)
+$envChanged = ((Read-EnvValue "SEARCH_ENABLED") -ne "true") -or ((Read-EnvValue "MEILISEARCH_URL") -ne $searchUrl) -or ((Read-EnvValue "MEILISEARCH_MASTER_KEY") -ne $masterKey)
 if ($envChanged) {
     # прежние строки поиска (и комментарий к ним) заменяются новыми
-    $lines = @(Get-Content $envPath | Where-Object { $_ -notmatch '^(MEILISEARCH_URL|MEILISEARCH_MASTER_KEY)=' -and $_ -notmatch '^# Поиск' })
+    $lines = @(Get-Content $envPath | Where-Object { $_ -notmatch '^(SEARCH_ENABLED|MEILISEARCH_URL|MEILISEARCH_MASTER_KEY)=' -and $_ -notmatch '^# Поиск' })
     $lines += "# Поиск: служба mdhaps-search (deploy\installers\setup-search.ps1)"
+    $lines += "SEARCH_ENABLED=true"
     $lines += "MEILISEARCH_URL=$searchUrl"
     $lines += "MEILISEARCH_MASTER_KEY=$masterKey"
     # тот же файл: права доступа к нему сохраняются

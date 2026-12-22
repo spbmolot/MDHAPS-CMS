@@ -87,9 +87,13 @@ export interface ServiceFields {
    */
   summary: string;
   /**
-   * Срок
+   * Срок словами (если нет числа недель)
    */
-  duration: string;
+  duration?: string;
+  /**
+   * Минимальный срок в неделях
+   */
+  minimum_weeks?: number;
   /**
    * Специалист
    * Slug of a `specialist` entry

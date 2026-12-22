@@ -4,10 +4,10 @@
 
 テーマは Next.js アプリと `theme.json` マニフェストから成ります。サイトプロセスがページを配信し、API が有効なマニフェストを読んで機能を確認します。管理画面で選択すると設定が変わります。対応するフロントエンドのデプロイと通信の切り替えは別途行います。標準インストーラーは既定テーマを起動します。
 
-| テーマ | 場所 | ローカルポート | ページブロック |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| テーマ  | 場所             | ローカルポート | ページブロック                               |
+| ------- | ---------------- | -------------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`         | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`         | `hero`, `service_grid`                       |
 
 Default はブログ、コンテンツページ、検索を備え、Studio は専門家の紹介と相談機能を備えたサービスカタログです。どちらも画面は 10 言語対応です。辞書から UI ラベルを、CMS から翻訳済みのコンテンツを取得します。画面の言語を変えても記事が原文のままなら[翻訳フロー](translations.md)を確認します。
 
@@ -53,8 +53,10 @@ Studio はリクエストごとにコンテンツを取得します。API の `T
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+`--set-source-ru` を指定するとサイト全体の既定言語が変わります。原文がロシア語のデモでのみ使ってください。全言語で共通の最短期間は `minimum_weeks`、担当者は `specialist` で指定します。週数を使わない場合は翻訳可能な `duration` に入力します。
 
 `/services/house` と `/specialists/vera` を確認し、アラビア語に切り替え、隔離した配信環境で相談フォームを試します。以後のプロファイル取り込みでは既存アドレスとの競合を避けるため `--content` を省きます。
 

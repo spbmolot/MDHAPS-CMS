@@ -95,6 +95,21 @@ def test_preview_and_atomic_publication(api):
     assert c.get(RU).json()["fields"]["title"] == "Привет"
 
 
+def test_editorial_review_keeps_old_numbers_visible_until_confirmed(api):
+    c, h = api
+    create_locale(c, h)
+    create_post(c, h)
+    assert c.put(LIVE, headers=h, json={"fields": {"title": "12 weeks"}}).is_success
+    tr = create_translation(c, h, "hello", "ru", "published")
+    act(c, h, "save", fields={"title": "16 weeks", "body": "Text"})
+    act(c, h, "save", locale="ru", fields={"title": "12 недель"},
+        translation_id=tr["id"], translation_version=1)
+    error = act(c, h, "submit", 422)
+    assert error["detail"]["code"] == "review_numbers"
+    assert error["detail"]["locale"] == "ru"
+    act(c, h, "submit", confirm_numbers=True)
+
+
 def test_schedule_pin_and_cancel(api):
     c, h = api
     create_post(c, h)

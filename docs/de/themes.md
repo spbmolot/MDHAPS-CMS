@@ -4,10 +4,10 @@
 
 Ein Theme besteht aus einer Next.js-Anwendung und einem Manifest `theme.json`. Der Websiteprozess liefert Seiten aus. Die API prüft Funktionen anhand des aktiven Manifests. Die Theme-Auswahl im Adminbereich ändert die Konfiguration. Stellen Sie das passende Frontend separat bereit und leiten Sie den Verkehr dorthin. Der Standardinstaller startet das Standard-Theme.
 
-| Theme | Ort | Lokaler Port | Seitenblöcke |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| Theme   | Ort              | Lokaler Port | Seitenblöcke                                 |
+| ------- | ---------------- | ------------ | -------------------------------------------- |
+| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`                       |
 
 Default enthält Blog, Inhaltsseiten und Suche. Studio bietet einen Leistungskatalog mit Fachprofilen und Beratungen. Beide unterstützen zehn Oberflächensprachen. Wörterbücher liefern die Beschriftungen, das CMS die übersetzten Inhalte. Prüfen Sie den [Übersetzungsablauf](translations.md), wenn die Oberfläche die Sprache wechselt, ein Artikel jedoch im Original bleibt.
 
@@ -53,8 +53,10 @@ Studio ruft Inhalte bei jeder Anfrage ab. Setzen Sie `THEME_RUNTIME_URL` in der 
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+Die Option `--set-source-ru` ändert die Standardsprache der gesamten Website. Verwenden Sie sie nur für die Demo mit russischen Originalen. Die gemeinsame Mindestdauer steht in `minimum_weeks`, die Fachkraft in `specialist`. Für Angaben ohne Wochenzahl nutzen Sie das übersetzbare Feld `duration`.
 
 Prüfen Sie `/services/house` und `/specialists/vera`, wechseln Sie auf Arabisch und testen Sie das Beratungsformular in einer isolierten Versandumgebung. Lassen Sie bei weiteren Profilimporten `--content` weg, um Adresskonflikte zu vermeiden.
 

@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 import app.api.health as health
 import app.core.redis as core_redis
 import app.db.session as session_module
+from app import __version__
 from app.config import get_settings
 
 
@@ -56,7 +57,7 @@ def test_liveness_check(client: TestClient):
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
-    assert data["version"] == "1.0.0"
+    assert data["version"] == __version__
 
 
 def test_readiness_check(client: TestClient):

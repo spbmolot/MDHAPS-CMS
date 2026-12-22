@@ -1,5 +1,15 @@
 export type Locale = 'en' | 'ru' | 'zh' | 'es' | 'fr' | 'de' | 'pt' | 'ja' | 'ar' | 'hi';
 type Localized = Record<string, string>;
+type Offer = {
+  token: string;
+  duration: string;
+  title: string;
+  content_id: string;
+  version: number;
+  translation_version: number | null;
+  previous?: Offer;
+};
+
 export type Field = {
   key: string;
   type:
@@ -14,7 +24,7 @@ export type Field = {
     | 'specialist';
   label: Localized;
   required: boolean;
-  options: { value: string; label: Localized; specialist?: string | null }[];
+  options: { value: string; label: Localized; specialist?: string | null; offer?: Offer }[];
   condition: { field: string; value: string } | null;
 };
 export type Definition = {
@@ -24,8 +34,26 @@ export type Definition = {
   submit_label: Localized;
   fields: Field[];
   version: number;
+  canContact?: boolean;
 };
-export type Prefill = { service?: string | string[]; specialist?: string | string[] };
+export type Prefill = {
+  service?: string | string[];
+  specialist?: string | string[];
+  offer?: string | string[];
+};
+
+export function missingChoices(field: Field) {
+  return (
+    field.required &&
+    (field.type === 'specialist' || field.type === 'service') &&
+    !field.options.length
+  );
+}
+
+export function selectedOffer(field: Field, value: string) {
+  if (field.type !== 'service' || !value) return undefined;
+  return field.options.find((option) => option.value === value)?.offer;
+}
 
 export function localized(text: Localized, locale: Locale) {
   return text[locale] || text.ru || text.en || Object.values(text).find(Boolean) || '';

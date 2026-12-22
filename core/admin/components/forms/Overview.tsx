@@ -19,6 +19,7 @@ import { previewSiteUrl } from '@/lib/preview';
 import {
   badgeMuted,
   badgeSuccess,
+  badgeWarning,
   btnSecondary,
   btnSmSecondary,
   cardClass,
@@ -137,6 +138,7 @@ export function Overview({
       <section className={cardClass + ' divide-y divide-border'}>
         {forms.map((form) => {
           const href = formUrl(form.slug, locale);
+          const blocked = catalog.blocked_forms?.includes(form.id);
           return (
             <article key={form.id} data-testid={'forms-card-' + form.slug} className="p-5 sm:p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -149,10 +151,17 @@ export function Overview({
                       <h2 className={cardTitleClass + ' [overflow-wrap:anywhere]'}>
                         <bdi>{localized(form.title, locale)}</bdi>
                       </h2>
-                      <span className={form.published ? badgeSuccess : badgeMuted}>
-                        {form.published ? l.live : t('common.draft')}
+                      <span
+                        className={
+                          blocked ? badgeWarning : form.published ? badgeSuccess : badgeMuted
+                        }
+                      >
+                        {blocked ? l.emptyChoices : form.published ? l.live : t('common.draft')}
                       </span>
                     </div>
+                    {blocked && (
+                      <p className="mt-1 max-w-lg text-sm text-muted">{l.catalogEmpty}</p>
+                    )}
                     <p className="mt-1 break-all text-xs text-muted">
                       <bdi dir="ltr">/forms/{form.slug}</bdi> · {l.fields} {form.fields.length}
                     </p>

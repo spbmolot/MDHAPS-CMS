@@ -53,8 +53,10 @@ Studio получает данные при каждом запросе. В API 
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+Флаг `--set-source-ru` меняет основной язык всего сайта. Применяйте его только для демосайта с русскими оригиналами. Поле `minimum_weeks` задаёт общий минимальный срок, а `specialist` — специалиста. Для срока без числа недель используйте переводимое поле `duration`.
 
 Откройте `/services/house` и `/specialists/vera`, переключитесь на арабский и проверьте форму консультации на изолированном стенде доставки. При повторном импорте профиля пропустите `--content`, чтобы избежать конфликта с существующими адресами.
 

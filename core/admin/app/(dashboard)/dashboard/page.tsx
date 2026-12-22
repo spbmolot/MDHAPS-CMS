@@ -309,7 +309,12 @@ export default function DashboardPage() {
         ].map(({ key, state }) => ({
           key,
           ok: state === 'connected',
-          label: state === 'connected' ? t('dashboard.connected') : t('dashboard.disconnected'),
+          label:
+            state === 'disabled'
+              ? t('dashboard.disabled')
+              : state === 'connected'
+                ? t('dashboard.connected')
+                : t('dashboard.disconnected'),
         })),
       ]
     : [];

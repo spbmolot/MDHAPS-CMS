@@ -29,7 +29,8 @@ import { parseApiErrorResponse } from '@/lib/apiError';
 import { buildPreviewUrl } from '@/lib/preview';
 import { dateTimeLocalToIso, isoToDateTimeLocal, isScheduleRangeValid } from '@/lib/scheduling';
 import { isValidSlug } from '@/lib/slug';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
+import { catalogWarning } from '@/components/forms/catalogImpact';
 import {
   alertError,
   alertWarning,
@@ -79,7 +80,7 @@ export default function EditContentPage() {
   const { can, canEdit, canVisit, account } = useAccess();
   const [savedEntry, setSavedEntry] = useState<Content | null>(null);
   const editable = savedEntry && canEdit(savedEntry);
-  const t = useT();
+  const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const contentType = searchParams.get('type') || 'post';
   const originalSlug = searchParams.get('slug') || '';
@@ -243,6 +244,15 @@ export default function EditContentPage() {
     setVersionConflict(false);
 
     try {
+      if (
+        savedEntry?.status === 'published' &&
+        can('content:publish') &&
+        ['specialist', 'service'].includes(contentType) &&
+        (status !== 'published' || (unpublishAt && unpublishAt !== savedSnapshot?.unpublishAt))
+      ) {
+        const warning = await catalogWarning(savedEntry.id, locale);
+        if (warning && !confirm(warning)) return;
+      }
       const response = await apiFetch(`/api/content/${encodedContentType}/${encodedOriginalSlug}`, {
         method: 'PUT',
         headers: {

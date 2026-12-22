@@ -17,7 +17,13 @@ from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session
 from app.security.auth import require_permission
 from app.services.translation_matrix import State, lookup
-from app.services.translation_state import translation_cells, version_differences, with_translations
+from app.services.translation_state import (
+    shared_schema,
+    translation_cells,
+    translation_fields,
+    version_differences,
+    with_translations,
+)
 
 router = APIRouter(
     dependencies=[
@@ -193,8 +199,13 @@ async def compare(
     if not row:
         raise HTTPException(404, "Original or active locale not found")
     baseline = row.fields if row.source_version == row.version else row.baseline
+    shared = (await shared_schema(session)).get(content_type, ())
     changes = (
-        list(islice(_changes(baseline, row.fields, row.translated), MAX_CHANGES + 1))
+        list(islice(_changes(
+            translation_fields(baseline, shared),
+            translation_fields(row.fields, shared),
+            row.translated,
+        ), MAX_CHANGES + 1))
         if baseline is not None
         else []
     )

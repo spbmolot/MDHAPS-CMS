@@ -1,4 +1,4 @@
-import type { Definition, Locale } from './schema';
+import { missingChoices, type Definition, type Locale } from './schema';
 
 const validSlug = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
@@ -15,16 +15,29 @@ function endpoint(slug: string) {
   return api() + '/public/forms/' + encodeURIComponent(slug);
 }
 
-export async function readForm(slug: string, locale: Locale): Promise<Definition | null> {
+export async function readForm(
+  slug: string,
+  locale: Locale,
+  { offer, linkService }: { offer?: string | string[]; linkService?: string } = {}
+): Promise<Definition | null> {
   if (!validSlug.test(slug)) return null;
-  const response = await fetch(endpoint(slug) + '?locale=' + locale, {
+  const params = new URLSearchParams({ locale });
+  if (linkService !== undefined) params.set('link_service', linkService);
+  if (typeof offer === 'string' && /^[a-zA-Z0-9_.-]{1,8192}$/.test(offer))
+    params.set('offer', offer);
+  const response = await fetch(endpoint(slug) + '?' + params, {
     cache: 'no-store',
     redirect: 'error',
     signal: AbortSignal.timeout(5000),
   });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('Form HTTP ' + response.status);
-  return response.json();
+  const form: Definition = await response.json();
+  if (linkService === undefined && slug !== 'contact' && form.fields.some(missingChoices)) {
+    const contact = await readForm('contact', locale).catch(() => null);
+    form.canContact = !!contact && !contact.fields.some(missingChoices);
+  }
+  return form;
 }
 
 // In production the reverse proxy forwards /api to the CMS directly.

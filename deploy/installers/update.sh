@@ -249,7 +249,11 @@ if [ -f /etc/systemd/system/mdhaps-analytics.service ]; then
 fi
 
 SEARCH=0
-if [ -f /etc/systemd/system/mdhaps-search.service ]; then
+# An old local service can remain installed after an opt-out or move to a remote provider.
+SEARCH_FLAG=$(env_value SEARCH_ENABLED | tr -d "'\"[:space:]" | tr '[:upper:]' '[:lower:]')
+if [ -f /etc/systemd/system/mdhaps-search.service ] &&
+    [[ ! "$SEARCH_FLAG" =~ ^(false|f|no|n|off|0)$ ]] &&
+    [[ "$(env_value MEILISEARCH_URL)" = http://127.0.0.1:* ]]; then
     SEARCH=1
     print_step "Поиск..."
     # индекс заполняется из уже обновлённой базы
@@ -297,4 +301,4 @@ echo ""
 if [ "$HAS_SYSTEMD" = "1" ]; then print_success "Обновление завершено${NEW_COMMIT:+: ${NEW_COMMIT:0:12}}"; fi
 if [ -n "$BACKUP_FILE" ]; then print_info "Бэкап перед обновлением: $BACKUP_FILE"; fi
 if [ -n "$SOURCE_COPY" ]; then print_info "Предыдущий код: $SOURCE_COPY"; fi
-if [ "$SEARCH" = "0" ]; then print_info "Поиск не установлен; включить: sudo bash $INSTALL_DIR/deploy/installers/setup-search.sh"; fi
+if [ "$SEARCH" = "0" ]; then print_info "Локальный поиск пропущен. Настроить: sudo bash $INSTALL_DIR/deploy/installers/setup-search.sh"; fi

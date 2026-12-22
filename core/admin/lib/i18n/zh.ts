@@ -228,6 +228,7 @@ export const zh: Dictionary = {
     redisCache: 'Redis 缓存',
     connected: '已连接',
     disconnected: '未连接',
+    disabled: '已停用',
     search: '搜索',
     quickActions: '快捷操作',
     createContent: '创建内容',

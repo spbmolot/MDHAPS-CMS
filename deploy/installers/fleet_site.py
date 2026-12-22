@@ -62,12 +62,15 @@ def run(site: Path, info: dict, redis: str | None, search: str | None):
         raise RuntimeError("Use --redis-url with a dedicated Redis for this site")
     if search:
         api_env.update(
+            SEARCH_ENABLED="true",
             MEILISEARCH_URL=search,
             MEILISEARCH_MASTER_KEY=os.environ.get("MEILISEARCH_MASTER_KEY", ""),
         )
     if info["template"] == "default":
+        api_env["THEME_RUNTIME_URL"] = ""
         api_env["THEME_REVALIDATE_URL"] = theme + "/api/revalidate"
     else:
+        api_env["THEME_REVALIDATE_URL"] = ""
         api_env["THEME_RUNTIME_URL"] = theme + "/api/theme-runtime"
     plugin_env = dict(
         env,

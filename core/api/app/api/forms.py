@@ -96,6 +96,36 @@ async def _check_catalog(session: AsyncSession, data: FormInput) -> None:
             raise issue(422, "catalog_empty", field=item.key, kind=item.type)
 
 
+@router.get("/forms/catalog-impact")
+async def catalog_impact(
+    content_id: str,
+    session: Session,
+    user: Annotated[TokenData, Depends(require_permission("content:publish", "content:delete"))],
+) -> dict[str, int]:
+    """Preflight only. Never expose the form definition to a content editor."""
+    kind = await session.scalar(
+        select(Content.content_type_id).where(
+            Content.id == content_id,
+            Content.status == "published",
+            Content.content_type_id.in_(submissions.TYPES),
+        )
+    )
+    if not kind or await session.scalar(
+        select(Content.id)
+        .where(
+            Content.status == "published", Content.content_type_id == kind, Content.id != content_id
+        )
+        .limit(1)
+    ):
+        return {"affected": 0}
+    forms = await session.scalars(select(Form.fields).where(Form.published.is_(True)))
+    return {
+        "affected": sum(
+            any(field["type"] == kind and field["required"] for field in fields) for fields in forms
+        )
+    }
+
+
 @router.get("/forms/options")
 async def catalog_options(
     session: Session, user: Builder, locale: Language = "ru"
@@ -106,8 +136,31 @@ async def catalog_options(
 @router.get("/forms")
 async def list_forms(session: Session, user: Reader) -> Forms:
     rows = await session.scalars(select(Form).order_by(Form.created_at.desc(), Form.id))
+    forms = await _forms(session, list(rows))
+    needed = {
+        field["type"]
+        for form in forms
+        if form.published
+        for field in form.fields
+        if field["required"] and field["type"] in submissions.TYPES
+    }
+    missing = {
+        kind
+        for kind in needed
+        if not await session.scalar(
+            select(Content.id)
+            .where(Content.content_type_id == kind, Content.status == "published")
+            .limit(1)
+        )
+    }
     return Forms(
-        forms=await _forms(session, list(rows)),
+        forms=forms,
+        blocked_forms=[
+            form.id
+            for form in forms
+            if form.published
+            and any(field["type"] in missing and field["required"] for field in form.fields)
+        ],
         available_channels=delivery.configured_channels(),
     )
 
@@ -171,12 +224,28 @@ async def _published(session: AsyncSession, slug: str) -> Form:
 
 @router.get("/public/forms/{slug}")
 async def public_form(
-    slug: str, response: Response, session: Session, locale: Language = "ru"
+    slug: str,
+    response: Response,
+    session: Session,
+    locale: Language = "ru",
+    offer: Annotated[str | None, Query(max_length=8192)] = None,
+    link_service: Annotated[str | None, Query(max_length=255)] = None,
 ) -> PublicForm:
     response.headers["Cache-Control"] = "no-store"
     form = await _published(session, slug)
     result = PublicForm.model_validate(form)
-    result.fields = await submissions.fields_for(session, form, locale)
+    if link_service is not None:
+        # Studio only needs to know whether the link is available. On a service
+        # detail page include just that service’s signed offer, not the catalogue.
+        service = next((item for item in form.fields if item["type"] == "service"), None)
+        result.fields = []
+        if link_service and service:
+            options = await submissions.catalog_options(
+                session, locale, {"service"}, form=form, service_slug=link_service
+            )
+            result.fields = [{**service, "options": options["service"]}]
+    else:
+        result.fields = await submissions.fields_for(session, form, locale, previous=offer)
     return result
 
 
@@ -247,8 +316,8 @@ async def submit(slug: str, request: Request, session: Session) -> dict:
     if data.version != form.version:
         raise issue(409, "version_conflict")
     current = await submissions.consume(session, form.id, data)
-    fields = await submissions.fields_for(session, current, data.locale)
-    values, snapshot = await submissions.validate(fields, data, files)
+    fields = await submissions.fields_for(session, current, data.locale, submitting=True)
+    values, snapshot = await submissions.validate(current, fields, data, files)
     now = utc_now()
     lead = Lead(
         form_id=current.id,

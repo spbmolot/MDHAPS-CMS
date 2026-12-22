@@ -434,11 +434,17 @@ if (Test-Path $envPath) {
 if (-not $keptEnv) {
     $keptEnv = "# Аналитика: ClickHouse на Windows не ставится, укажите внешний (см. core\api\.env.example)`nCLICKHOUSE_HOST="
 }
-$searchEnv = if ($searchKey) {
-    "# Поиск: служба mdhaps-search (deploy\installers\setup-search.ps1)`nMEILISEARCH_URL=$searchUrl`nMEILISEARCH_MASTER_KEY=$searchKey"
+$searchEnabled = if ($installSearch) {
+    "true"
+} elseif ($searchUrl -and $searchUrl -notlike 'http://127.0.0.1:*') {
+    # Пропуск локальной службы не меняет конфигурацию внешнего сервера.
+    $previous = Read-EnvValue $envPath "SEARCH_ENABLED"
+    if ($previous) { $previous } else { "true" }
 } else {
-    "# Поиск выключен (/api/search отвечает 503). Включить: $installDir\deploy\installers\setup-search.ps1`nMEILISEARCH_URL=http://127.0.0.1:7700"
+    "false"
 }
+if (-not $searchUrl) { $searchUrl = "http://127.0.0.1:7700" }
+$searchEnv = "# Поиск (deploy\installers\setup-search.ps1)`nSEARCH_ENABLED=$searchEnabled`nMEILISEARCH_URL=$searchUrl`nMEILISEARCH_MASTER_KEY=$searchKey"
 if (-not $secretKey) { $secretKey = New-Secret }
 if (-not $jwtSecret) { $jwtSecret = New-Secret }
 if (-not $revalidateSecret) { $revalidateSecret = New-Secret }

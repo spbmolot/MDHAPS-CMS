@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-For an existing site, [back up and rehearse restoration](recovery.md) before updating. The current schema revision is `026`. The development launcher does not provision a public web server.
+For an existing site, [back up and rehearse restoration](recovery.md) before updating. Upgrading from MDHAPS `1.0.0` to `1.0.1` moves the database schema from revision `026` to `027`. Changes to block styling alone no longer mark translations as outdated. The development launcher does not provision a public web server.
 
 ## Community and licensing
 

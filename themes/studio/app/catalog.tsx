@@ -5,24 +5,25 @@ import { designCss, designProps } from '../../../packages/visual/design';
 import type { PageBlocksBlockServiceGrid, PageFields } from '../content';
 
 import { ConsultationLink } from './ConsultationLink';
-import { entry } from './api';
+import { entry, serviceCards } from './api';
 import { defaultLocale, messages, type Locale } from './i18n';
 import { localizedHref } from './routes';
 
 async function ServiceGrid({
   block,
+  cards,
   preview,
   first,
   locale,
 }: {
   block: PageBlocksBlockServiceGrid & { _design?: unknown };
+  cards: ReturnType<typeof serviceCards>;
   preview: boolean;
   first: boolean;
   locale?: Locale;
 }) {
-  const services = await Promise.all(
-    (block.services ?? []).map((slug) => entry('service', slug, undefined, locale))
-  );
+  const index = await cards;
+  const services = (block.services ?? []).map((slug) => index.get(slug));
   return (
     <section
       className="catalog"
@@ -65,8 +66,8 @@ async function ServiceGrid({
                   ↗
                 </span>
               </span>
-              <h3>{service.fields.title}</h3>
-              <span className="duration">{service.fields.duration}</span>
+              <h3>{service.title}</h3>
+              <span className="duration">{service.duration}</span>
             </Link>
           ) : preview ? (
             <p role="alert" key={i}>
@@ -81,12 +82,14 @@ async function ServiceGrid({
 
 function Section({
   block,
+  cards,
   preview,
   services,
   locale,
   consultation,
 }: {
   consultation: boolean;
+  cards: ReturnType<typeof serviceCards>;
   services?: PageBlocksBlockServiceGrid;
   locale?: Locale;
   block: PageFields['blocks'][number] & { _design?: unknown };
@@ -115,7 +118,13 @@ function Section({
       );
     case 'service_grid':
       return (
-        <ServiceGrid locale={locale} block={block} preview={preview} first={block === services} />
+        <ServiceGrid
+          locale={locale}
+          block={block}
+          cards={cards}
+          preview={preview}
+          first={block === services}
+        />
       );
     default:
       return preview ? (
@@ -138,6 +147,12 @@ export async function Catalog({
   const page = await entry('page', slug, token, locale);
   if (!page) notFound();
   const services = page.fields.blocks?.find((block) => block.type === 'service_grid');
+  const cards = serviceCards(
+    (page.fields.blocks ?? []).flatMap((block) =>
+      block.type === 'service_grid' ? block.services : []
+    ),
+    locale ?? defaultLocale
+  );
   const hero = page.fields.blocks?.find((block) => block.type === 'hero');
   const consultation = !token && slug === 'home';
   return (
@@ -147,6 +162,7 @@ export async function Catalog({
       {page.fields.blocks?.map((block, i) => (
         <Section
           locale={locale}
+          cards={cards}
           services={services}
           key={i}
           block={block}

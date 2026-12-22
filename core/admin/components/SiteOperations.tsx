@@ -9,6 +9,7 @@ import {
   alertError,
   alertSuccess,
   alertWarning,
+  badgeMuted,
   badgeSuccess,
   badgeWarning,
   btnSmSecondary,
@@ -16,6 +17,7 @@ import {
 } from './ui';
 
 interface Queue {
+  enabled?: boolean;
   pending: number;
   running: number;
   retrying: number;
@@ -25,6 +27,7 @@ interface Queue {
 interface Snapshot {
   redis: boolean;
   meilisearch: boolean;
+  search_enabled?: boolean;
   last_backup_at: string | null;
   scheduler_lag_seconds: number;
   jobs: Record<'search' | 'theme', Queue>;
@@ -153,16 +156,23 @@ export default function SiteOperations() {
       ) : (
         <>
           <div className="flex flex-wrap gap-2">
-            {(['redis', 'meilisearch'] as const).map((name) => (
-              <span
-                key={name}
-                data-testid={`service-${name}`}
-                className={snapshot[name] ? badgeSuccess : badgeWarning}
-              >
-                {name === 'redis' ? 'Redis' : 'Meilisearch'} ·{' '}
-                {snapshot[name] ? t('dashboard.connected') : t('dashboard.disconnected')}
-              </span>
-            ))}
+            {(['redis', 'meilisearch'] as const).map((name) => {
+              const disabled = name === 'meilisearch' && snapshot.search_enabled === false;
+              return (
+                <span
+                  key={name}
+                  data-testid={`service-${name}`}
+                  className={disabled ? badgeMuted : snapshot[name] ? badgeSuccess : badgeWarning}
+                >
+                  {name === 'redis' ? 'Redis' : 'Meilisearch'} ·{' '}
+                  {disabled
+                    ? t('dashboard.disabled')
+                    : snapshot[name]
+                      ? t('dashboard.connected')
+                      : t('dashboard.disconnected')}
+                </span>
+              );
+            })}
           </div>
           <dl className="space-y-1">
             <Stat
@@ -193,6 +203,9 @@ export default function SiteOperations() {
                 >
                   <h3 className="mb-2 font-medium text-foreground">
                     {name === 'search' ? t('dashboard.search') : t('operations.theme')}
+                    {q.enabled === false && (
+                      <span className={badgeMuted}>{t('dashboard.disabled')}</span>
+                    )}
                   </h3>
                   <dl className="space-y-1">
                     <Stat label={t('operations.outstanding')} value={q.pending} />
@@ -200,7 +213,7 @@ export default function SiteOperations() {
                     <Stat
                       label={t('operations.errors')}
                       value={q.retrying}
-                      warning={q.retrying > 0}
+                      warning={q.enabled !== false && q.retrying > 0}
                     />
                     <Stat
                       label={t('operations.oldest')}
@@ -243,7 +256,7 @@ export default function SiteOperations() {
                   type="button"
                   data-testid="reindex"
                   className={btnSmSecondary}
-                  disabled={busy}
+                  disabled={busy || snapshot.search_enabled === false}
                   onClick={() => void run('reindex')}
                 >
                   {t('settings.rebuildIndex')}
@@ -255,7 +268,7 @@ export default function SiteOperations() {
                 type="button"
                 data-testid="refresh-pages"
                 className={btnSmSecondary}
-                disabled={busy}
+                disabled={busy || snapshot.jobs.theme.enabled === false}
                 onClick={() => void run('cache')}
               >
                 {t('settings.clearCache')}

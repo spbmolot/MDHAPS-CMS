@@ -22,3 +22,5 @@ Activate languages and choose the default in `/settings/locales`. The interface 
 | `published` | Confirm the public URL and current source.                    |
 
 The matrix counts language cells. A page of results contains distinct originals. With concurrent edits, reopen the latest translation and reconcile differences before saving. The server uses revision identity and version to distinguish a replaced translation from an edit. The first request after a restart builds an in-memory status index.
+
+Apply migration `027` on upgrade. The matrix skips block styles in `_design` and top-level fields marked `shared: true`. Version history keeps all changes. If a translation still contains an old number, correct it or confirm the difference. In the API send `confirm_numbers` with the current `expected_source_version`.

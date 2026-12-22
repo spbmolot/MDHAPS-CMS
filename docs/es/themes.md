@@ -4,10 +4,10 @@
 
 Un tema es una aplicación Next.js con un manifiesto `theme.json`. El proceso del sitio sirve las páginas. La API lee el manifiesto activo para validar funciones. Elegir un tema en el panel cambia la configuración. Despliega aparte la interfaz correspondiente y dirige el tráfico a ella. El instalador estándar inicia el tema predeterminado.
 
-| Tema | Ubicación | Puerto local | Bloques de página |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010` | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio | `themes/studio` | `3012` | `hero`, `service_grid` |
+| Tema    | Ubicación        | Puerto local | Bloques de página                            |
+| ------- | ---------------- | ------------ | -------------------------------------------- |
+| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`                       |
 
 Default incluye blog, páginas de contenido y búsqueda. Studio es un catálogo de servicios con perfiles de especialistas y consultas. Ambos ofrecen diez idiomas de interfaz. Los diccionarios proporcionan las etiquetas y el CMS el contenido traducido. Si la interfaz cambia de idioma y un artículo sigue en el original, revisa el [flujo de traducción](translations.md).
 
@@ -53,8 +53,10 @@ Studio obtiene contenido en cada solicitud. En la API, apunta `THEME_RUNTIME_URL
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+La opción `--set-source-ru` cambia el idioma predeterminado de todo el sitio. Úsela solo en la demostración con originales en ruso. Indique el plazo mínimo común en `minimum_weeks` y el especialista en `specialist`. Para plazos sin un número de semanas, traduzca `duration`.
 
 Comprueba `/services/house` y `/specialists/vera`, cambia a árabe y prueba el formulario de consulta en un entorno de entrega aislado. Omite `--content` al volver a importar perfiles para evitar conflictos con direcciones existentes.
 

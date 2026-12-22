@@ -102,6 +102,7 @@ def configure(root, search, tick, embed=None):
         BACKUPS_DIR=str(root / "backups"),
         SCHEDULER_INTERVAL_SECONDS=str(tick),
         REDIS_URL="redis://127.0.0.1:9/0?socket_connect_timeout=0.05",
+        SEARCH_ENABLED="true",
         MEILISEARCH_URL=search[0],
         MEILISEARCH_MASTER_KEY=search[1],
         NO_PROXY="localhost,127.0.0.1",

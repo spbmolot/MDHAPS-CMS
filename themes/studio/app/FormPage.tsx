@@ -18,7 +18,7 @@ export async function FormPage({
   query: Prefill;
 }) {
   if (!isLocale(language)) notFound();
-  const form = await readForm(slug, language);
+  const form = await readForm(slug, language, { offer: query.offer });
   if (!form) notFound();
   const description = localized(form.description, language);
   const prefill = { service: query.service, specialist: query.specialist };
@@ -33,7 +33,7 @@ export async function FormPage({
         <div className="drawing plan" aria-hidden="true" />
       </div>
       <PublicForm
-        key={JSON.stringify([language, slug, form.version, prefill])}
+        key={JSON.stringify([language, slug, form.version, prefill, query.offer])}
         form={form}
         locale={language}
         prefill={prefill}

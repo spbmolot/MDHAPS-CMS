@@ -134,7 +134,16 @@ class FieldFocus(Input):
     field: Key
 
 
+OfferToken = Annotated[str, Field(min_length=1, max_length=8192)]
+
+
+class SelectedOffer(Input):
+    current: OfferToken
+    previous: OfferToken | None = None
+
+
 class Submission(View):
+    offers: dict[Key, SelectedOffer] = Field(default_factory=dict, max_length=30)
     token: str = Field(min_length=1, max_length=120)
     consent: StrictBool
     website: str = Field(max_length=500)
@@ -172,6 +181,7 @@ class FormOut(PublicForm):
 
 class Forms(BaseModel):
     forms: list[FormOut]
+    blocked_forms: list[str]
     available_channels: list[Channel]
 
 

@@ -2,7 +2,7 @@
 
 ## Ative a busca por palavras-chave
 
-A API funciona sem o Meilisearch. Enquanto o serviço estiver indisponível, buscas retornam 503 e as atualizações se acumulam na fila de sincronização. Em um site local isolado, inicie o contêiner na raiz do projeto e confira seu estado.
+Com `SEARCH_ENABLED=false`, a API retorna 503 para as buscas. Ela deixa de verificar o serviço, suspende as tarefas de indexação pendentes e não cria novas tarefas. Se a busca estiver ativa e o Meilisearch falhar, o monitoramento informa a falha e as mudanças se acumulam na fila. Inicie o contêiner local na raiz do projeto e confira o estado dele.
 
 ```sh
 docker compose up -d meilisearch
@@ -12,6 +12,7 @@ curl http://127.0.0.1:7710/health
 Para uma API no host, adicione estas configurações a `core/api/.env` e reinicie o processo. O Compose local expõe apenas uma porta de loopback. Em um servidor, configure a autenticação do Meilisearch, forneça a chave `MEILISEARCH_MASTER_KEY` correspondente apenas ao servidor e bloqueie o acesso direto do navegador. Use instâncias de busca separadas para sites distintos.
 
 ```dotenv
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:7710
 MEILISEARCH_REINDEX_TIMEOUT_SECONDS=300
 ```

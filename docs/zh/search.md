@@ -2,7 +2,7 @@
 
 ## 启用关键词搜索
 
-API 可独立于 Meilisearch 运行。搜索服务不可用时，搜索请求返回 503，更新积压到同步队列。对于隔离的本地站点，从项目根目录启动容器并检查健康状况。
+设置 `SEARCH_ENABLED=false` 后，搜索请求返回 503。API 停止探测搜索服务，暂停已有索引任务，并停止添加新任务。如果已启用搜索但 Meilisearch 发生故障，监控系统会告警，更新会在队列中等待。在项目根目录启动本地容器并检查运行状态。
 
 ```sh
 docker compose up -d meilisearch
@@ -12,6 +12,7 @@ curl http://127.0.0.1:7710/health
 若 API 在宿主机运行，将以下设置加入 `core/api/.env` 并重启进程。本地 Compose 仅开放回环端口。服务器上请配置 Meilisearch 身份验证，对应的 `MEILISEARCH_MASTER_KEY` 只提供给服务器，禁止浏览器直接访问。不同站点使用独立的搜索实例。
 
 ```dotenv
+SEARCH_ENABLED=true
 MEILISEARCH_URL=http://127.0.0.1:7710
 MEILISEARCH_REINDEX_TIMEOUT_SECONDS=300
 ```

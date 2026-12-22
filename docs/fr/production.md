@@ -73,17 +73,21 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 ## Paramètres d’installation
 
-| Variable | Signification |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN` | Nom du site et nom d’hôte sans schéma ni chemin. |
-| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Ports internes. Les valeurs initiales par défaut sont `8020`, `3011`, `3010`, `8030`. Utilisez des ports libres distincts. |
-| `MDHAPS_DB` | `sqlite` ou `postgresql`. Pour PostgreSQL, renseignez aussi `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
-| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH` | `1` installe Meilisearch localement, `0` ignore cette étape. |
-| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS` | Linux uniquement. `1` installe ClickHouse, `0` ignore cette étape. |
-| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL` | Indiquez `1` et une adresse de contact pour l’émission automatique du certificat. |
-| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE` | Dossier externe d’archives et fichier de clé privée séparé. Voir [Restauration](recovery.md). |
+| Variable                                                                           | Signification                                                                                                                                             |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | Nom du site et nom d’hôte sans schéma ni chemin.                                                                                                          |
+| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Ports internes. Les valeurs initiales par défaut sont `8020`, `3011`, `3010`, `8030`. Utilisez des ports libres distincts.                                |
+| `MDHAPS_DB`                                                                        | `sqlite` ou `postgresql`. Pour PostgreSQL, renseignez aussi `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
+| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` installe Meilisearch localement, `0` ignore cette étape.                                                                                              |
+| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS`                                        | Linux uniquement. `1` installe ClickHouse, `0` ignore cette étape.                                                                                        |
+| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL`                                                  | Indiquez `1` et une adresse de contact pour l’émission automatique du certificat.                                                                         |
+| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE`                                     | Dossier externe d’archives et fichier de clé privée séparé. Voir [Restauration](recovery.md).                                                             |
 
 Sous Linux, passez les variables supplémentaires via l’environnement de provisionnement ou ajoutez leurs noms à `sudo --preserve-env`. Fournissez les secrets uniquement depuis une étape protégée. Vérifiez le fichier `core/api/.env` généré et ses permissions sans afficher de secrets en CI. Conservez une copie des paramètres fournis uniquement par l’environnement du service.
+
+Sur un nouveau serveur, `MDHAPS_SEARCH=0` ignore l’installation locale de Meilisearch et inscrit `SEARCH_ENABLED=false` dans `core/api/.env`. Une nouvelle installation locale désactive aussi la recherche. En l’absence de ce paramètre, la recherche reste active. Pour un fournisseur externe, définissez `SEARCH_ENABLED=true` et configurez la [recherche](search.md). Redémarrez l’API et exécutez `python scripts/reindex_search.py` depuis `core/api`.
+
+Au démarrage local, `node start.js` lit le thème actif. Pour Studio, il définit `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` et vide `THEME_REVALIDATE_URL`. Default utilise `/api/revalidate` sur le port `3010`. Utilisez `THEME_PORT` pour changer de port. Redémarrez les applications après un changement de thème.
 
 ## Disponibilité et supervision
 
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - Vérifiez `/api/health/live` pour le processus API, `/api/health/ready` pour la disponibilité publique et `/api/health/editorial` pour la base et le stockage des sessions. Une panne Redis peut bloquer la rédaction alors que les lecteurs voient toujours les pages.
 - Connectez-vous à `/admin/login`, vérifiez un téléversement et une page traduite. Contrôlez l’index si la recherche est active. Vérifiez qu’une page absente renvoie HTTP 404. Approuvez et synchronisez uniquement les [extensions](plugins.md) vérifiées.
-- Utilisez `/api/health/operations` pour les files et l’état de la base. Accordez uniquement `operations:read` à la clé de supervision. Stockez la configuration de supervision hors du site et réservez l’accès au compte de supervision. Lancez `test-alert` pour tester l’envoi et planifiez `check`. Le mode `accept` crée et supprime des contenus de test publics. Utilisez un site de préproduction isolé avec recherche.
+- Utilisez `/api/health/operations` pour les files et l’état de la base. Accordez uniquement `operations:read` à la clé de supervision. Stockez la configuration de supervision hors du site et réservez l’accès au compte de supervision. Lancez `test-alert` pour tester l’envoi et planifiez `check`. Le mode `accept` crée et supprime des contenus de test publics. Utilisez un site de préproduction isolé. La recherche est vérifiée uniquement si elle est activée.
 
 Exemple de fichier de supervision pour Linux. Sous Windows, remplacez les chemins absolus par des chemins locaux comme `C:/Sites/mdhaps`. Configurez d’abord le marqueur de sauvegarde externe. Remplacez tous les paramètres fictifs et utilisez un véritable destinataire d’alertes.
 

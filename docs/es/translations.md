@@ -12,13 +12,15 @@ Activa los idiomas y elige el predeterminado en `/settings/locales`. La interfaz
 
 ## Cómo leer la matriz
 
-| Estado | Qué hacer |
-| ----------- | ------------------------------------------------------------- |
-| `missing` | Crea una traducción al idioma de destino. |
-| `unknown` | El historial del original está incompleto. Compara el texto completo manualmente. |
-| `stale` | Revisa las diferencias guardadas y actualiza la traducción. |
-| `draft` | Termina de editar antes de solicitar una revisión. |
-| `review` | Pide una decisión al revisor responsable. |
-| `published` | Confirma la URL pública y el original actual. |
+| Estado      | Qué hacer                                                                         |
+| ----------- | --------------------------------------------------------------------------------- |
+| `missing`   | Crea una traducción al idioma de destino.                                         |
+| `unknown`   | El historial del original está incompleto. Compara el texto completo manualmente. |
+| `stale`     | Revisa las diferencias guardadas y actualiza la traducción.                       |
+| `draft`     | Termina de editar antes de solicitar una revisión.                                |
+| `review`    | Pide una decisión al revisor responsable.                                         |
+| `published` | Confirma la URL pública y el original actual.                                     |
 
 La matriz cuenta celdas de idioma. Cada página de resultados contiene originales distintos. Si hay ediciones simultáneas, vuelve a abrir la traducción más reciente y concilia las diferencias antes de guardar. El servidor usa el identificador y la versión de la revisión para distinguir una traducción sustituida de una edición. La primera solicitud tras reiniciar crea un índice de estados en memoria.
+
+Al actualizar, aplique la migración `027`. La matriz omite los estilos de los bloques en `_design` y los campos de primer nivel con `shared: true`. El historial conserva todos los cambios. Si queda una cifra anterior en la traducción, corríjala o confirme la diferencia. En la API envíe `confirm_numbers` junto con el valor actual de `expected_source_version`.

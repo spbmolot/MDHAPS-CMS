@@ -161,8 +161,10 @@ def operations(client, config, errors):
     summary = expect(
         client.get("/api/health/operations", headers={"X-API-Key": key})
     ).json()
-    for service in ("redis", "meilisearch"):
-        errors[service] = None if summary[service] is True else "unavailable"
+    # Older servers have no switch. Only explicit opt-out suppresses alerts.
+    search = summary.get("search_enabled") is not False
+    errors["redis"] = None if summary["redis"] is True else "unavailable"
+    errors["meilisearch"] = None if not search or summary["meilisearch"] is True else "unavailable"
     lag = summary["scheduler_lag_seconds"]
     maximum = limit(config, "SCHEDULER_LAG", 120)
     errors["scheduler"] = f"lag={lag}s" if lag >= maximum else None
@@ -170,6 +172,9 @@ def operations(client, config, errors):
     age = limit(config, "QUEUE_AGE", 300)
     for channel in ("search", "theme"):
         job = summary["jobs"][channel]
+        if (channel == "search" and not search) or job.get("enabled") is False:
+            errors[channel] = None
+            continue
         pending, oldest = job["pending"], job["oldest_seconds"]
         errors[channel] = (
             f"pending={pending}, oldest={oldest}s"
@@ -270,6 +275,8 @@ def publication(reader, writer, config):
             raise Failure("public API did not publish the probe")
         if token not in expect(reader.get("/blog/" + slug)).text:
             raise Failure("theme did not render the probe")
+        if expect(reader.get("/api/health/ready")).json().get("search_enabled") is False:
+            return
         deadline = time.monotonic() + timeout
         while True:
             hits = expect(

@@ -59,20 +59,20 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception as e:
         logger.warning("Redis unavailable, starting without it", error=type(e).__name__)
 
-    # Initialize Meilisearch (optional: without it search returns 503 and
-    # pending changes stay in the synchronization queue)
-    from app.core.search import init_meilisearch
-    try:
-        await init_meilisearch(settings)
-        from app.services.search_indexer import setup_content_indexes_from_database
+    # A temporary outage still queues work. An intentional opt-out does not.
+    if settings.search_enabled:
+        from app.core.search import init_meilisearch
         try:
-            configured_indexes = await setup_content_indexes_from_database()
-            logger.info("Per-locale search indexes configured", count=len(configured_indexes))
-        except Exception as setup_error:
-            logger.warning("Per-locale search index setup failed", error=type(setup_error).__name__)
-        logger.info("Meilisearch initialized")
-    except Exception as e:
-        logger.warning("Meilisearch unavailable, search is disabled", error=type(e).__name__)
+            await init_meilisearch(settings)
+        except Exception as e:
+            logger.warning("Meilisearch unavailable, will retry", error=type(e).__name__)
+        else:
+            from app.services.search_indexer import setup_content_indexes_from_database
+            try:
+                configured_indexes = await setup_content_indexes_from_database()
+                logger.info("Per-locale search indexes configured", count=len(configured_indexes))
+            except Exception as setup_error:
+                logger.warning("Per-locale search index setup failed", error=type(setup_error).__name__)
 
     # Visitor analytics (optional: off without CLICKHOUSE_HOST; a ClickHouse that
     # is down is retried in the background)
@@ -100,8 +100,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from app.api.site_audit import stop_reports, watch_reports
     from app.services import form_delivery, weekly_reports
     from app.services.scheduling import scheduler_loop
-    from app.services.sync_jobs import CHANNELS, worker
-    sync_workers = [asyncio.create_task(worker(channel)) for channel in CHANNELS]
+    from app.services.sync_jobs import enabled_channels, worker
+    sync_workers = [asyncio.create_task(worker(channel)) for channel in enabled_channels()]
     sync_workers.append(asyncio.create_task(watch_reports()))
     # Expire old report archives even if collection has since been disabled.
     sync_workers.append(asyncio.create_task(weekly_reports.worker(settings)))

@@ -18,6 +18,7 @@ import { editorGrid, editorPanel } from '@/components/ContentSettings';
 import ContentFields, { ContentReadOnly } from '@/components/ContentFields';
 import { Discussions } from '@/components/editor-tools/Discussions';
 import EditorialRecovery from '@/components/EditorialRecovery';
+import { diffLabels } from '@/components/translation-center/DiffLabels';
 import TranslationAlert from '@/components/translation-center/TranslationAlert';
 import { announceTranslationChange } from '@/lib/translationUpdates';
 import { staleTranslation, type Draft, type Localized } from '@/lib/editorialDraft';
@@ -201,7 +202,7 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     !stale &&
     (code ? translate && !!view.languages[code] && !staleTranslation(view, code) : view.can_edit);
   const editingFields = (schema?.fields ?? [])
-    .filter((f) => translatableTypes.includes(f.type))
+    .filter((f) => !f.shared && translatableTypes.includes(f.type))
     .map((f) => ({ ...f, required: false }));
 
   const recovery = useEditorialRecovery(key, view, editingFields, canWrite, () => setError(''));
@@ -264,11 +265,25 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
               }
             : {}
         );
-      const response = await apiFetch(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
+      const send = (data: typeof body & { confirm_numbers?: boolean }) =>
+        apiFetch(path, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+      let response = await send(body);
+      if (response.status === 422 && action === 'submit') {
+        const detail = (
+          await response
+            .clone()
+            .json()
+            .catch(() => null)
+        )?.detail;
+        if (detail?.code === 'review_numbers') {
+          if (!window.confirm(detail.locale + ' · ' + diffLabels[locale].numbers)) return;
+          response = await send({ ...body, confirm_numbers: true });
+        }
+      }
       if (response.status === 409 && action === 'save' && recovery.saveBase()) {
         recovery.conflict(await load());
         return;
@@ -317,13 +332,24 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
   const canRelease =
     editor && (!Object.keys(row?.translations || {}).length || can('translations:publish'));
   const compare = translated?.source;
+  const comparable = (value: unknown) =>
+    JSON.stringify(value, function (key, field) {
+      return key === '_design' && typeof this?.type === 'string' ? undefined : field;
+    });
+  const differs = (a: Draft['fields'], b: Draft['fields'], key: string) =>
+    !schema.fields.some((f) => f.name === key && f.shared) &&
+    comparable(a[key]) !== comparable(b[key]);
   const changed = compare
-    ? Array.from(new Set([...Object.keys(compare), ...Object.keys(source.fields)])).filter(
-        (n) => JSON.stringify(compare[n]) !== JSON.stringify(source.fields[n])
+    ? Array.from(new Set([...Object.keys(compare), ...Object.keys(source.fields)])).filter((n) =>
+        differs(compare, source.fields, n)
       )
     : [];
   const waiting = Object.entries(row?.translations || {})
-    .filter(([, part]) => JSON.stringify(part.source) !== JSON.stringify(source.fields))
+    .filter(([, part]) =>
+      Object.keys({ ...part.source, ...source.fields }).some((key) =>
+        differs(part.source ?? {}, source.fields, key)
+      )
+    )
     .map(([code]) => code);
   return (
     <div className="mx-auto max-w-6xl space-y-5">

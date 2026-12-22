@@ -104,16 +104,22 @@
         },
         {
           "name": "duration",
-          "label": "Срок",
-          "type": "text",
-          "required": true
+          "label": "Срок словами (если нет числа недель)",
+          "type": "text"
+        },
+        {
+          "name": "minimum_weeks",
+          "label": "Минимальный срок в неделях",
+          "type": "number",
+          "shared": true
         },
         {
           "name": "specialist",
           "label": "Специалист",
           "type": "relation",
           "required": true,
-          "relation_type": "specialist"
+          "relation_type": "specialist",
+          "shared": true
         }
       ]
     },

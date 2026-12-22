@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app import __version__
+
 
 class Settings(BaseSettings):
     """Application settings with Pydantic v2"""
@@ -29,7 +31,7 @@ class Settings(BaseSettings):
     api_workers: int = 4
     api_reload: bool = False
     api_title: str = "MDHAPS API"
-    api_version: str = "1.0.0"
+    api_version: str = __version__
     api_description: str = "MDHAPS CMS - Headless + Analytics + Plugins + Search"
 
     # CORS
@@ -79,6 +81,7 @@ class Settings(BaseSettings):
     redis_url: str = Field(default="redis://localhost:6379/0")
 
     # Meilisearch
+    search_enabled: bool = True  # Existing installations still reconnect after an outage.
     meilisearch_url: str = Field(default="http://localhost:7700")
     meilisearch_master_key: str | None = Field(default=None)
     meilisearch_reindex_timeout_seconds: int = Field(default=300, ge=1, le=3600)

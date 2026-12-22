@@ -232,6 +232,16 @@ test('changing a service from 12 to 16 weeks flags both translations until each 
     await expect(page).toHaveURL(edit + '&translation=ru');
     await expectDurationChange(page);
     await expect(page.locator('#translation-duration')).toHaveValue('От 12 недель');
+    // A second save with the current source version must not silently clear
+    // the warning if the old number is still present.
+    const oldNumber = page.waitForEvent('dialog');
+    const attempt = page.getByRole('button', { name: 'Save translation' }).click();
+    const warning = await oldNumber;
+    const prompt = warning.message();
+    await warning.dismiss();
+    await attempt;
+    expect(prompt).toContain('number');
+    await expect(page.locator('#translation-duration')).toHaveValue('От 12 недель');
     await page.locator('#translation-duration').fill('От 16 недель');
     await page.getByRole('button', { name: 'Save translation' }).click();
     await expect(page.getByTestId('translation-editor')).toBeHidden();

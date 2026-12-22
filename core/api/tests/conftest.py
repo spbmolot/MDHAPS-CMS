@@ -42,6 +42,7 @@ os.environ["FORM_SMTP_SECURITY"] = "starttls"
 # use their own MEILISEARCH_TEST_URL / CLICKHOUSE_TEST_HOST inputs.
 os.environ["REDIS_URL"] = "redis://127.0.0.1:9/15"
 os.environ["MEILISEARCH_URL"] = "http://127.0.0.1:9"
+os.environ["SEARCH_ENABLED"] = "true"
 # No optional vector test must reuse a developer's provider or key.
 os.environ["SEARCH_SEMANTIC_ENABLED"] = "false"
 os.environ["SEARCH_SEMANTIC_PROVIDER"] = "ollama"

@@ -2,6 +2,13 @@ import type { LocaleCode } from '@/lib/i18n';
 
 export const labels = {
   ru: {
+    emptyChoices: 'Список пуст',
+    offerDuration: 'Срок',
+    previousOffer: 'На странице услуги',
+    lastChoice:
+      'Это последняя опубликованная запись. Без неё в обязательном поле не останется вариантов. Затронуто форм',
+    proceed: 'Продолжить?',
+    impactUnavailable: 'Не удалось проверить, какие формы затронет это изменение.',
     catalogEmpty:
       'Для обязательных полей «Услуга» и «Специалист» нужны опубликованные записи. Добавьте их в каталог или сохраните форму как черновик.',
     live: 'Принимает заявки',
@@ -76,6 +83,13 @@ export const labels = {
     rules: 'Заявки без спама / просмотры',
   },
   en: {
+    emptyChoices: 'Empty choices',
+    offerDuration: 'Duration',
+    previousOffer: 'On the service page',
+    lastChoice:
+      'This is the last published entry. Removing it leaves a required field without choices. Forms affected',
+    proceed: 'Continue?',
+    impactUnavailable: 'We could not check which forms this change affects.',
     catalogEmpty:
       'Required service and specialist fields need published entries. Add them to the catalog or save a draft.',
     live: 'Accepting submissions',
@@ -150,6 +164,13 @@ export const labels = {
     rules: 'Non-spam submissions / views',
   },
   de: {
+    emptyChoices: 'Leere Liste',
+    offerDuration: 'Dauer',
+    previousOffer: 'Auf der Leistungsseite',
+    lastChoice:
+      'Dies ist der letzte veröffentlichte Eintrag. Ohne ihn hat ein Pflichtfeld keine Optionen. Betroffene Formulare',
+    proceed: 'Fortfahren?',
+    impactUnavailable: 'Die betroffenen Formulare konnten nicht ermittelt werden.',
     catalogEmpty:
       'Für Pflichtfelder zu Leistungen und Fachkräften sind veröffentlichte Einträge nötig. Ergänzen Sie den Katalog oder speichern Sie einen Entwurf.',
     live: 'Aktiv',
@@ -224,6 +245,13 @@ export const labels = {
     rules: 'Anfragen ohne Spam / Aufrufe',
   },
   es: {
+    emptyChoices: 'Lista vacía',
+    offerDuration: 'Plazo',
+    previousOffer: 'En la página del servicio',
+    lastChoice:
+      'Es la última entrada publicada. Sin ella, un campo obligatorio se quedará sin opciones. Formularios afectados',
+    proceed: '¿Continuar?',
+    impactUnavailable: 'No se ha podido comprobar qué formularios se verán afectados.',
     catalogEmpty:
       'Los campos obligatorios de servicio y especialista necesitan opciones publicadas. Añádelas al catálogo o guarda un borrador.',
     live: 'Abierto',
@@ -298,6 +326,13 @@ export const labels = {
     rules: 'Solicitudes sin spam / vistas',
   },
   fr: {
+    emptyChoices: 'Liste vide',
+    offerDuration: 'Délai',
+    previousOffer: 'Sur la page de la prestation',
+    lastChoice:
+      'C’est la dernière fiche publiée. Sans elle, un champ obligatoire sera vide. Formulaires concernés',
+    proceed: 'Continuer ?',
+    impactUnavailable: 'Impossible de vérifier les formulaires concernés.',
     catalogEmpty:
       'Publiez des entrées dans le catalogue pour les champs de prestation ou de spécialiste obligatoires, ou enregistrez un brouillon.',
     live: 'Ouvert',
@@ -372,6 +407,13 @@ export const labels = {
     rules: 'Demandes hors spam / vues',
   },
   pt: {
+    emptyChoices: 'Lista vazia',
+    offerDuration: 'Prazo',
+    previousOffer: 'Na página do serviço',
+    lastChoice:
+      'É o último item publicado. Sem ele, um campo obrigatório ficará sem opções. Formulários afetados',
+    proceed: 'Continuar?',
+    impactUnavailable: 'Não foi possível verificar os formulários afetados.',
     catalogEmpty:
       'Os campos obrigatórios de serviço e especialista precisam de itens publicados. Adicione-os ao catálogo ou salve um rascunho.',
     live: 'Aberto',
@@ -446,6 +488,13 @@ export const labels = {
     rules: 'Solicitações sem spam / visualizações',
   },
   ar: {
+    emptyChoices: 'القائمة فارغة',
+    offerDuration: 'المدة',
+    previousOffer: 'في صفحة الخدمة',
+    lastChoice:
+      'هذا آخر عنصر منشور. عند إزالته سيصبح أحد الحقول المطلوبة بلا خيارات. عدد النماذج المتأثرة',
+    proceed: 'هل تريد المتابعة؟',
+    impactUnavailable: 'تعذّر التحقق من النماذج المتأثرة.',
     catalogEmpty:
       'تحتاج حقول الخدمة والمختص الإلزامية إلى عناصر منشورة. أضفها إلى الدليل أو احفظ مسودة.',
     live: 'متاح',
@@ -520,6 +569,12 @@ export const labels = {
     rules: 'الطلبات غير المزعجة / المشاهدات',
   },
   zh: {
+    emptyChoices: '列表为空',
+    offerDuration: '周期',
+    previousOffer: '服务页面上的周期',
+    lastChoice: '这是最后一条已发布的记录。移除后，某个必填字段将没有可选项。受影响的表单数量',
+    proceed: '是否继续？',
+    impactUnavailable: '无法检查受影响的表单。',
     catalogEmpty: '必填的服务和专家字段需要已发布的条目。请先发布相关条目或保存草稿。',
     live: '接受提交',
     address: '表单地址',
@@ -593,6 +648,13 @@ export const labels = {
     rules: '非垃圾申请数 / 浏览量',
   },
   ja: {
+    emptyChoices: '選択肢なし',
+    offerDuration: '期間',
+    previousOffer: 'サービスページでの表示',
+    lastChoice:
+      '公開中の最後の項目です。これを削除または非公開にすると、必須項目に選択肢がなくなります。影響を受けるフォーム数',
+    proceed: '続けますか？',
+    impactUnavailable: '影響を受けるフォームを確認できませんでした。',
     catalogEmpty:
       '必須のサービスと担当者には公開済みの項目が必要です。カタログに追加するか、下書きを保存してください。',
     live: '受付中',
@@ -667,6 +729,13 @@ export const labels = {
     rules: 'スパムを除く受付数 / 閲覧数',
   },
   hi: {
+    emptyChoices: 'कोई विकल्प नहीं',
+    offerDuration: 'अवधि',
+    previousOffer: 'सेवा पृष्ठ पर',
+    lastChoice:
+      'यह आख़िरी प्रकाशित प्रविष्टि है। इसे हटाने पर एक ज़रूरी फ़ील्ड में कोई विकल्प नहीं बचेगा। प्रभावित फ़ॉर्म',
+    proceed: 'जारी रखें?',
+    impactUnavailable: 'प्रभावित फ़ॉर्म की जाँच नहीं हो सकी।',
     catalogEmpty:
       'सेवा और विशेषज्ञ के आवश्यक फ़ील्ड के लिए प्रकाशित विकल्प चाहिए। उन्हें कैटलॉग में जोड़ें या ड्राफ़्ट सहेजें।',
     live: 'सक्रिय',

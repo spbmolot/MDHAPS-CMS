@@ -21,7 +21,13 @@ LOCALES = {
 }
 
 
-def seed_translations(client: httpx.Client, headers: dict[str, str], *, dry_run: bool = False) -> int:
+def seed_translations(
+    client: httpx.Client,
+    headers: dict[str, str],
+    *,
+    dry_run: bool = False,
+    set_source_ru: bool = False,
+) -> int:
     """Return the number of translations created (or planned in dry-run mode)."""
     entries = json.loads((HERE / "content.json").read_text(encoding="utf-8"))
     translations = json.loads((HERE / "translations.json").read_text(encoding="utf-8"))
@@ -55,20 +61,32 @@ def seed_translations(client: httpx.Client, headers: dict[str, str], *, dry_run:
                 }))
 
     locales = {row["code"]: row for row in read("i18n/locales?active_only=false")}
-    has_default = any(row["is_default"] for row in locales.values())
+    current = next((code for code, row in locales.items() if row["is_default"]), None)
+    if current != "ru":
+        warning = (
+            f"The Studio originals are Russian, but the site's default locale is "
+            f"{current or 'unset'}. Setting ru as default affects the entire site."
+        )
+        if not set_source_ru:
+            warning += " To confirm, pass --set-source-ru with --apply."
+            if not dry_run:
+                raise ValueError(warning)
+        print(warning)
     changes = []
     for code, (name, native) in LOCALES.items():
         if code not in locales:
             changes.append(("POST", "i18n/locales", {
                 "code": code, "name": name, "native_name": native,
                 "direction": "rtl" if code == "ar" else "ltr",
-                "is_default": code == "ru" and not has_default,
+                "is_default": code == "ru",
             }))
+        elif code == "ru" and current != "ru":
+            changes.append(("PUT", "i18n/locales/ru", {"is_active": True, "is_default": True}))
         elif not locales[code]["is_active"]:
             changes.append(("PUT", f"i18n/locales/{code}", {"is_active": True}))
 
     if dry_run:
-        print(f"Locales to add or activate: {len(changes)}")
+        print(f"Locales to add, activate or set as default: {len(changes)}")
         return len(pending)
 
     # The API validates the fields and page blocks. Never PUT a translation,
@@ -86,13 +104,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", required=True, help="API origin without /api")
     parser.add_argument("--apply", action="store_true", help="Activate locales and publish translations")
+    parser.add_argument(
+        "--set-source-ru", action="store_true",
+        help="Confirm changing the site-wide default locale to Russian for these demo originals",
+    )
     args = parser.parse_args()
     token = os.environ.get("MDHAPS_TOKEN")
     if not token:
         parser.error("Set MDHAPS_TOKEN to an administrator access token")
     try:
         with httpx.Client(base_url=args.url, timeout=30) as client:
-            count = seed_translations(client, {"Authorization": f"Bearer {token}"}, dry_run=not args.apply)
+            count = seed_translations(
+                client, {"Authorization": f"Bearer {token}"},
+                dry_run=not args.apply, set_source_ru=args.set_source_ru,
+            )
     except (httpx.HTTPError, ValueError) as exc:
         parser.exit(1, f"{exc}\n")
     print(f"Translations {'published' if args.apply else 'to publish'}: {count}")

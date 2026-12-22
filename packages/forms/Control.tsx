@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 
 import { copy } from './copy';
-import { localized, type Locale, type Field } from './schema';
+import { localized, selectedOffer, type Locale, type Field } from './schema';
 
 const allowedFileTypes = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -115,9 +115,14 @@ export function Control(props: Props) {
     'data-testid': 'public-field-' + field.key,
     required: field.required,
     'aria-invalid': !!error,
-    'aria-describedby': error ? id + '-error' : undefined,
+    'aria-describedby': error
+      ? id + '-error'
+      : field.type === 'service'
+        ? id + '-offer'
+        : undefined,
   };
   const type = field.type;
+  const offer = selectedOffer(field, choice);
   return (
     <div className={props.paired ? 'mf-field' : 'mf-field mf-wide'}>
       {type === 'checkbox' ? (
@@ -168,6 +173,28 @@ export function Control(props: Props) {
             />
           )}
         </>
+      )}
+      {type === 'service' && !error && (
+        <span
+          id={id + '-offer'}
+          className="mf-hint"
+          role="status"
+          data-testid={'public-offer-' + field.key}
+        >
+          {offer && (
+            <>
+              {offer.previous &&
+                (offer.previous.duration !== offer.duration ||
+                  offer.previous.title !== offer.title) && (
+                  <span className="mf-previous">
+                    {labels.previousOffer} · <bdi>{offer.previous.title}</bdi> ·{' '}
+                    <bdi>{offer.previous.duration}</bdi>
+                  </span>
+                )}
+              {labels.offerDuration} · <bdi>{offer.duration}</bdi>
+            </>
+          )}
+        </span>
       )}
       {error && (
         <span id={id + '-error'} className="mf-error">

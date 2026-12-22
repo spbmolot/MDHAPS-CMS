@@ -12,21 +12,16 @@
     },
     "house": {
       "title": "Country house",
-      "duration": "From 12 weeks",
-      "summary": "We study your site, propose two layouts and prepare the construction drawings.",
-      "specialist": "vera"
+      "summary": "We study your site, propose two layouts and prepare the construction drawings."
     },
     "interior": {
       "title": "Interior design",
-      "duration": "From 8 weeks",
-      "summary": "We provide a measured floor plan, room renderings and a priced list of materials.",
-      "specialist": "ilya"
+      "summary": "We provide a measured floor plan, room renderings and a priced list of materials."
     },
     "site": {
       "title": "Site supervision",
       "duration": "Throughout construction",
-      "summary": "We visit the site weekly, check the work against the drawings and agree on substitutions with the contractor.",
-      "specialist": "vera"
+      "summary": "We visit the site weekly, check the work against the drawings and agree on substitutions with the contractor."
     },
     "home": {
       "title": "Architecture studio",
@@ -53,21 +48,16 @@
     },
     "house": {
       "title": "乡间住宅",
-      "duration": "12周起",
-      "summary": "我们将勘察地块，提供两套平面布局方案，并绘制施工图。",
-      "specialist": "vera"
+      "summary": "我们将勘察地块，提供两套平面布局方案，并绘制施工图。"
     },
     "interior": {
       "title": "室内设计",
-      "duration": "8周起",
-      "summary": "我们将提供实测平面图、各房间的效果图和附有价格的材料清单。",
-      "specialist": "ilya"
+      "summary": "我们将提供实测平面图、各房间的效果图和附有价格的材料清单。"
     },
     "site": {
       "title": "施工现场设计指导",
       "duration": "贯穿整个施工期",
-      "summary": "我们每周到访工地，对照图纸检查施工情况，并与承包商商定材料替换方案。",
-      "specialist": "vera"
+      "summary": "我们每周到访工地，对照图纸检查施工情况，并与承包商商定材料替换方案。"
     },
     "home": {
       "title": "建筑设计工作室",
@@ -94,21 +84,16 @@
     },
     "house": {
       "title": "Casa de campo",
-      "duration": "A partir de 12 semanas",
-      "summary": "Estudiamos el terreno, proponemos dos distribuciones y preparamos los planos de obra.",
-      "specialist": "vera"
+      "summary": "Estudiamos el terreno, proponemos dos distribuciones y preparamos los planos de obra."
     },
     "interior": {
       "title": "Diseño de interiores",
-      "duration": "A partir de 8 semanas",
-      "summary": "Preparamos un plano con las medidas reales, imágenes de cada estancia y una lista de materiales con precios.",
-      "specialist": "ilya"
+      "summary": "Preparamos un plano con las medidas reales, imágenes de cada estancia y una lista de materiales con precios."
     },
     "site": {
       "title": "Supervisión de obra",
       "duration": "Durante toda la obra",
-      "summary": "Visitamos la obra cada semana, comprobamos que se ajuste a los planos y acordamos las sustituciones con el contratista.",
-      "specialist": "vera"
+      "summary": "Visitamos la obra cada semana, comprobamos que se ajuste a los planos y acordamos las sustituciones con el contratista."
     },
     "home": {
       "title": "Estudio de arquitectura",
@@ -135,21 +120,16 @@
     },
     "house": {
       "title": "Maison de campagne",
-      "duration": "À partir de 12 semaines",
-      "summary": "Nous étudions le terrain, proposons deux agencements et préparons les plans d’exécution.",
-      "specialist": "vera"
+      "summary": "Nous étudions le terrain, proposons deux agencements et préparons les plans d’exécution."
     },
     "interior": {
       "title": "Aménagement intérieur",
-      "duration": "À partir de 8 semaines",
-      "summary": "Nous réalisons un plan coté de l’existant, des visuels de chaque pièce et une liste chiffrée des matériaux.",
-      "specialist": "ilya"
+      "summary": "Nous réalisons un plan coté de l’existant, des visuels de chaque pièce et une liste chiffrée des matériaux."
     },
     "site": {
       "title": "Suivi de chantier",
       "duration": "Pendant toute la durée des travaux",
-      "summary": "Chaque semaine, nous visitons le chantier, vérifions la conformité des travaux aux plans et convenons des substitutions avec l’entreprise.",
-      "specialist": "vera"
+      "summary": "Chaque semaine, nous visitons le chantier, vérifions la conformité des travaux aux plans et convenons des substitutions avec l’entreprise."
     },
     "home": {
       "title": "Agence d’architecture",
@@ -176,21 +156,16 @@
     },
     "house": {
       "title": "Landhaus",
-      "duration": "Ab 12 Wochen",
-      "summary": "Wir untersuchen das Grundstück, schlagen zwei Grundrisse vor und erstellen die Ausführungspläne.",
-      "specialist": "vera"
+      "summary": "Wir untersuchen das Grundstück, schlagen zwei Grundrisse vor und erstellen die Ausführungspläne."
     },
     "interior": {
       "title": "Innenarchitektur",
-      "duration": "Ab 8 Wochen",
-      "summary": "Wir erstellen einen Aufmaßplan, visualisieren die Räume und liefern eine Materialliste mit Preisen.",
-      "specialist": "ilya"
+      "summary": "Wir erstellen einen Aufmaßplan, visualisieren die Räume und liefern eine Materialliste mit Preisen."
     },
     "site": {
       "title": "Baubegleitung",
       "duration": "Während der gesamten Bauzeit",
-      "summary": "Wir besuchen die Baustelle wöchentlich, prüfen die Ausführung anhand der Pläne und stimmen Änderungen mit der Baufirma ab.",
-      "specialist": "vera"
+      "summary": "Wir besuchen die Baustelle wöchentlich, prüfen die Ausführung anhand der Pläne und stimmen Änderungen mit der Baufirma ab."
     },
     "home": {
       "title": "Architekturbüro",
@@ -217,21 +192,16 @@
     },
     "house": {
       "title": "Casa de campo",
-      "duration": "A partir de 12 semanas",
-      "summary": "Estudamos o terreno, propomos duas opções de planta e preparamos os desenhos para a construção.",
-      "specialist": "vera"
+      "summary": "Estudamos o terreno, propomos duas opções de planta e preparamos os desenhos para a construção."
     },
     "interior": {
       "title": "Design de interiores",
-      "duration": "A partir de 8 semanas",
-      "summary": "Preparamos uma planta com as medidas do imóvel, imagens de cada ambiente e uma lista de materiais com preços.",
-      "specialist": "ilya"
+      "summary": "Preparamos uma planta com as medidas do imóvel, imagens de cada ambiente e uma lista de materiais com preços."
     },
     "site": {
       "title": "Acompanhamento de obra",
       "duration": "Durante toda a obra",
-      "summary": "Visitamos a obra toda semana, conferimos a execução com base nos desenhos e combinamos as substituições com a construtora.",
-      "specialist": "vera"
+      "summary": "Visitamos a obra toda semana, conferimos a execução com base nos desenhos e combinamos as substituições com a construtora."
     },
     "home": {
       "title": "Atelier de arquitetura",
@@ -258,21 +228,16 @@
     },
     "house": {
       "title": "郊外の住宅",
-      "duration": "12週間から",
-      "summary": "敷地を調査し、2通りの間取りをご提案したうえで、工事に必要な図面を作成します。",
-      "specialist": "vera"
+      "summary": "敷地を調査し、2通りの間取りをご提案したうえで、工事に必要な図面を作成します。"
     },
     "interior": {
       "title": "インテリア設計",
-      "duration": "8週間から",
-      "summary": "実測に基づく平面図、各部屋の完成予想図、価格を記載した材料一覧を作成します。",
-      "specialist": "ilya"
+      "summary": "実測に基づく平面図、各部屋の完成予想図、価格を記載した材料一覧を作成します。"
     },
     "site": {
       "title": "工事監理",
       "duration": "工事期間を通して",
-      "summary": "毎週現場を訪れ、図面どおりに施工されているかを確認し、代替品の採用について施工業者と協議します。",
-      "specialist": "vera"
+      "summary": "毎週現場を訪れ、図面どおりに施工されているかを確認し、代替品の採用について施工業者と協議します。"
     },
     "home": {
       "title": "建築設計事務所",
@@ -299,21 +264,16 @@
     },
     "house": {
       "title": "منزل ريفي",
-      "duration": "من 12 أسبوعًا",
-      "summary": "ندرس قطعة الأرض ونقترح مخططين لتوزيع المساحات ونعدّ الرسومات التنفيذية للبناء.",
-      "specialist": "vera"
+      "summary": "ندرس قطعة الأرض ونقترح مخططين لتوزيع المساحات ونعدّ الرسومات التنفيذية للبناء."
     },
     "interior": {
       "title": "التصميم الداخلي",
-      "duration": "من 8 أسابيع",
-      "summary": "نعدّ مخططًا بالأبعاد الفعلية وصورًا توضح شكل الغرف بعد التنفيذ وقائمة بالمواد وأسعارها.",
-      "specialist": "ilya"
+      "summary": "نعدّ مخططًا بالأبعاد الفعلية وصورًا توضح شكل الغرف بعد التنفيذ وقائمة بالمواد وأسعارها."
     },
     "site": {
       "title": "الإشراف المعماري",
       "duration": "طوال فترة البناء",
-      "summary": "نزور الموقع أسبوعيًا للتحقق من مطابقة الأعمال للرسومات ونتفق مع المقاول على البدائل المناسبة.",
-      "specialist": "vera"
+      "summary": "نزور الموقع أسبوعيًا للتحقق من مطابقة الأعمال للرسومات ونتفق مع المقاول على البدائل المناسبة."
     },
     "home": {
       "title": "مكتب هندسة معمارية",
@@ -340,21 +300,16 @@
     },
     "house": {
       "title": "शहर से बाहर का घर",
-      "duration": "कम से कम 12 सप्ताह",
-      "summary": "हम भूखंड का सर्वेक्षण करेंगे, कमरों के लेआउट के दो विकल्प देंगे और निर्माण के लिए नक्शे तैयार करेंगे।",
-      "specialist": "vera"
+      "summary": "हम भूखंड का सर्वेक्षण करेंगे, कमरों के लेआउट के दो विकल्प देंगे और निर्माण के लिए नक्शे तैयार करेंगे।"
     },
     "interior": {
       "title": "इंटीरियर डिज़ाइन",
-      "duration": "कम से कम 8 सप्ताह",
-      "summary": "हम सटीक माप के साथ फ़्लोर प्लान, हर कमरे की प्रस्तावित तस्वीर और कीमतों सहित सामग्री की सूची तैयार करेंगे।",
-      "specialist": "ilya"
+      "summary": "हम सटीक माप के साथ फ़्लोर प्लान, हर कमरे की प्रस्तावित तस्वीर और कीमतों सहित सामग्री की सूची तैयार करेंगे।"
     },
     "site": {
       "title": "निर्माण की निगरानी",
       "duration": "पूरे निर्माण के दौरान",
-      "summary": "हम हर सप्ताह निर्माण स्थल पर जाकर नक्शों के अनुसार काम की जाँच करेंगे और ठेकेदार के साथ मिलकर वैकल्पिक सामग्री तय करेंगे।",
-      "specialist": "vera"
+      "summary": "हम हर सप्ताह निर्माण स्थल पर जाकर नक्शों के अनुसार काम की जाँच करेंगे और ठेकेदार के साथ मिलकर वैकल्पिक सामग्री तय करेंगे।"
     },
     "home": {
       "title": "वास्तुकला स्टूडियो",

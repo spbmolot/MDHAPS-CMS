@@ -466,7 +466,7 @@ jobs:
         working-directory: core/api
         run: |
           mkdir -p "${{ github.workspace }}/e2e-data"
-          python app/db/init_db.py --admin-email "$E2E_ADMIN_EMAIL" --admin-password "$E2E_ADMIN_PASSWORD"
+          python app/db/init_db.py --admin-email "$E2E_ADMIN_EMAIL" --admin-password="$E2E_ADMIN_PASSWORD"
 
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps chromium

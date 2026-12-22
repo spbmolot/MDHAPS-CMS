@@ -73,17 +73,21 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 ## Parámetros del instalador
 
-| Variable | Significado |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN` | Nombre del sitio y nombre del host sin esquema ni ruta. |
-| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Puertos internos. Valores iniciales `8020`, `3011`, `3010`, `8030`. Usa puertos libres distintos. |
-| `MDHAPS_DB` | `sqlite` o `postgresql`. Para PostgreSQL define también `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
-| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH` | `1` para instalar Meilisearch local, `0` para omitirlo. |
-| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS` | Solo Linux. `1` para instalar ClickHouse, `0` para omitirlo. |
-| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL` | Usa `1` y una dirección de contacto para emitir certificados automáticamente. |
-| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE` | Directorio externo de copias y archivo separado de clave privada. Consulta [Recuperación](recovery.md). |
+| Variable                                                                           | Significado                                                                                                                                           |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | Nombre del sitio y nombre del host sin esquema ni ruta.                                                                                               |
+| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Puertos internos. Valores iniciales `8020`, `3011`, `3010`, `8030`. Usa puertos libres distintos.                                                     |
+| `MDHAPS_DB`                                                                        | `sqlite` o `postgresql`. Para PostgreSQL define también `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
+| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` para instalar Meilisearch local, `0` para omitirlo.                                                                                               |
+| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS`                                        | Solo Linux. `1` para instalar ClickHouse, `0` para omitirlo.                                                                                          |
+| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL`                                                  | Usa `1` y una dirección de contacto para emitir certificados automáticamente.                                                                         |
+| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE`                                     | Directorio externo de copias y archivo separado de clave privada. Consulta [Recuperación](recovery.md).                                               |
 
 En Linux pasa variables adicionales mediante el entorno de aprovisionamiento o añade sus nombres a `sudo --preserve-env`. Pasa secretos solo desde un paso protegido. Revisa el archivo `core/api/.env` generado y los permisos sin imprimir secretos en CI. Conserva una copia de los ajustes proporcionados solo por el entorno del servicio.
+
+En un servidor nuevo, `MDHAPS_SEARCH=0` omite la instalación local de Meilisearch y escribe `SEARCH_ENABLED=false` en `core/api/.env`. Una instalación local nueva también desactiva la búsqueda. Si falta este ajuste, la búsqueda sigue activa. Para un proveedor externo, define `SEARCH_ENABLED=true` y configura la [búsqueda](search.md). Reinicia la API y ejecuta `python scripts/reindex_search.py` desde `core/api`.
+
+Al iniciar en local, `node start.js` lee el tema activo. Para Studio establece `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` y deja vacío `THEME_REVALIDATE_URL`. Default usa `/api/revalidate` en el puerto `3010`. Usa `THEME_PORT` para cambiar el puerto. Reinicia las aplicaciones al cambiar de tema.
 
 ## Disponibilidad y supervisión
 
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - Comprueba `/api/health/live` para el proceso de API, `/api/health/ready` para disponibilidad pública y `/api/health/editorial` para la base de datos y el almacén de sesiones. Una interrupción de Redis puede bloquear a los editores mientras los lectores siguen viendo páginas.
 - Inicia sesión en `/admin/login`, verifica una carga y una página traducida. Comprueba el índice de búsqueda si está activo. Confirma que una página inexistente devuelva HTTP 404. Aprueba y sincroniza solo [plugins](plugins.md) revisados.
-- Usa `/api/health/operations` para colas y estado de la base de datos. Concede a la clave de supervisión solo `operations:read`. Guarda la configuración fuera del sitio y limita el acceso a la cuenta de supervisión. Ejecuta `test-alert` para comprobar la entrega y programa `check` periódicamente. El modo `accept` crea y borra contenido público de prueba. Úsalo en preproducción aislada con búsqueda.
+- Usa `/api/health/operations` para colas y estado de la base de datos. Concede a la clave de supervisión solo `operations:read`. Guarda la configuración fuera del sitio y limita el acceso a la cuenta de supervisión. Ejecuta `test-alert` para comprobar la entrega y programa `check` periódicamente. El modo `accept` crea y borra contenido público de prueba. Úsalo en preproducción aislada. La búsqueda se comprueba solo si está activa.
 
 Ejemplo de archivo de supervisión para Linux. En Windows sustituye las rutas absolutas por rutas locales como `C:/Sites/mdhaps`. Configura primero el marcador de copia externa. Reemplaza todos los valores de ejemplo y usa un receptor real de alertas.
 

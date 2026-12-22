@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import command
 from app.db.init_db import _alembic_config, _create_legacy_tables, create_tables, init_database
 
-HEAD = "026"
+HEAD = "027"
 
 
 def version(path) -> str:

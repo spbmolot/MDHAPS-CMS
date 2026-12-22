@@ -35,6 +35,12 @@ from app.services.plugins import Caller
 from app.services.publication import validate_fields_or_422
 from app.services.scheduling import Effects, process_candidates, scheduled_effects
 from app.services.themes import check_page_release
+from app.services.translation_state import (
+    retained_numbers,
+    shared_names,
+    translation_fields,
+    translation_progress,
+)
 
 router = APIRouter()
 logger = get_logger(__name__)
@@ -65,6 +71,7 @@ class Change(BaseModel):
     locale: str | None = None
     translation_id: str | None = None
     translation_version: int | None = None
+    confirm_numbers: bool = Field(False, strict=True)
     assignee: str | None = None
     note: str | None = Field(None, max_length=2000)
     publish_at: datetime | None = None
@@ -377,13 +384,14 @@ def translation_snapshot(t, loc, fields, data, user, *, status="published", meta
     }
 
 
-async def validate(session, c, row):
+async def validate(session, c, row, *, check_numbers=False):
     ensure(c.version == row.base_version)
     definition = await content_type_definition(session, get_settings(), c.content_type_id)
     validate_fields_or_422(definition, row.data["fields"])
     for code, part in row.data["translations"].items():
         ensure(
-            part["source"] == row.data["fields"],
+            translation_fields(part["source"], shared_names(definition["fields"]))
+            == translation_fields(row.data["fields"], shared_names(definition["fields"])),
             "Review translation against the new source: " + code,
         )
         loc, t = await language(session, c, code)
@@ -391,7 +399,25 @@ async def validate(session, c, row):
             loc.id == part["locale_id"] and identity(t) == (part["id"], part["version"]),
             "Translation changed: " + code,
         )
-        validate_fields_or_422(definition, part["fields"], translation=True)
+        translated = validate_fields_or_422(definition, part["fields"], translation=True)
+        if check_numbers and t:
+            original = c.fields
+            if t.source_version and t.source_version != c.version:
+                original = await session.scalar(select(ContentVersion.fields).where(
+                    ContentVersion.content_id == c.id,
+                    ContentVersion.version == t.source_version,
+                )) or c.fields
+            shared = shared_names(definition["fields"])
+            paths = retained_numbers(
+                translation_fields(original, shared),
+                translation_fields(row.data["fields"], shared),
+                translated,
+            )
+            if paths:
+                raise HTTPException(422, detail={
+                    "code": "review_numbers", "fields": paths[:20], "locale": code,
+                    "message": "Review numbers from the previous source before submitting.",
+                })
     await check_page_release(
         session, c.content_type_id, row.data["fields"], c.id, row.data["translations"], slug=c.slug
     )
@@ -459,7 +485,7 @@ async def publish(session, background, c, row, actor, *, scheduled=False):
         t.translated_by = part["author"]
         t.status = part["status"]
         t.source_version = c.version
-        t.progress = int(100 * len(set(t.fields) & set(c.fields)) / max(1, len(c.fields)))
+        t.progress = translation_progress(definition, c.fields, t.fields)
         await session.flush()
         await emit_translation_changed(
             session, background, c, t, code, event, old, notify_parent=False
@@ -504,7 +530,7 @@ async def transition(session, c, row, user, change, background):
     elif action == "submit":
         require(contributor)
         ensure(row.state in ("editing", "changes"))
-        await validate(session, c, row)
+        await validate(session, c, row, check_numbers=not change.confirm_numbers)
         row.state = "review"
     elif action in ("approve", "request_changes"):
         require(editor and (not row.assignee or user.user_id == row.assignee))

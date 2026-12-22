@@ -231,6 +231,7 @@ export const de: Dictionary = {
     redisCache: 'Redis-Cache',
     connected: 'Verbunden',
     disconnected: 'Getrennt',
+    disabled: 'Deaktiviert',
     search: 'Suche',
     quickActions: 'Schnellaktionen',
     createContent: 'Inhalt erstellen',

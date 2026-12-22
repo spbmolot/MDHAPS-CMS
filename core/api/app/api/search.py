@@ -36,7 +36,13 @@ from app.services.search_indexer import (
     resolve_search_locale,
 )
 
-router = APIRouter()
+
+async def require_search_enabled() -> None:
+    if not get_settings().search_enabled:
+        raise HTTPException(503, "Search is disabled")
+
+
+router = APIRouter(dependencies=[Depends(require_search_enabled)])
 logger = get_logger(__name__)
 
 SORT_PATTERN = re.compile(r"[a-z_]+:(asc|desc)")

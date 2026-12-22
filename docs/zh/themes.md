@@ -4,10 +4,10 @@
 
 主题由 Next.js 应用和 `theme.json` 清单组成。站点进程提供页面，API 读取当前清单验证功能。在管理后台切换主题只更改配置，还需单独部署对应前端并将流量路由至该前端。标准安装程序启动默认主题。
 
-| 主题 | 位置 | 本地端口 | 页面区块 |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| 主题    | 位置             | 本地端口 | 页面区块                                     |
+| ------- | ---------------- | -------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`   | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`   | `hero`, `service_grid`                       |
 
 Default 包含博客、内容页面和搜索。Studio 提供带专家资料及咨询功能的服务目录。两者均支持十种界面语言。界面标签来自字典，译文由 CMS 提供。若界面切换语言而文章仍显示原文，请检查[翻译流程](translations.md)。
 
@@ -53,8 +53,10 @@ Studio 每次请求都获取内容。在 API 中将 `THEME_RUNTIME_URL` 指向 `
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+`--set-source-ru` 会更改整个网站的默认语言。请仅在以俄语为原文的演示站点上使用。`minimum_weeks` 表示所有语言共用的最短周期，`specialist` 指定负责人。不按周计时的服务请使用可翻译的 `duration`。
 
 检查 `/services/house` 和 `/specialists/vera`，切换为阿拉伯语，在隔离的投递环境测试咨询表单。再次导入配置时省略 `--content` 以免与已有地址冲突。
 

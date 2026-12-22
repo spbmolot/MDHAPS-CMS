@@ -6,6 +6,12 @@
 2. Ordene os campos arrastando ou usando as setas. Faça o telefone depender de um seletor de contato acima dele. Ao escolher e-mail, só esse campo deve aparecer. Atualize as regras dependentes antes de remover uma opção. Confira rótulos, campos obrigatórios e texto de consentimento em cada idioma de destino.
 3. Teste todos os caminhos na prévia. Isso não registra visualizações nem cria leads. Ative o recebimento de respostas e salve. Abra o formulário no site público e faça um envio real de teste com dados fictícios. Confira se as respostas ocultas ficaram de fora.
 
+Leia o aviso do editor antes de retirar o último serviço ou especialista do catálogo público. Se uma lista obrigatória ficar sem opções, o visitante verá uma explicação. Publique um formulário `contact` independente dessas listas para oferecer outra forma de contato. Recarregue a página após publicar novamente os itens.
+
+O Studio mostra o prazo do serviço escolhido. Se ele mudar entre a página do serviço e o formulário, o visitante verá os dois prazos. A solicitação guarda as condições exibidas e os números de versão do serviço escolhido. Clientes próprios devem enviar o valor assinado `offer.token` da opção selecionada em `offers.<key>.current` e, quando disponível, `offer.previous.token` em `offers.<key>.previous`. Substitua `<key>` pela chave do campo. Solicite o formulário novamente após 24 horas.
+
+Para exibir um link, use `link_service=` sem valor ou `link_service=house` para um único serviço. Omita esse parâmetro ao exibir o formulário completo. Temas antigos sem `offers` ainda podem enviar solicitações, mas as condições não serão registradas.
+
 ## Anexos e permissões
 
 Um formulário aceita até dois campos de arquivo, cada um com um PDF, JPEG ou PNG de até 5 MiB. O limite por imagem é de 25 megapixels. Os arquivos ficam com os dados do site e são baixados pelo endpoint protegido do lead. A validação não inclui verificação antivírus. Restrinja o acesso aos backups e defina uma política de exclusão.
@@ -14,10 +20,10 @@ A equipe com `leads:manage` pode filtrar envios, baixar anexos, atualizar o stat
 
 ## Conecte um canal
 
-| Canal | Configurações do servidor |
+| Canal    | Configurações do servidor                                                                                                                |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| E-mail | `FORM_SMTP_HOST`, `FORM_SMTP_PORT`, `FORM_SMTP_SECURITY`, `FORM_SMTP_USERNAME`, `FORM_SMTP_PASSWORD`, `FORM_EMAIL_FROM`, `FORM_EMAIL_TO` |
-| Telegram | `FORM_TELEGRAM_BOT_TOKEN`, `FORM_TELEGRAM_CHAT_ID` |
-| CRM | `FORM_CRM_URL`, `FORM_CRM_TOKEN` |
+| E-mail   | `FORM_SMTP_HOST`, `FORM_SMTP_PORT`, `FORM_SMTP_SECURITY`, `FORM_SMTP_USERNAME`, `FORM_SMTP_PASSWORD`, `FORM_EMAIL_FROM`, `FORM_EMAIL_TO` |
+| Telegram | `FORM_TELEGRAM_BOT_TOKEN`, `FORM_TELEGRAM_CHAT_ID`                                                                                       |
+| CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 Configure `FORM_ADMIN_URL` e apenas os canais desejados no servidor. Reinicie a API e teste com um destinatário de teste autorizado. Confira o histórico de entrega antes de tentar novamente. Se o CRM confirmou uma solicitação e a resposta se perdeu, confira primeiro o identificador do lead. Compare visualizações, progresso nos campos e envios concluídos em [Análise de dados](analytics.md).

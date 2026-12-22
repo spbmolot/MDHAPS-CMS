@@ -22,7 +22,11 @@ from app.services.search_indexer import reindex  # noqa: E402
 
 
 async def main(content_type: str | None) -> int:
-    await init_meilisearch(get_settings())
+    settings = get_settings()
+    if not settings.search_enabled:
+        print("Search is disabled. Set SEARCH_ENABLED=true before rebuilding.", file=sys.stderr)
+        return 1
+    await init_meilisearch(settings)
     try:
         total = await reindex(content_type)
     finally:

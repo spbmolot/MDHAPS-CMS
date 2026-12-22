@@ -73,17 +73,21 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 ## Parâmetros do instalador
 
-| Variável | Significado |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN` | Nome do site e nome do host sem esquema nem caminho. |
-| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Portas internas. Valores iniciais `8020`, `3011`, `3010`, `8030`. Use portas livres distintas. |
-| `MDHAPS_DB` | `sqlite` ou `postgresql`. Para PostgreSQL, defina também `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
-| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH` | `1` para instalar Meilisearch local, `0` para pular. |
-| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS` | Apenas Linux. `1` para instalar ClickHouse, `0` para pular. |
-| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL` | Use `1` e um endereço de contato para emitir certificados automaticamente. |
-| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE` | Pasta externa de backups e arquivo separado de chave privada. Consulte [Recuperação](recovery.md). |
+| Variável                                                                           | Significado                                                                                                                                            |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | Nome do site e nome do host sem esquema nem caminho.                                                                                                   |
+| `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Portas internas. Valores iniciais `8020`, `3011`, `3010`, `8030`. Use portas livres distintas.                                                         |
+| `MDHAPS_DB`                                                                        | `sqlite` ou `postgresql`. Para PostgreSQL, defina também `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
+| `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` para instalar Meilisearch local, `0` para pular.                                                                                                   |
+| `MDHAPS_ANALYTICS`, `MDHAPS_PORT_ANALYTICS`                                        | Apenas Linux. `1` para instalar ClickHouse, `0` para pular.                                                                                            |
+| `MDHAPS_HTTPS`, `MDHAPS_LE_EMAIL`                                                  | Use `1` e um endereço de contato para emitir certificados automaticamente.                                                                             |
+| `MDHAPS_OFFSITE_DIR`, `MDHAPS_BACKUP_KEY_FILE`                                     | Pasta externa de backups e arquivo separado de chave privada. Consulte [Recuperação](recovery.md).                                                     |
 
 No Linux, passe variáveis adicionais pelo ambiente de provisionamento ou adicione seus nomes a `sudo --preserve-env`. Passe segredos apenas por uma etapa protegida. Confira o arquivo `core/api/.env` gerado e as permissões sem imprimir segredos na CI. Guarde uma cópia das configurações fornecidas apenas pelo ambiente do serviço.
+
+Em um servidor novo, `MDHAPS_SEARCH=0` pula a instalação local do Meilisearch e grava `SEARCH_ENABLED=false` em `core/api/.env`. Uma nova instalação local também desativa a busca. Sem essa configuração, a busca continua ativa. Para um serviço externo, defina `SEARCH_ENABLED=true` e configure a [busca](search.md). Reinicie a API e execute `python scripts/reindex_search.py` em `core/api`.
+
+Na inicialização local, `node start.js` lê o tema ativo. Para Studio, define `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` e limpa `THEME_REVALIDATE_URL`. Default usa `/api/revalidate` na porta `3010`. Defina `THEME_PORT` para mudar a porta. Reinicie os aplicativos depois de trocar o tema.
 
 ## Prontidão e monitoramento
 
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - Verifique `/api/health/live` para o processo da API, `/api/health/ready` para prontidão pública e `/api/health/editorial` para o banco de dados e o armazenamento de sessões. Uma falha do Redis pode bloquear editores enquanto leitores ainda veem as páginas.
 - Entre em `/admin/login`, confira um upload e uma página traduzida. Verifique o índice de busca se estiver ativo. Confirme que uma página inexistente retorna HTTP 404. Aprove e sincronize apenas [plugins](plugins.md) revisados.
-- Use `/api/health/operations` para filas e integridade do banco. Conceda à chave de monitoramento apenas `operations:read`. Guarde a configuração fora do site com acesso limitado à conta de monitoramento. Execute `test-alert` para testar a entrega e agende `check` periodicamente. O modo `accept` cria e exclui conteúdo público de teste. Use-o em homologação isolada com busca.
+- Use `/api/health/operations` para filas e integridade do banco. Conceda à chave de monitoramento apenas `operations:read`. Guarde a configuração fora do site com acesso limitado à conta de monitoramento. Execute `test-alert` para testar a entrega e agende `check` periodicamente. O modo `accept` cria e exclui conteúdo público de teste. Use-o em homologação isolada. A busca só é testada se estiver ativa.
 
 Exemplo de arquivo de monitoramento para Linux. No Windows, substitua caminhos absolutos por caminhos locais como `C:/Sites/mdhaps`. Configure primeiro o marcador de backup externo. Substitua todos os valores de exemplo e use um receptor real de alertas.
 

@@ -1,10 +1,4 @@
-"""Export the initial schema-025 fixture or a trusted earlier Git release.
-
-The first release has no public predecessor. Migration 026 only adds an
-index, so the current application also works with 025. Once a release with
-an older schema exists, pass --from-ref <trusted-tag-or-commit> to both
-this exporter and recovery_drill.py to exercise that actual release.
-"""
+"""Export the previous public release for the SQLite and PostgreSQL upgrade drills."""
 
 import argparse
 import subprocess
@@ -13,36 +7,36 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-INDEX_MIGRATION = "core/api/alembic/versions/20261222_0955_editor_page_order.py"
+BASELINE_TAG = "v1.0.0"
+BASELINE_COMMIT = "897ad7260f2cb0e9c2b4ad2de908ff0bca6b86e7"
 
 
 def export_previous(destination: Path, ref: str | None = None) -> str:
-    commit = subprocess.check_output(
-        ["git", "rev-parse", "--verify", "--end-of-options", (ref or "HEAD") + "^{commit}"],
-        cwd=ROOT, text=True,
-    ).strip()
-    # Never modify the checkout, reuse an existing export or remove files
-    # from an explicitly selected release.
+    source = ref if ref is not None else f"refs/tags/{BASELINE_TAG}"
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "--end-of-options", source + "^{commit}"],
+        cwd=ROOT, text=True, stdout=subprocess.PIPE,
+    )
+    if result.returncode:
+        raise ValueError(f"Fetch {source} before the drill or select a trusted release with --from-ref.")
+    commit = result.stdout.strip()
+    if ref is None and commit != BASELINE_COMMIT:
+        raise ValueError(f"{BASELINE_TAG} does not point to the trusted release commit.")
+    # Export the complete release so all migrations retain their predecessors.
     destination.mkdir(mode=0o700)
     with tempfile.TemporaryFile() as archive:
         subprocess.run(["git", "archive", "--format=tar", commit], cwd=ROOT,
                        stdout=archive, check=True)
         archive.seek(0)
         with tarfile.open(fileobj=archive) as stream:
-            members = stream.getmembers()
-            if ref is None:
-                if INDEX_MIGRATION not in stream.getnames():
-                    raise ValueError("Schema 026 is missing. Select a trusted release with --from-ref.")
-                members = [item for item in members if item.name != INDEX_MIGRATION]
-            stream.extractall(destination, members=members, filter="data")
-    label = "release" if ref else "schema 025 fixture"
-    print(f"Exported {label} from {commit}", flush=True)
+            stream.extractall(destination, filter="data")
+    print(f"Exported {source} from {commit}", flush=True)
     return commit
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, help="A new directory under a temporary workspace")
-    parser.add_argument("--from-ref", help="Trusted earlier Git tag or commit")
+    parser.add_argument("--from-ref", help=f"Trusted earlier Git tag or commit (default: {BASELINE_TAG})")
     options = parser.parse_args()
     export_previous(options.destination, options.from_ref)

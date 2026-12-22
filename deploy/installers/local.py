@@ -152,6 +152,8 @@ def configure(database, redis, compose):
         "DATABASE_URL": database,
         "REDIS_URL": redis,
         "LOCAL_COMPOSE_REDIS": int(compose),
+        # The local installer starts Redis only. Opt in after starting Meilisearch.
+        "SEARCH_ENABLED": "false",
         "MEILISEARCH_URL": "http://127.0.0.1:7710",
         "SECRET_KEY": secrets.token_hex(32),
         "JWT_SECRET_KEY": secrets.token_hex(32),

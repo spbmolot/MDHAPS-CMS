@@ -1,4 +1,4 @@
-"""Exercise SQLite recovery from a schema-025 fixture or a trusted earlier Git release."""
+"""Exercise SQLite recovery and rollback from a trusted earlier Git release."""
 
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from local_source import copy_files, files, sync
-from recovery_baseline import export_previous
+from recovery_baseline import BASELINE_TAG, export_previous
 from smoke_restore import revision, run, site_environment
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -79,10 +79,10 @@ def command(site: Path, args: list[str], *, cwd: Path | None = None,
 
 
 def check_index(site: Path, schema: str) -> None:
-    if schema in {"025", "026"}:
+    if schema in {"025", "026", "027"}:
         with closing(sqlite3.connect(site / "site.db")) as db:
             indexes = {row[1] for row in db.execute("PRAGMA index_list('content')")}
-        assert ("ix_content_editor_order" in indexes) == (schema == "026")
+        assert ("ix_content_editor_order" in indexes) == (schema != "025")
 
 
 def inventory(site: Path) -> tuple[dict, dict]:
@@ -187,7 +187,7 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
     env = live / "core/api/.env"
     env.write_text(f"MDHAPS_OFFSITE_DIR={store}\nMDHAPS_BACKUP_KEY_FILE={key}\n"
                    f"DRILL_SECRET={secrets.token_hex(24)}\n", encoding="utf-8")
-    password = secrets.token_urlsafe(24)
+    password = secrets.token_hex(24)
     run(live, "app/db/init_db.py", "--admin-email", "drill@example.test", "--admin-password", password)
     (live / "config").mkdir(exist_ok=True)
     (live / "config/site-settings.json").write_text('{"siteName":"Recovery"}', encoding="utf-8")
@@ -198,7 +198,7 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
     # All writer processes have exited. No candidate shares a directory or a DB with live.
     before = revision(live)
     if ref is None:
-        assert before == "025"
+        assert before == "026"
     check_index(live, before)
     expected = inventory(live)
     assert len(expected[0]) == 2
@@ -208,7 +208,7 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
     assert marker["revision"] == before and marker["filename"] == archive.name
     print(f"Frozen source {commit[:12]}, schema {before}, verified encrypted copy", flush=True)
     report = {"from_commit": commit, "from_revision": before, "from_api_sha256": marker["api_sha256"],
-              "baseline": "release" if ref else "schema-025-fixture",
+              "baseline": "release", "from_ref": ref or BASELINE_TAG,
               "build": "plugin-host" if node_cli else "compileall", "rollback": {}}
     for fault in ("migration", "build", "startup", None):
         started = time.monotonic()
@@ -245,8 +245,8 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
             raise RuntimeError(f"Failed to trigger {fault}")
         after = revision(site)
         assert before != after
-        if ref is None:
-            assert after == "026"
+        heads = run(site, "-m", "alembic", "heads").splitlines()
+        assert [line.split()[0] for line in heads if line.strip()] == [after]
         report["to_revision"] = after
         report.update(check_data(site, expected, after, upgraded=True))
         report["restore_and_upgrade_seconds"] = round(time.monotonic() - started, 3)
@@ -265,7 +265,7 @@ if __name__ == "__main__":
     if not __debug__:
         sys.exit("Run without -O")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--from-ref", help="Trusted earlier Git tag or commit with an older schema")
+    parser.add_argument("--from-ref", help=f"Trusted Git tag or commit with an older schema (default: {BASELINE_TAG})")
     parser.add_argument("--require-node-build", action="store_true")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="mdhaps-drill-") as root:

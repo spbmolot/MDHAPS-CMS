@@ -46,18 +46,24 @@ def verify_schema(env, phase, expected):
         SELECT version_num, EXISTS (
             SELECT FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'content'
             AND indexname = 'ix_content_editor_order'
-        ) FROM public.alembic_version
+        ), to_regprocedure('public.mdhaps_translation_fields(jsonb)') IS NOT NULL
+        FROM public.alembic_version
     """
     result = subprocess.check_output(
         ["psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-d", env["PGDATABASE"], "-c", sql],
         env=env, text=True,
     ).strip()
-    revision, _, indexed = result.partition("|")
-    if revision != expected or indexed not in ("t", "f"):
+    revision, _, flags = result.partition("|")
+    indexed, _, projection = flags.partition("|")
+    if revision != expected or indexed not in ("t", "f") or projection not in ("t", "f"):
         raise RuntimeError(f"{phase}: expected PostgreSQL revision {expected}, got {result!r}")
-    if revision in ("025", "026") and (indexed == "t") != (revision == "026"):
-        raise RuntimeError(f"{phase}: incorrect editor order index for revision {revision}")
-    print(f"PostgreSQL {phase} revision {revision}, editor order index {indexed}", flush=True)
+    if revision in ("025", "026", "027"):
+        if (indexed == "t") != (revision != "025"):
+            raise RuntimeError(f"{phase}: incorrect editor order index for revision {revision}")
+        if (projection == "t") != (revision == "027"):
+            raise RuntimeError(f"{phase}: incorrect translation function for revision {revision}")
+    print(f"PostgreSQL {phase} revision {revision}, editor order index {indexed}, "
+          f"translation function {projection}", flush=True)
 
 
 @contextmanager
@@ -121,6 +127,7 @@ def exercise(args, work, stack):
         ADMIN_ORIGINS=ORIGIN, CORS_ORIGINS=ORIGIN,
         SECRET_KEY=secrets.token_hex(32), JWT_SECRET_KEY=secrets.token_hex(32),
         REDIS_URL=env["REDIS_TEST_URL"], MEILISEARCH_URL=env["MEILISEARCH_TEST_URL"],
+        SEARCH_ENABLED="true",
         MEILISEARCH_MASTER_KEY=env["MEILISEARCH_TEST_KEY"], CLICKHOUSE_HOST="",
         PLUGIN_HOST_URL="", OTEL_EXPORTER_OTLP_ENDPOINT="",
         MDHAPS_API_URL=f"http://{HOST}:63611/api", REVALIDATE_SECRET=secrets.token_hex(24),

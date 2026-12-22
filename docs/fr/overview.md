@@ -21,12 +21,12 @@ node start.js
 
 À l’invite, saisissez votre propre adresse électronique et votre mot de passe d’administration. L’installateur crée l’environnement Python, installe les paquets selon le fichier de verrouillage de l’espace de travail, prépare la configuration locale et applique les migrations de base de données. Consultez le [guide d’automatisation](installation.md) pour `node install.js --yes`, une instance Redis existante ou PostgreSQL. Gardez tous les secrets hors de Git.
 
-| Service | Adresse locale |
-| ------------------------------ | ---------------------------------------------- |
-| Administration                 | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
-| Thème par défaut | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
-| État de l’API | [Contrôle de disponibilité](http://127.0.0.1:8020/api/health) |
-| API interactive en développement | [OpenAPI](http://127.0.0.1:8020/docs) |
+| Service                          | Adresse locale                                                |
+| -------------------------------- | ------------------------------------------------------------- |
+| Administration                   | [http://127.0.0.1:3011](http://127.0.0.1:3011)                |
+| Thème par défaut                 | [http://127.0.0.1:3010](http://127.0.0.1:3010)                |
+| État de l’API                    | [Contrôle de disponibilité](http://127.0.0.1:8020/api/health) |
+| API interactive en développement | [OpenAPI](http://127.0.0.1:8020/docs)                         |
 
 ## Premiers pas
 
@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Pour un site existant, [effectuez une sauvegarde et testez la restauration](recovery.md) avant la mise à jour. La révision actuelle du schéma est `026`. Le lanceur de développement ne configure pas de serveur web public.
+Pour un site existant, [effectuez une sauvegarde et testez la restauration](recovery.md) avant la mise à jour. La mise à jour de MDHAPS de `1.0.0` vers `1.0.1` fait passer le schéma de la base de données de la révision `026` à la révision `027`. Si seul le style d’un bloc change, la traduction n’est plus signalée comme obsolète. Le lanceur de développement ne configure pas de serveur web public.
 
 ## Communauté et licence
 

@@ -239,10 +239,11 @@ export default function TranslationManager({
   slug,
   initialLanguage,
   sourceVersion,
-  fields,
+  fields: allFields,
   originalFields,
   onTranslationSaved,
 }: TranslationManagerProps) {
+  const fields = allFields.filter((field) => !field.shared);
   const { t, locale } = useI18n();
   const labels = diffLabels[locale];
   const { can, canVisit } = useAccess();
@@ -389,7 +390,7 @@ export default function TranslationManager({
     setError(null);
   };
 
-  const handleSaveTranslation = async () => {
+  const handleSaveTranslation = async (confirmed = false): Promise<void> => {
     if (!editingLocale || saving || conflict || sourceConflict) return;
     setError(null);
     const errors = requiredErrors(fields, editingFields, t);
@@ -412,6 +413,7 @@ export default function TranslationManager({
             ? { expected_version: base.version, expected_id: base.id }
             : { locale_code: editingLocale }),
           expected_source_version: source.version,
+          ...(confirmed && { confirm_numbers: true }),
           expected_content_id: contentId,
           fields: editingFields,
           status,
@@ -439,6 +441,10 @@ export default function TranslationManager({
         }
       } else {
         const result = await parseApiErrorResponse(res, t('translations.saveFailed'));
+        if (result.code === 'review_numbers' && !confirmed) {
+          if (window.confirm(labels.numbers)) await handleSaveTranslation(true);
+          return;
+        }
         setError(result.message);
         setFieldErrors(result.fieldErrors);
       }

@@ -72,6 +72,8 @@ async def init_meilisearch(settings: Settings) -> None:
     """Initialize Meilisearch client and indexes"""
     global _meili_client, _settings, _next_attempt
 
+    if not settings.search_enabled:
+        raise RuntimeError("Search is disabled (SEARCH_ENABLED=false)")
     _settings = settings
     _next_attempt = time.monotonic() + RECONNECT_SECONDS
     _meili_client = Client(

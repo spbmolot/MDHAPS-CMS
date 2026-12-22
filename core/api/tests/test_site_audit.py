@@ -1,4 +1,7 @@
 """Site audit and reverse impact paths on real CMS records."""
+import json
+from pathlib import Path
+
 from app.api import site_audit
 from app.services.site_audit import Audit, Catalog, Reference, inspect_values
 from tests.test_editorial import act
@@ -6,6 +9,30 @@ from tests.test_i18n import create_locale, create_post, create_translation
 from tests.test_permissions import as_user, create_role
 
 URL = "/api/site-audit"
+
+
+def test_studio_audit_matches_real_theme_routes():
+    # The same addresses are checked over HTTP by examples/studio/smoke.py.
+    routes = Path(__file__).resolve().parents[3] / "examples/studio/routes.json"
+    entries = {
+        key: {"status": "published"}
+        for key in (("page", "home"), ("service", "house"), ("specialist", "vera"), ("post", "one"))
+    }
+    catalog = Catalog(True, "studio.invalid", {"ru", "xy"}, entries, {"consultation"}, set())
+
+    def resolve(path):
+        return catalog.resolve(("page", "home"), Reference("url", path))
+
+    for path, expected in json.loads(routes.read_text("utf-8")).items():
+        assert resolve(path)[1] == ("" if expected == 200 else "broken_link"), path
+    assert resolve("https://studio.invalid/ar/services/house#staff") == (None, "broken_link")
+    assert resolve("/blog/one") == (None, "broken_link")
+    assert resolve("/services/house?lang=fr") == (("service", "house"), "")
+    assert resolve("/specialists/vera?lang=ja") == (("specialist", "vera"), "")
+    catalog.studio = False
+    assert resolve("/ar/blog/one") == (("post", "one"), "")
+    assert resolve("/services/house") == (None, "broken_link")
+    assert resolve("/ar/forms/consultation") == (None, "")
 
 
 def test_saved_pages_links_metadata_headings_and_languages(api):

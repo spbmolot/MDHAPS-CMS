@@ -4,10 +4,10 @@
 
 السمة تطبيق Next.js مع ملف تعريف `theme.json`. تعرض عملية الموقع الصفحات وتقرأ واجهة API ملف التعريف النشط للتحقق من الميزات. يغيّر اختيار سمة في لوحة الإدارة الإعدادات. انشر الواجهة المطابقة ووجّه الزيارات إليها في خطوة منفصلة. يشغّل المثبّت القياسي السمة الافتراضية.
 
-| السمة   | الموقع         | المنفذ المحلي | كتل الصفحة                                  |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| السمة   | الموقع           | المنفذ المحلي | كتل الصفحة                                   |
+| ------- | ---------------- | ------------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`        | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`        | `hero`, `service_grid`                       |
 
 تتضمن Default مدونة وصفحات محتوى وبحثًا. أما Studio فدليل خدمات مع ملفات المتخصصين والاستشارات. تدعم الواجهتان عشر لغات. توفّر القواميس تسميات الواجهة ويوفر نظام إدارة المحتوى المواد المترجمة. راجع [سير الترجمة](translations.md) إذا تبدّلت لغة الواجهة وبقيت المقالة بلغتها الأصلية.
 
@@ -53,8 +53,10 @@ pnpm --filter @mdhaps/theme-studio start
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+يغيّر الخيار `--set-source-ru` اللغة الافتراضية للموقع بأكمله. استخدمه فقط للموقع التجريبي الذي نُشرت أصوله بالروسية. حدّد الحد الأدنى المشترك للمدة في `minimum_weeks` والمختص في `specialist`. استخدم الحقل القابل للترجمة `duration` للمدد التي لا تُحدّد بعدد الأسابيع.
 
 افحص `/services/house` و`/specialists/vera` وبدّل إلى العربية واختبر نموذج الاستشارة في بيئة تسليم معزولة. احذف `--content` عند استيراد الملف التعريفي لاحقًا لتجنب التعارض مع العناوين الحالية.
 

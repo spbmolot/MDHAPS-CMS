@@ -150,6 +150,7 @@ class Lab(AsyncExitStack):
             DATABASE_URL=dsn.replace("postgresql:", "postgresql+asyncpg:") + dbname,
             REDIS_URL=f"redis://{HOST}:63618/0?socket_connect_timeout=0.5",
             MEILISEARCH_MASTER_KEY=key,
+            SEARCH_ENABLED="true",
             THEME_REVALIDATE_URL=origin(63617) + "/api/revalidate",
             REVALIDATE_SECRET=secrets.token_hex(24),
             SEARCH_SEMANTIC_ENABLED="false",
@@ -197,8 +198,7 @@ class Lab(AsyncExitStack):
                 "app/db/init_db.py",
                 "--admin-email",
                 self.email,
-                "--admin-password",
-                self.password,
+                f"--admin-password={self.password}",
             ],
             API_DIR,
         )

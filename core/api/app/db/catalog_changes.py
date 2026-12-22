@@ -5,7 +5,7 @@ from sqlalchemy import BigInteger, event, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.db import catalog_ddl_v1
+from app.db import catalog_ddl_v1, translation_ddl_v1
 from app.db.base import Base
 
 
@@ -21,6 +21,7 @@ class CatalogChange(Base):
 def install_triggers(metadata, connection, tables, **kwargs):
     if CatalogChange.__table__ in tables:
         catalog_ddl_v1.install(connection)
+        translation_ddl_v1.install(connection)
 
 
 @dataclass(frozen=True)

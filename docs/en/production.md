@@ -85,6 +85,10 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 On Linux pass additional variables through the provisioning environment or add their names to `sudo --preserve-env`. Pass secrets from a protected job step only. Review the generated `core/api/.env` and file permissions without printing secrets in CI. Keep a copy of settings supplied only by the service environment.
 
+On a new server, `MDHAPS_SEARCH=0` skips local Meilisearch and writes `SEARCH_ENABLED=false` to `core/api/.env`. A new local installation also disables search. Existing sites without this setting keep search enabled. For an external provider set `SEARCH_ENABLED=true` and configure [search](search.md). Restart the API and run `python scripts/reindex_search.py` from `core/api`.
+
+For local development, `node start.js` reads the active theme at startup. With Studio it sets `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` and clears `THEME_REVALIDATE_URL`. Default uses `/api/revalidate` on port `3010`. Set `THEME_PORT` to change the port. Restart the launcher after switching themes.
+
 ## Readiness and monitoring
 
 Replace the example origin in these commands. Run the public probe from outside the site network as well. Verify the TLS certificate and a redirect from HTTP before signing in. On a production site admin sign-in requires HTTPS and the exact origin in `ADMIN_ORIGINS`.
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - Check `/api/health/live` for the API process, `/api/health/ready` for public readiness and `/api/health/editorial` for the database and session store. An outage of Redis can block editors while readers still see pages.
 - Sign in at `/admin/login`, verify an upload and a translated page. Check the search index if enabled. Confirm that a missing page returns HTTP 404. Approve and synchronize only reviewed [plugins](plugins.md).
-- Use `/api/health/operations` for queues and database health. Grant a monitoring key only `operations:read`. Store the monitor configuration outside the site with access limited to the monitoring account. Run `test-alert` to check delivery and `check` on a schedule. The `accept` mode creates and deletes public test content, so use an isolated staging site with search.
+- Use `/api/health/operations` for queues and database health. Grant a monitoring key only `operations:read`. Store the monitor configuration outside the site with access limited to the monitoring account. Run `test-alert` to check delivery and `check` on a schedule. The `accept` mode creates and deletes public test content, so use an isolated staging site. Search is checked only when enabled.
 
 Example monitor file for Linux. On Windows replace absolute paths with local paths such as `C:/Sites/mdhaps`. Set up the external backup marker first. Replace all placeholders and use a real alert receiver.
 

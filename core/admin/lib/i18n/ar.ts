@@ -229,6 +229,7 @@ export const ar: Dictionary = {
     redisCache: 'ذاكرة Redis المؤقتة',
     connected: 'متصل',
     disconnected: 'غير متصل',
+    disabled: 'معطّل في الإعدادات',
     search: 'البحث',
     quickActions: 'إجراءات سريعة',
     createContent: 'إنشاء محتوى',

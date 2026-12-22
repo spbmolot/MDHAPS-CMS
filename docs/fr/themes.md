@@ -4,7 +4,7 @@
 
 Un thème réunit une application Next.js et un manifeste `theme.json`. Le processus du site sert les pages. L’API valide les fonctionnalités en lisant le manifeste actif. Sélectionner un thème dans l’administration modifie la configuration. Déployez séparément l’interface correspondante et dirigez le trafic vers elle. L’installateur standard lance le thème par défaut.
 
-| Thème | Emplacement | Port local | Blocs de page |
+| Thème   | Emplacement      | Port local | Blocs de page                                |
 | ------- | ---------------- | ---------- | -------------------------------------------- |
 | Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
 | Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
@@ -53,8 +53,10 @@ Studio récupère le contenu à chaque requête. Dans l’API, faites pointer `T
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
 python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
 python ../../examples/studio/translations.py --url http://127.0.0.1:8021
-python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply --set-source-ru
 ```
+
+L’option `--set-source-ru` change la langue par défaut de tout le site. Réservez-la à la démo dont les originaux sont en russe. Indiquez le délai minimal commun dans `minimum_weeks` et le spécialiste dans `specialist`. Pour un délai sans nombre de semaines, traduisez `duration`.
 
 Vérifiez `/services/house` et `/specialists/vera`, passez à l’arabe et testez le formulaire de consultation dans un environnement d’envoi isolé. Omettez `--content` lors des prochains imports de profils pour éviter les conflits d’adresses.
 

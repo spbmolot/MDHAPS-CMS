@@ -108,7 +108,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, "body {}", "text/css")
         if path in ("/api/health/ready", "/api/health/editorial", "/api/health/live"):
             return self.reply(
-                200, {"status": "ready", "checks": {"sessions": True, "database": True}}
+                200, {"status": "ready", "checks": {"sessions": True, "database": True},
+                      "search_enabled": s.metrics.get("search_enabled", True)}
             )
         if path == "/api/health/operations" and self.headers.get("X-API-Key") == "monitor-key":
             return self.reply(200, s.metrics)
@@ -227,6 +228,22 @@ def test_accept_requires_cleanup_permission(site):
     assert monitor.main(["accept"]) == 1
     assert ("POST", "/api/content/post") not in site.calls
     assert site.calls[-1] == ("POST", "/api/auth/session/logout")
+
+
+def test_disabled_search_and_uncached_theme_do_not_raise_alerts(site):
+    site.metrics.update(search_enabled=False, meilisearch=False)
+    site.metrics["jobs"]["search"]["oldest_seconds"] = 86400
+    site.metrics["jobs"]["theme"].update(enabled=False, pending=200)
+    assert monitor.main(["check"]) == 0
+    assert not site.events
+    assert monitor.main(["accept"]) == 0
+    assert ("GET", "/api/search") not in site.calls
+    assert any(method == "DELETE" for method, _ in site.calls)
+    assert not site.post
+    assert site.calls[-1] == ("POST", "/api/auth/session/logout")
+    site.metrics["search_enabled"] = True
+    assert monitor.main(["check"]) == 1
+    assert {e["check"] for e in site.events} == {"search", "meilisearch"}
 
 
 def test_notifications_are_read_only_deduplicated_and_resolved(site, monkeypatch):

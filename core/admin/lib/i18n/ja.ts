@@ -229,6 +229,7 @@ export const ja: Dictionary = {
     redisCache: 'Redis キャッシュ',
     connected: '接続中',
     disconnected: '未接続',
+    disabled: '設定で無効',
     search: '検索',
     quickActions: 'クイックアクション',
     createContent: 'コンテンツを作成',

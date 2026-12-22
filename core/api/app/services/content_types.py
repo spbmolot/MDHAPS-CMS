@@ -63,6 +63,8 @@ def validate_field_definitions(fields: list["FieldDefinition"], depth: int = 0) 
         if depth or field.type in COMPOSITE_TYPES:
             if "." in field.name or not field.name.strip():
                 raise ValueError(f"invalid field path segment '{field.name}'")
+        if depth and field.shared:
+            raise ValueError("shared fields must be top-level")
         if depth and field.source:
             raise ValueError("plugin ownership is only defined on top-level fields")
         if field.type == "select":
@@ -140,6 +142,7 @@ class FieldDefinition(BaseModel):
     default: Optional[Any] = None
     options: Optional[list[str]] = None  # For select type
     relation_type: Optional[str] = None  # For relation type
+    shared: bool | None = None  # A top-level value inherited from the source in every locale
     placeholder: Optional[str] = None
     help_text: Optional[str] = None
     children: list["FieldDefinition"] | None = Field(default=None, min_length=1)
@@ -559,6 +562,9 @@ def _validate_fields(
             continue
         path = prefix + name
         if translation:
+            if field.get("shared"):
+                normalized.pop(name, None)
+                continue
             value = normalized.get(name)
             if field_type not in COMPOSITE_TYPES or value is None:
                 continue
@@ -597,6 +603,10 @@ def _validate_fields(
             continue
 
         message = None
+        if name == "minimum_weeks" and field_type == "number" and field.get("shared"):
+            if type(value) not in (int, float) or not 1 <= value <= 9999 or int(value) != value:
+                errors.append({"field": path, "type": field_type, "message": "expected 1–9999 whole weeks"})
+                continue
         if field_type not in COMPOSITE_TYPES:
             message = _scalar_error(field, value)
         elif field_type == "object":

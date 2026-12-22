@@ -73,17 +73,21 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 ## 安装程序参数
 
-| 变量 | 含义 |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MDHAPS_SITE_NAME`、`MDHAPS_DOMAIN` | 站点名和主机名，不含协议和路径。 |
-| `MDHAPS_PORT_API`、`MDHAPS_PORT_ADMIN`、`MDHAPS_PORT_THEME`、`MDHAPS_PORT_PLUGINS` | 内部端口。默认起始值为 `8020`、`3011`、`3010`、`8030`。请选择互不相同的可用端口。 |
-| `MDHAPS_DB` | `sqlite` 或 `postgresql`。使用 PostgreSQL 时还要设置 `MDHAPS_DB_HOST`、`MDHAPS_DB_PORT`、`MDHAPS_DB_NAME`、`MDHAPS_DB_USER`、`MDHAPS_DB_PASSWORD`。 |
-| `MDHAPS_SEARCH`、`MDHAPS_PORT_SEARCH` | `1` 安装本地 Meilisearch，`0` 跳过。 |
-| `MDHAPS_ANALYTICS`、`MDHAPS_PORT_ANALYTICS` | 仅限 Linux。`1` 安装 ClickHouse，`0` 跳过。 |
-| `MDHAPS_HTTPS`、`MDHAPS_LE_EMAIL` | 设置 `1` 并提供联系地址以自动签发证书。 |
-| `MDHAPS_OFFSITE_DIR`、`MDHAPS_BACKUP_KEY_FILE` | 外部归档目录和独立私钥文件。参见[恢复](recovery.md)。 |
+| 变量                                                                               | 含义                                                                                                                                                |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MDHAPS_SITE_NAME`、`MDHAPS_DOMAIN`                                                | 站点名和主机名，不含协议和路径。                                                                                                                    |
+| `MDHAPS_PORT_API`、`MDHAPS_PORT_ADMIN`、`MDHAPS_PORT_THEME`、`MDHAPS_PORT_PLUGINS` | 内部端口。默认起始值为 `8020`、`3011`、`3010`、`8030`。请选择互不相同的可用端口。                                                                   |
+| `MDHAPS_DB`                                                                        | `sqlite` 或 `postgresql`。使用 PostgreSQL 时还要设置 `MDHAPS_DB_HOST`、`MDHAPS_DB_PORT`、`MDHAPS_DB_NAME`、`MDHAPS_DB_USER`、`MDHAPS_DB_PASSWORD`。 |
+| `MDHAPS_SEARCH`、`MDHAPS_PORT_SEARCH`                                              | `1` 安装本地 Meilisearch，`0` 跳过。                                                                                                                |
+| `MDHAPS_ANALYTICS`、`MDHAPS_PORT_ANALYTICS`                                        | 仅限 Linux。`1` 安装 ClickHouse，`0` 跳过。                                                                                                         |
+| `MDHAPS_HTTPS`、`MDHAPS_LE_EMAIL`                                                  | 设置 `1` 并提供联系地址以自动签发证书。                                                                                                             |
+| `MDHAPS_OFFSITE_DIR`、`MDHAPS_BACKUP_KEY_FILE`                                     | 外部归档目录和独立私钥文件。参见[恢复](recovery.md)。                                                                                               |
 
 Linux 上可通过配置进程环境传入其他变量，或把变量名加入 `sudo --preserve-env`。仅通过受保护的作业步骤传入密钥。检查生成的 `core/api/.env` 和文件权限，避免在 CI 中打印密钥。仅通过服务环境传入的设置请另存一份。
+
+在新服务器上，`MDHAPS_SEARCH=0` 会跳过本地安装 Meilisearch，并在 `core/api/.env` 中写入 `SEARCH_ENABLED=false`。新安装的本地环境也会关闭搜索。已有站点未设置此项时，搜索保持启用。要使用外部服务，请设置 `SEARCH_ENABLED=true` 并配置[搜索](search.md)。重启 API 后，在 `core/api` 中运行 `python scripts/reindex_search.py`。
+
+在本地启动时，`node start.js` 会读取当前主题。对于 Studio，启动脚本会设置 `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` 并清空 `THEME_REVALIDATE_URL`。Default 使用端口 `3010` 上的 `/api/revalidate`。要更改端口，请设置 `THEME_PORT`。切换主题后请重启应用。
 
 ## 就绪与监控
 
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - 检查 `/api/health/live` 确认 API 进程，`/api/health/ready` 确认公开服务就绪，`/api/health/editorial` 确认数据库和会话存储。Redis 中断可能阻止编辑工作，此时读者仍可看到页面。
 - 在 `/admin/login` 登录，验证上传和译文页面。若已启用搜索，请检查索引。确认缺失页面返回 HTTP 404。只批准并同步经审核的[插件](plugins.md)。
-- 用 `/api/health/operations` 检查队列和数据库健康状况。监控密钥只授予 `operations:read`。监控配置保存在站点外，仅监控账号可访问。运行 `test-alert` 验证投递，定期执行 `check`。`accept` 模式会创建和删除公开测试内容，请在启用搜索的隔离预发布站点使用。
+- 用 `/api/health/operations` 检查队列和数据库健康状况。监控密钥只授予 `operations:read`。监控配置保存在站点外，仅监控账号可访问。运行 `test-alert` 验证投递，定期执行 `check`。`accept` 模式会创建和删除公开测试内容，请在隔离的预发布站点使用。仅在启用搜索时检查搜索功能。
 
 以下是 Linux 监控配置文件示例。Windows 请将绝对路径换为本地路径，如 `C:/Sites/mdhaps`。先设置外部备份标记。替换所有占位符并使用真实告警接收端。
 

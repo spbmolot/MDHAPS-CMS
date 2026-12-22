@@ -57,6 +57,78 @@ def test_crash_between_commit_and_background_tasks(api, monkeypatch):
     assert not asyncio.run(queue())
 
 
+def test_disabled_search_never_contacts_provider_or_queues_work(api, monkeypatch):
+    client, headers = api
+    monkeypatch.setattr(get_settings(), "search_enabled", False)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("disabled search must not connect")
+
+    monkeypatch.setattr(search, "Client", unexpected)
+    monkeypatch.setattr(httpx.AsyncClient, "get", unexpected)
+    with pytest.raises(RuntimeError, match="SEARCH_ENABLED=false"):
+        asyncio.run(search.init_meilisearch(get_settings()))
+    assert client.get("/api/health").json()["meilisearch"] == "disabled"
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200 and ready.json()["search_enabled"] is False
+    assert client.get("/api/search?q=test").status_code == 503
+    assert client.get("/api/search/suggest?q=test").status_code == 503
+    assert client.post(OPERATIONS + "/reindex", headers=headers).status_code == 503
+    locales = "/api/i18n/locales"
+    language = {"code": "it", "name": "Italian", "native_name": "Italiano"}
+    assert client.post(locales, headers=headers, json=language).status_code == 201
+    assert client.put(locales + "/it", headers=headers, json={"is_active": False}).is_success
+    assert client.delete(locales + "/it", headers=headers).is_success
+    entry = {"slug": "example", "fields": {"title": "Hello", "body": "Body"}}
+    assert client.post("/api/content/post", headers=headers, json=entry).status_code == 201
+    assert client.delete("/api/content/post/example", headers=headers).is_success
+    summary = client.get(OPERATIONS, headers=headers).json()
+    assert summary["search_enabled"] is False
+    assert summary["jobs"]["search"]["enabled"] is False
+    assert summary["jobs"]["search"]["pending"] == 0
+    assert not asyncio.run(queue())
+
+
+def test_disabling_channels_pauses_their_existing_jobs_without_losing_them(api, monkeypatch):
+    configure_theme(monkeypatch)
+    settings = get_settings()
+    calls = []
+
+    async def dispatch(job, followers):
+        calls.append(job.channel)
+
+    monkeypatch.setattr(sync_jobs, "_dispatch", dispatch)
+
+    async def run():
+        async with get_session_context() as session:
+            jobs = sync_jobs.enqueue_content(session, {"id": "1", "content_type_id": "post", "slug": "test"})
+            assert len(jobs) == 2
+            await session.flush()
+            await session.execute(update(SyncJob).values(last_error="RuntimeError"))
+            await session.commit()
+        monkeypatch.setattr(settings, "search_enabled", False)
+        monkeypatch.setattr(settings, "theme_revalidate_url", "")
+        async with get_session_context() as session:
+            assert await sync_jobs.retry_failed(session) == 0
+        with pytest.raises(RuntimeError, match="SEARCH_ENABLED=false"):
+            async with sync_jobs.rebuild_lease(None):
+                pytest.fail("rebuild lease acquired")
+        await sync_jobs.deliver_background(*jobs)
+        assert await sync_jobs.process_due("search") == 0
+        assert await sync_jobs.process_due("theme") == 0
+        assert not calls and len(await queue()) == 2
+        monkeypatch.setattr(settings, "search_enabled", True)
+        assert await sync_jobs.process_due("search") == 1
+        assert calls == ["search"]
+        assert await sync_jobs.process_due("theme") == 0
+        configure_theme(monkeypatch)
+        assert await sync_jobs.process_due("theme") == 1
+        assert calls == ["search", "theme"]
+        assert not await queue()
+
+    asyncio.run(run())
+
+
 def test_rollback_and_expired_leases(api, monkeypatch):
     async def run():
         async with get_session_context() as session:

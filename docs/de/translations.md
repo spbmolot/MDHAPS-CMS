@@ -12,13 +12,15 @@ Aktivieren Sie unter `/settings/locales` Sprachen und wählen Sie die Standardsp
 
 ## Matrix lesen
 
-| Status | Maßnahme |
-| ----------- | ------------------------------------------------------------- |
-| `missing` | Übersetzung für die Zielsprache erstellen. |
-| `unknown` | Verlauf des Originals unvollständig. Gesamten Text manuell vergleichen. |
-| `stale` | Gespeicherte Unterschiede prüfen und Übersetzung aktualisieren. |
-| `draft` | Bearbeitung vor der Prüfanforderung abschließen. |
-| `review` | Zuständige Person um Prüfentscheidung bitten. |
-| `published` | Öffentliche URL und aktuellen Ausgangstext bestätigen. |
+| Status      | Maßnahme                                                                |
+| ----------- | ----------------------------------------------------------------------- |
+| `missing`   | Übersetzung für die Zielsprache erstellen.                              |
+| `unknown`   | Verlauf des Originals unvollständig. Gesamten Text manuell vergleichen. |
+| `stale`     | Gespeicherte Unterschiede prüfen und Übersetzung aktualisieren.         |
+| `draft`     | Bearbeitung vor der Prüfanforderung abschließen.                        |
+| `review`    | Zuständige Person um Prüfentscheidung bitten.                           |
+| `published` | Öffentliche URL und aktuellen Ausgangstext bestätigen.                  |
 
 Die Matrix zählt Sprachzellen. Eine Ergebnisseite enthält unterschiedliche Originale. Bei paralleler Bearbeitung öffnen Sie die neueste Übersetzung erneut und gleichen Unterschiede vor dem Speichern ab. Der Server unterscheidet anhand von Revisionskennung und Version zwischen Ersetzung und Bearbeitung einer Übersetzung. Die erste Anfrage nach einem Neustart erstellt einen Statusindex im Arbeitsspeicher.
+
+Führen Sie beim Aktualisieren die Migration `027` aus. Die Matrix überspringt Blockstile in `_design` und Felder der obersten Ebene mit `shared: true`. Der Versionsverlauf enthält alle Änderungen. Steht eine alte Zahl noch in der Übersetzung, korrigieren Sie sie oder bestätigen Sie die Abweichung. Senden Sie in der API `confirm_numbers` mit dem aktuellen Wert von `expected_source_version`.

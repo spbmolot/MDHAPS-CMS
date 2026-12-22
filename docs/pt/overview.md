@@ -21,12 +21,12 @@ node start.js
 
 Quando solicitado, informe seu próprio e-mail e senha de administrador. O instalador cria o ambiente Python, instala os pacotes do arquivo de bloqueio do espaço de trabalho, prepara a configuração local e aplica as migrações do banco de dados. Consulte o [guia de automação](installation.md) para usar `node install.js --yes`, um Redis existente ou PostgreSQL. Mantenha todos os segredos fora do Git.
 
-| Serviço | Endereço local |
-| ------------------------------ | ---------------------------------------------- |
-| Administração | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
-| Tema padrão | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
-| Integridade da API | [Integridade](http://127.0.0.1:8020/api/health) |
-| API interativa em desenvolvimento | [OpenAPI](http://127.0.0.1:8020/docs) |
+| Serviço                           | Endereço local                                  |
+| --------------------------------- | ----------------------------------------------- |
+| Administração                     | [http://127.0.0.1:3011](http://127.0.0.1:3011)  |
+| Tema padrão                       | [http://127.0.0.1:3010](http://127.0.0.1:3010)  |
+| Integridade da API                | [Integridade](http://127.0.0.1:8020/api/health) |
+| API interativa em desenvolvimento | [OpenAPI](http://127.0.0.1:8020/docs)           |
 
 ## Por onde começar
 
@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A revisão atual do esquema é `026`. O inicializador de desenvolvimento não configura um servidor web público.
+Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A atualização do MDHAPS de `1.0.0` para `1.0.1` altera a revisão do esquema do banco de dados de `026` para `027`. Quando muda apenas o estilo de um bloco, o sistema deixa de marcar a tradução como desatualizada. O inicializador de desenvolvimento não configura um servidor web público.
 
 ## Comunidade e licenças
 

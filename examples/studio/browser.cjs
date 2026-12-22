@@ -86,12 +86,34 @@ async function check() {
     await expect(page.getByText('Предпросмотр')).toBeVisible();
     const runtime = await page.request.get('/api/theme-runtime');
     expect(await runtime.json()).toMatchObject({ theme: 'studio', locales });
-    // RTL must be correct on a direct visit, even before React takes over.
+    // The batched catalogue and a direct page must show the same localized
+    // promise, even before React takes over or a visitor has a stored profile.
     const direct = await browser.newPage({ baseURL: process.argv[2], javaScriptEnabled: false });
-    await direct.goto('/services/house?lang=ar');
-    await expect(direct.locator('html')).toHaveAttribute('lang', 'ar');
-    await expect(direct.locator('html')).toHaveAttribute('dir', 'rtl');
-    await expect(direct.locator('h1')).toHaveText(translations.ar.house.title);
+    const weeks = {
+      ru: 'от 12 недель',
+      en: 'From 12 weeks',
+      zh: '12周起',
+      es: 'A partir de 12 semanas',
+      fr: 'À partir de 12 semaines',
+      de: 'Ab 12 Wochen',
+      pt: 'A partir de 12 semanas',
+      ja: '12週間から',
+      ar: 'من 12 أسبوعًا',
+      hi: 'कम से कम 12 सप्ताह',
+    };
+    for (const code of locales) {
+      const href = '/services/house?lang=' + code;
+      await direct.goto('/' + code + '/home');
+      const card = direct.locator(`.card[href="${href}"]`);
+      await expect(card.locator('.duration')).toHaveText(weeks[code]);
+      await direct.goto(href);
+      await expect(direct.locator('html')).toHaveAttribute('lang', code);
+      await expect(direct.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
+      await expect(direct.locator('h1')).toHaveText(
+        code === 'ru' ? 'Загородный дом' : translations[code].house.title
+      );
+      await expect(direct.locator('article small')).toHaveText(weeks[code]);
+    }
     await direct.close();
     for (const suffix of [previewQuery, '']) {
       await page.goto('/ru/home' + suffix);
@@ -221,6 +243,7 @@ async function check() {
     await page.goto('/specialists/vera?lang=en');
     await expect(consultation).toHaveAttribute('href', '/en/forms/consultation?specialist=vera');
     await page.goto('/services/house?lang=ar');
+    await expect(consultation).toHaveAttribute('href', /[?&]offer=/);
     await consultation.click();
     await checkLanguage('ar');
     await expect(control('service')).toHaveValue('house');
@@ -228,7 +251,11 @@ async function check() {
     await expect(control('service').locator('option:checked')).toHaveText(
       translations.ar.house.title
     );
+    const offer = page.getByTestId('public-offer-service');
+    await expect(offer).toContainText(weeks.ar);
     await control('service').selectOption('interior');
+    await expect(offer).toContainText('من 8 أسابيع');
+    await expect(offer).not.toContainText(weeks.ar);
     await expect(control('specialist')).toHaveValue('ilya');
     await control('name').fill('Demo');
     await control('contact').selectOption('phone');

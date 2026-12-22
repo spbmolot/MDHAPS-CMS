@@ -126,6 +126,15 @@ def test_service_duration_language_by_language(api):
     # A status transition alone cannot acknowledge source edits.
     reviewed = client.put(url + "/fr", headers=headers, json={"status": "draft"})
     assert reviewed.json()["source_version"] == 1
+    # A current version number alone cannot acknowledge a stale number.
+    for fields in ({"duration": "12 недель"}, {"duration": "От 12 недель", "title": "Дом"}):
+        blocked = client.put(url + "/ru", headers=headers, json={
+            "fields": fields, "expected_source_version": 2, "expected_version": 1
+        })
+        assert blocked.status_code == 422
+        assert blocked.json()["detail"]["code"] == "review_numbers"
+        assert blocked.json()["detail"]["fields"] == ["duration"]
+    assert matrix(client, headers, locale="ru", state="stale")["total"] == 1
     corrected = client.put(
         url + "/ru",
         headers=headers,
@@ -142,6 +151,10 @@ def test_service_duration_language_by_language(api):
     assert filtered["total"] == 1 and sum(filtered["counts"].values()) == 1
     assert {loc["code"] for loc in filtered["locales"]} == {"ru", "fr", "es"}
     assert filtered["items"][0]["translations"]["ru"]["state"] == "published"
+    explicit = {"fields": {"duration": "12 semaines"}, "confirm_numbers": True}
+    assert client.put(url + "/fr", headers=headers, json=explicit).status_code == 422
+    accepted = client.put(url + "/fr", headers=headers, json={**explicit, "expected_source_version": 2})
+    assert accepted.status_code == 200 and accepted.json()["source_version"] == 2
     assert (
         client.get("/api/editorial/service/design", headers=headers).json()["content_id"]
         == content_id

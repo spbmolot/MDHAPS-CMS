@@ -230,6 +230,7 @@ export const ru: Dictionary = {
     redisCache: 'Кеш Redis',
     connected: 'Подключен',
     disconnected: 'Отключен',
+    disabled: 'Выключено в настройках',
     search: 'Поиск',
     quickActions: 'Быстрые действия',
     createContent: 'Новая запись',

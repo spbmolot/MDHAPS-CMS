@@ -2,16 +2,16 @@
 
 ## Downloads auswählen
 
-Wählen Sie eine Version auf der [MDHAPS-Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases). Die Dateinamen verwenden `1.0.0` als Beispiel. Die Projektseite zeigt veröffentlichte Versionen.
+Laden Sie alle Dateien für dieselbe Version von der [MDHAPS-Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases) herunter. Die folgenden Dateinamen gelten für Version `1.0.1`.
 
-| Datei | Zweck |
-| ------------------------------ | ------------------------------------------------------------------------------- |
-| `mdhaps-1.0.0.tar.gz` | Linux-Quellpaket mit Installern und Konfigurationsbeispielen |
-| `mdhaps-1.0.0.zip` | Dieselben Dateien im ZIP-Format für Windows |
-| `manifest.json` | Git-Revision, Werkzeugversionen, Pfade, Größen, Rechte und SHA-256 jeder Datei |
-| `SHA256SUMS` | Prüfsummen für beide Quellarchive und das Manifest |
-| `mdhaps-1.0.0-docs.zip` | Offline-Handbuch in zehn Sprachen |
-| `mdhaps-1.0.0-docs.zip.sha256` | Prüfsumme des Handbuchs |
+| Datei                          | Zweck                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------ |
+| `mdhaps-1.0.1.tar.gz`          | Linux-Quellpaket mit Installern und Konfigurationsbeispielen                   |
+| `mdhaps-1.0.1.zip`             | Dieselben Dateien im ZIP-Format für Windows                                    |
+| `manifest.json`                | Git-Revision, Werkzeugversionen, Pfade, Größen, Rechte und SHA-256 jeder Datei |
+| `SHA256SUMS`                   | Prüfsummen für beide Quellarchive und das Manifest                             |
+| `mdhaps-1.0.1-docs.zip`        | Offline-Handbuch in zehn Sprachen                                              |
+| `mdhaps-1.0.1-docs.zip.sha256` | Prüfsumme des Handbuchs                                                        |
 
 Nutzen Sie die projektspezifischen Dateien. Die automatisch von GitHub erzeugten Quellarchive können abweichende Inhalte und Prüfsummen haben. Die Installation lädt Abhängigkeiten über das Netz. Entpacken Sie zum Offline-Lesen das komplette Handbucharchiv und öffnen Sie `index.html` im entstandenen Ordner.
 
@@ -22,14 +22,14 @@ Laden Sie das Plattformarchiv und `SHA256SUMS` in denselben Ordner. Prüfen Sie 
 Führen Sie unter Linux diese Befehle im Downloadordner aus. Für die gemeinsame Prüfung aller drei Dateien laden Sie beide Archive und das Manifest herunter und führen `sha256sum --check SHA256SUMS` aus.
 
 ```bash
-grep -F '  mdhaps-1.0.0.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-1.0.0.tar.gz
+grep -F '  mdhaps-1.0.1.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-1.0.1.tar.gz
 ```
 
 Verwenden Sie unter Windows PowerShell. Wählen Sie einen unbenutzten Entpackpfad.
 
 ```powershell
-$archive = "mdhaps-1.0.0.zip"
+$archive = "mdhaps-1.0.1.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -38,7 +38,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-Öffnen Sie nach der Prüfung `mdhaps-1.0.0` und folgen Sie der [Installationsanleitung](installation.md). Bewahren Sie Manifest und Archiv auf, damit Sie bei einem Rollback genau diese Programmversion wiederherstellen können.
+Öffnen Sie nach der Prüfung `mdhaps-1.0.1` und folgen Sie der [Installationsanleitung](installation.md). Bewahren Sie Manifest und Archiv auf, damit Sie bei einem Rollback genau diese Programmversion wiederherstellen können.
 
 ## Lokale Builds für Projektbetreuer
 
@@ -70,16 +70,16 @@ python tools/release/manual.py
 Quellpakete liegen in `dist/release`, das Offline-Handbuch in `dist/manual`. Verwenden Sie für neue Builds leere Ausgabeordner. Das Zielverzeichnis der Quellpakete ist wählbar. Das Beispiel prüft auch die Übereinstimmung von angefordertem Tag und Versionsnummer.
 
 ```sh
-python tools/release/source.py build --tag v1.0.0 --output dist/candidate
-python tools/release/source.py verify --tag v1.0.0 --output dist/candidate
+python tools/release/source.py build --tag v1.0.1 --output dist/candidate
+python tools/release/source.py verify --tag v1.0.1 --output dist/candidate
 ```
 
 Das Werkzeug vergleicht Pfade, Dateitypen, Modi und Inhalte beider Archive mit Git. Es lehnt Verknüpfungen, Namenskollisionen bei unterschiedlicher Großschreibung, lokale Umgebungsdateien und gängige Laufzeitdaten in Quellverzeichnissen ab. Prüfen Sie Änderungen vor dem Push von Hand. Ein Pfadfilter erkennt keine im Quellcode eingebetteten Geheimnisse. Prüfen Sie auch [Lizenzierung und Urhebernachweise](licensing.md).
 
 ## Prüfungen und Entwürfe auf GitHub
 
-1. Beim ersten Release existiert noch keine frühere Release-Historie. [CI](../../.github/workflows/ci.yml) und [Rollback-Prüfung](../../.github/workflows/profile.yml) verwenden einen Teststand der Schemarevision `025`, aktualisieren ihn auf `026` und folgende Migrationen und prüfen dann die Wiederherstellung. Damit testen sie ein Schema-Upgrade mit aktuellem Code. Sobald ein Release mit älterem Schema existiert, holen Sie dessen vertrauenswürdiges Tag und führen `python deploy/installers/recovery_drill.py --from-ref <tag>` aus. Ersetzen Sie `<tag>` durch dieses Tag, um ein echtes Release-Upgrade zu testen.
+1. Die [CI](../../.github/workflows/ci.yml) prüft das Update mit SQLite, die [Rollback-Prüfung](../../.github/workflows/profile.yml) mit PostgreSQL und Zugriff auf die Website über nginx. Beide Tests starten mit dem Code von `v1.0.0`, aktualisieren das Schema von `026` auf `027` und prüfen, ob sich die vorherige Version samt Daten wiederherstellen lässt. Um den SQLite-Test lokal zu wiederholen, führen Sie `python deploy/installers/recovery_drill.py --require-node-build` in einem Git-Klon mit dem Release-Tag aus.
 2. Testen Sie Kandidaten durch manuellen Start von [Source distribution](../../.github/workflows/distribution.yml) in Actions. Linux und Windows bauen und prüfen beide Archive, entpacken das native Format, prüfen Installationsvoraussetzungen und installieren Abhängigkeiten gemäß Lockfile.
 3. Suchen Sie in den CI-Ergebnissen `mdhaps-source-Linux`, `mdhaps-source-Windows` und `mdhaps-offline-manual`. Artefakte bleiben 14 Tage erhalten. Ein manueller Lauf endet ohne Release-Erstellung.
-4. Erst nach der Release-Entscheidung übertragen Sie für den geprüften Commit ein neues Tag wie `v1.0.0`. Schützen Sie `v*`-Tags durch Repository-Regeln. Die Tag-Erstellung startet CI sowie Upgrade- und Rollback-Test erneut. Bei Erfolg prüft ein separater Job mit `contents: write` die Manifeste, Prüfsummen und den markierten Commit. Er hängt Dateien aus einem Quellbuild und dem separaten Handbuchbuild an einen [unveröffentlichten Entwurf](https://cli.github.com/manual/gh_release_create).
+4. Erst nach der Release-Entscheidung übertragen Sie für den geprüften Commit ein neues Tag wie `v1.0.1`. Schützen Sie `v*`-Tags durch Repository-Regeln. Die Tag-Erstellung startet CI sowie Upgrade- und Rollback-Test erneut. Bei Erfolg prüft ein separater Job mit `contents: write` die Manifeste, Prüfsummen und den markierten Commit. Er hängt Dateien aus einem Quellbuild und dem separaten Handbuchbuild an einen [unveröffentlichten Entwurf](https://cli.github.com/manual/gh_release_create).
 5. Öffnen Sie den Entwurf, prüfen Sie die Anhänge und ergänzen Sie Migrations- und Rollback-Anleitungen in den Release-Hinweisen. Prüfen Sie bei unterbrochenem Upload zuerst vorhandene Teilentwürfe. Ein Projektbetreuer veröffentlicht das Release. [Veröffentlichung von npm-Paketen](../../.github/workflows/release.yml) und [Serverupdates](../../.github/workflows/deploy.yml) sind separate Vorgänge.

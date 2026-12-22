@@ -124,6 +124,7 @@ test('secret generation is stable and the existing database cannot be silently r
   const config = parseEnv(first);
   assert.equal(config.DATABASE_URL, 'sqlite+aiosqlite:///../../data/mdhaps.db');
   assert.equal(config.REDIS_URL, env.MDHAPS_REDIS_URL);
+  assert.equal(config.SEARCH_ENABLED, 'false');
   assert.equal(
     new Set([config.SECRET_KEY, config.JWT_SECRET_KEY, config.REVALIDATE_SECRET]).size,
     3
@@ -134,6 +135,22 @@ test('secret generation is stable and the existing database cannot be silently r
     /Refusing/
   );
   assert.equal(first, generate());
+});
+
+test('changing the theme or port replaces inherited cache and runtime endpoints', () => {
+  const { themeEndpoints } = require('../../start.js');
+  let env = themeEndpoints('default', 3010);
+  assert.equal(env.THEME_REVALIDATE_URL, 'http://127.0.0.1:3010/api/revalidate');
+  env = { ...env, ...themeEndpoints('studio', 3012) };
+  assert.deepEqual(env, {
+    THEME_REVALIDATE_URL: '',
+    THEME_RUNTIME_URL: 'http://127.0.0.1:3012/api/theme-runtime',
+  });
+  env = { ...env, ...themeEndpoints('default', 3545) };
+  assert.deepEqual(env, {
+    THEME_REVALIDATE_URL: 'http://127.0.0.1:3545/api/revalidate',
+    THEME_RUNTIME_URL: 'http://127.0.0.1:3545/api/theme-runtime',
+  });
 });
 
 test('launcher refuses incomplete installs, production, path traversal and conflicting ports', (t) => {

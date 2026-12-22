@@ -6,6 +6,12 @@
 2. Arrange fields by dragging or using arrows. Make the phone field depend on a contact selector above it. An email choice should show only the email field. Update dependent rules before removing an option. Check labels, required fields and consent text in every target language.
 3. Test all branches in Preview. This neither records a view nor creates a lead. Enable accepting submissions and save. Open the form from the public site and make a real test submission with fictional data. Check that hidden responses are absent.
 
+Check the editor warning before unpublishing the last service or specialist. If a required list has no options, visitors see an explanation. Publish a separate `contact` form without these dependencies to offer another way to get in touch. Reload the page after restoring catalog entries.
+
+Studio displays the duration for the selected service. If it changes between the service page and the form, visitors see both versions. The lead stores the displayed terms and version numbers for the selected service. Custom clients must send the selected option’s signed `offer.token` as `offers.<key>.current` and, when available, `offer.previous.token` as `offers.<key>.previous`. Replace `<key>` with the field key. Fetch the form again after 24 hours.
+
+To render a link, use an empty `link_service=` or request one service with `link_service=house`. Omit this parameter when rendering the full form. Earlier themes without `offers` can still submit leads, which have no recorded terms.
+
 ## Attachments and permissions
 
 A form accepts up to two file fields, each with one PDF, JPEG or PNG up to 5 MiB. The image limit is 25 megapixels. Uploaded files are stored with the site data and downloaded through the protected lead endpoint. File validation does not include antivirus scanning. Restrict backup access and define a deletion policy.

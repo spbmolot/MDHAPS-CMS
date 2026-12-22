@@ -230,6 +230,7 @@ export const es: Dictionary = {
     redisCache: 'Caché Redis',
     connected: 'Conectado',
     disconnected: 'Desconectado',
+    disabled: 'Desactivado',
     search: 'Búsqueda',
     quickActions: 'Acciones rápidas',
     createContent: 'Crear contenido',

@@ -39,6 +39,7 @@ os.environ["CONFIG_DIR"] = f"{_TMP_DIR}/config"
 # talking to a real service. Redis itself is replaced by fakeredis fixtures.
 os.environ["REDIS_URL"] = "redis://127.0.0.1:1/15"
 os.environ["MEILISEARCH_URL"] = "http://127.0.0.1:1"
+os.environ["SEARCH_ENABLED"] = "true"
 
 # Optional integrations stay off: analytics, plugins, tracing, revalidation
 os.environ["CLICKHOUSE_HOST"] = ""

@@ -174,7 +174,11 @@ class Catalog:
             except (ValueError, UnicodeError):
                 return None, "invalid_link"
             parts = path.strip("/").split("/") if path.strip("/") else []
-            if parts and parts[0] in self.languages | LANGUAGES:
+            # Studio has a fixed set of page prefixes, independent of enabled
+            # content locales. Service and specialist pages use ?lang= instead.
+            prefixes = LANGUAGES if self.studio else self.languages | LANGUAGES
+            prefixed = bool(parts and parts[0] in prefixes)
+            if prefixed:
                 parts.pop(0)
             if not parts:
                 if not self.studio:
@@ -185,6 +189,11 @@ class Catalog:
             elif parts[0] == "forms" and len(parts) == 2:
                 return None, "" if parts[1] in self.forms else "broken_link"
             elif len(parts) == 2 and parts[0] in DETAIL:
+                if self.studio:
+                    if prefixed or parts[0] == "blog":
+                        return None, "broken_link"
+                elif parts[0] != "blog":
+                    return None, "broken_link"
                 target = (DETAIL[parts[0]], parts[1])
             elif len(parts) == 1:
                 if not self.studio and parts[0] in {"blog", "about", "search"}:

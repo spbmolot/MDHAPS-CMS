@@ -170,8 +170,27 @@ def run(directory, source, target=None):
             assert 'data-testid="studio-consultation"' not in fallback.text
             assert client.get(site + "/forms/consultation").status_code == 404
             assert client.get(site + "/en/forms/consultation").status_code == 404
-            created = seed_translations(client, headers)
+            def locales():
+                return client.get("/api/i18n/locales?active_only=false").raise_for_status().json()
+
+            before = locales()
+            assert next(row["code"] for row in before if row["is_default"]) == "en"
+            assert seed_translations(client, headers, dry_run=True) == 54
+            try:
+                seed_translations(client, headers)
+            except ValueError as exc:
+                assert "--set-source-ru" in str(exc)
+            else:
+                raise AssertionError("Changed the default language without confirmation")
+            assert locales() == before
+            created = seed_translations(client, headers, set_source_ru=True)
             assert created == 54
+            assert next(row["code"] for row in locales() if row["is_default"]) == "ru"
+            house = client.get("/api/content/service/house").raise_for_status().json()
+            center = client.get(
+                "/api/i18n/center", params={"content_id": house["id"]}, headers=headers
+            ).raise_for_status().json()
+            assert center["counts"]["missing"] == 0 and center["counts"]["published"] == 9
             repeated = seed_translations(client, headers)
             assert repeated == 0
             # Use the actual builder preset, only in this disposable database.
@@ -186,6 +205,9 @@ def run(directory, source, target=None):
             client.post(
                 "/api/forms", headers=headers, json={**preset, "published": True}
             ).raise_for_status()
+            for path, expected in json.loads((HERE / "routes.json").read_text("utf-8")).items():
+                response = client.get(site + path)
+                assert response.status_code == expected, (path, response.status_code)
             subprocess.run(
                 ["node", "browser.cjs", site],
                 cwd=HERE,
@@ -200,9 +222,28 @@ def run(directory, source, target=None):
                 "service": "interior", "specialist": "ilya", "name": "Demo",
                 "contact": "email", "email": "visitor@example.org",
             }
+            offer = next(field["offer"] for field in lead["fields"] if field["type"] == "service")
+            assert offer["slug"] == "interior" and offer["duration"] == "من 8 أسابيع"
+            assert "previous" not in offer and "token" not in offer
             assert lead["deliveries"] == []
             stats = client.get("/api/forms", headers=headers).raise_for_status().json()["forms"][0]
             assert stats["views"] == 1 and stats["submissions"] == 1
+
+            # The contact template remains available when consultation cannot be booked.
+            contact = {**preset, "slug": "contact", "published": True,
+                       "fields": [field for field in preset["fields"] if field["key"] == "name"]}
+            client.post("/api/forms", headers=headers, json=contact).raise_for_status()
+            form_url = site + "/fr/forms/consultation"
+            for specialist in ("ilya", "vera"):
+                client.post(
+                    f"/api/content/specialist/{specialist}/unpublish", headers=headers
+                ).raise_for_status()
+            unavailable = client.get(form_url).raise_for_status().text
+            assert 'data-testid="public-catalog-empty"' in unavailable
+            assert 'href="/fr/forms/contact"' in unavailable
+            assert 'data-testid="public-submit"' not in unavailable
+            client.post("/api/content/specialist/vera/publish", headers=headers).raise_for_status()
+            assert 'data-testid="public-submit"' in client.get(form_url).raise_for_status().text
 
 
 if __name__ == "__main__":

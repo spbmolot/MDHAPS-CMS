@@ -1,10 +1,10 @@
-"""Compact public article navigation and editor activity for large catalogues."""
+"""Compact public cards, article navigation and editor activity for large catalogues."""
 from bisect import insort
 from datetime import UTC, datetime, time, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import AwareDatetime
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session
 from app.security.auth import TokenData, require_human_user
 from app.services.localization import overlay_translation_fields
+from app.services.studio import localized_fields
 
 router = APIRouter()
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -93,18 +94,67 @@ def tags(value):
     return {v.strip() for v in values if isinstance(v, str) and v.strip()}
 
 
+def _live_translation(locale: str | None):
+    return and_(
+        ContentTranslation.content_id == Content.id,
+        ContentTranslation.locale_id
+        == select(Locale.id).where(Locale.code == locale, Locale.is_active).scalar_subquery(),
+        ContentTranslation.status == "published",
+    )
+
+
+ServiceSlug = Annotated[str, Field(max_length=255, pattern=r"^[a-z0-9]+(-+[a-z0-9]+)*$")]
+
+
+class ServiceSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    slugs: list[ServiceSlug] = Field(min_length=1, max_length=100)
+    locale: str | None = Field(None, pattern=r"^[a-z]{2}$")
+
+
+class ServiceCard(BaseModel):
+    slug: str
+    title: str
+    duration: str
+
+
+class ServiceCards(BaseModel):
+    items: list[ServiceCard | None]
+
+
+@router.post("/public/studio/services")
+async def service_cards(data: ServiceSelection, session: Session) -> ServiceCards:
+    """One public snapshot in request order. Unpublished and absent items both return null."""
+    rows = await session.execute(
+        select(Content.slug, Content.fields, ContentTranslation.fields)
+        .select_from(Content)
+        .outerjoin(ContentTranslation, _live_translation(data.locale))
+        .where(
+            Content.content_type_id == "service",
+            Content.status == "published",
+            Content.slug.in_(set(data.slugs)),
+        )
+    )
+    cards = {}
+    for slug, original, translated in rows:
+        fields = localized_fields("service", original, translated, data.locale)
+        title, duration = fields.get("title"), fields.get("duration")
+        cards[slug] = ServiceCard(
+            slug=slug,
+            title=title if isinstance(title, str) else slug,
+            duration=duration if isinstance(duration, str) else "",
+        )
+    return ServiceCards(items=[cards.get(slug) for slug in data.slugs])
+
+
 @router.get("/content/post/{slug}/navigation")
 async def navigation(slug: str, session: Session, locale: str = Query("", max_length=10)) -> dict:
     """Resolve a post's neighbours and three related articles in publication order."""
     if "\0" in slug or "\0" in locale:
         raise HTTPException(422, "Invalid slug or locale")
     visible = (Content.content_type_id == "post", Content.status == "published")
-    translated = and_(
-        ContentTranslation.content_id == Content.id,
-        ContentTranslation.locale_id
-        == select(Locale.id).where(Locale.code == locale, Locale.is_active).scalar_subquery(),
-        ContentTranslation.status == "published",
-    )
+    translated = _live_translation(locale)
     order = (
         func.coalesce(Content.published_at, Content.created_at).desc(),
         Content.created_at.desc(),

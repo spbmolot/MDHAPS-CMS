@@ -350,6 +350,27 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
                   data-testid={'lead-value-' + field.key}
                 >
                   <bdi>{value(field)}</bdi>
+                  {field.offer && (
+                    <div className="text-sm font-normal" data-testid={'lead-offer-' + field.key}>
+                      {field.offer.previous && (
+                        <div className="text-muted">
+                          {l.previousOffer} · <bdi>{field.offer.previous.title}</bdi> ·{' '}
+                          <bdi>{field.offer.previous.duration}</bdi> ·{' '}
+                          <bdi>
+                            v{field.offer.previous.version}
+                            {field.offer.previous.translation_version &&
+                              ' / ' + lead.locale + ' v' + field.offer.previous.translation_version}
+                          </bdi>
+                        </div>
+                      )}
+                      {l.offerDuration} · <bdi>{field.offer.duration}</bdi> ·{' '}
+                      <bdi>
+                        v{field.offer.version}
+                        {field.offer.translation_version &&
+                          ' / ' + lead.locale + ' v' + field.offer.translation_version}
+                      </bdi>
+                    </div>
+                  )}
                 </dd>
               </div>
             ))}

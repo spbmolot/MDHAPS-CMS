@@ -73,17 +73,21 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 
 ## インストーラーのパラメーター
 
-| 変数 | 意味 |
-| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MDHAPS_SITE_NAME`、`MDHAPS_DOMAIN` | サイト名とホスト名。スキームやパスは含めません。 |
-| `MDHAPS_PORT_API`、`MDHAPS_PORT_ADMIN`、`MDHAPS_PORT_THEME`、`MDHAPS_PORT_PLUGINS` | 内部ポートの既定の開始値は `8020`、`3011`、`3010`、`8030` です。重複しない空きポートを使います。 |
-| `MDHAPS_DB` | `sqlite` または `postgresql`。PostgreSQL では `MDHAPS_DB_HOST`、`MDHAPS_DB_PORT`、`MDHAPS_DB_NAME`、`MDHAPS_DB_USER`、`MDHAPS_DB_PASSWORD` も指定します。 |
-| `MDHAPS_SEARCH`、`MDHAPS_PORT_SEARCH` | `1` でローカル Meilisearch を導入し、`0` で省略します。 |
-| `MDHAPS_ANALYTICS`、`MDHAPS_PORT_ANALYTICS` | Linux 専用です。`1` で ClickHouse を導入し、`0` で省略します。 |
-| `MDHAPS_HTTPS`、`MDHAPS_LE_EMAIL` | 証明書の自動発行には `1` と連絡先を設定します。 |
-| `MDHAPS_OFFSITE_DIR`、`MDHAPS_BACKUP_KEY_FILE` | 外部アーカイブ先と独立した秘密鍵ファイルです。[復元](recovery.md)を参照します。 |
+| 変数                                                                               | 意味                                                                                                                                                      |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MDHAPS_SITE_NAME`、`MDHAPS_DOMAIN`                                                | サイト名とホスト名。スキームやパスは含めません。                                                                                                          |
+| `MDHAPS_PORT_API`、`MDHAPS_PORT_ADMIN`、`MDHAPS_PORT_THEME`、`MDHAPS_PORT_PLUGINS` | 内部ポートの既定の開始値は `8020`、`3011`、`3010`、`8030` です。重複しない空きポートを使います。                                                          |
+| `MDHAPS_DB`                                                                        | `sqlite` または `postgresql`。PostgreSQL では `MDHAPS_DB_HOST`、`MDHAPS_DB_PORT`、`MDHAPS_DB_NAME`、`MDHAPS_DB_USER`、`MDHAPS_DB_PASSWORD` も指定します。 |
+| `MDHAPS_SEARCH`、`MDHAPS_PORT_SEARCH`                                              | `1` でローカル Meilisearch を導入し、`0` で省略します。                                                                                                   |
+| `MDHAPS_ANALYTICS`、`MDHAPS_PORT_ANALYTICS`                                        | Linux 専用です。`1` で ClickHouse を導入し、`0` で省略します。                                                                                            |
+| `MDHAPS_HTTPS`、`MDHAPS_LE_EMAIL`                                                  | 証明書の自動発行には `1` と連絡先を設定します。                                                                                                           |
+| `MDHAPS_OFFSITE_DIR`、`MDHAPS_BACKUP_KEY_FILE`                                     | 外部アーカイブ先と独立した秘密鍵ファイルです。[復元](recovery.md)を参照します。                                                                           |
 
 Linux では追加変数を環境構築時に渡すか、名前を `sudo --preserve-env` に加えます。秘密値は保護されたジョブのステップからだけ渡します。生成された `core/api/.env` と権限を確認し、CI に秘密値を出力しないようにします。サービスの環境だけで指定している設定のコピーを保管します。
+
+新規サーバーで `MDHAPS_SEARCH=0` を指定すると、Meilisearch のローカルインストールを省略し、`core/api/.env` に `SEARCH_ENABLED=false` を書き込みます。ローカル環境に新規インストールした場合も検索は無効です。設定がない既存のサイトでは検索は有効なままです。外部サービスを使うには `SEARCH_ENABLED=true` を設定し、[検索](search.md)を構成します。API を再起動して `core/api` で `python scripts/reindex_search.py` を実行します。
+
+ローカルでは `node start.js` が起動時に使用中のテーマを読み取ります。Studio では `THEME_RUNTIME_URL=http://127.0.0.1:3012/api/theme-runtime` を設定し、`THEME_REVALIDATE_URL` を空にします。Default はポート `3010` の `/api/revalidate` を使います。ポートは `THEME_PORT` で変更できます。テーマを切り替えたらアプリを再起動します。
 
 ## 準備確認と監視
 
@@ -105,7 +109,7 @@ Invoke-RestMethod https://cms.example.org/api/health/editorial
 
 - `/api/health/live` で API プロセス、`/api/health/ready` で公開の準備、`/api/health/editorial` でデータベースとセッションストアを確認します。Redis 障害で編集者が作業できないときも読者にはページが見えることがあります。
 - `/admin/login` にログインし、アップロードと言語別ページを確認します。検索が有効なら索引も確認します。存在しないページが HTTP 404 を返すことを確認します。確認済みの[プラグイン](plugins.md)だけを承認し同期します。
-- `/api/health/operations` でキューとデータベースを確認します。監視キーの権限は `operations:read` に限定し、監視設定はサイト外で監視アカウントだけが参照できるようにします。`test-alert` で配信を確認し、`check` を定期実行します。`accept` モードではテストコンテンツの公開と削除を行うため、検索のある隔離ステージングサイトを使います。
+- `/api/health/operations` でキューとデータベースを確認します。監視キーの権限は `operations:read` に限定し、監視設定はサイト外で監視アカウントだけが参照できるようにします。`test-alert` で配信を確認し、`check` を定期実行します。`accept` モードではテストコンテンツの公開と削除を行うため、隔離されたステージングサイトを使います。検索は有効な場合にのみ確認します。
 
 Linux 用の監視ファイル例です。Windows では絶対パスを `C:/Sites/mdhaps` などのローカルパスに置き換えます。先に外部バックアップ用のマーカーを設定します。すべての仮の値を差し替え、実際のアラート受信先を使います。
 

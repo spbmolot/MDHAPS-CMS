@@ -15,7 +15,7 @@ from app.core.datetimes import normalize_datetime_to_utc
 from app.db.catalog_changes import Watermark, changes_since
 from app.db.core_models import Content
 from app.db.models.translation import Locale
-from app.services.translation_state import translation_cells
+from app.services.translation_state import shared_schema, translation_cells
 
 State = Literal["missing", "unknown", "stale", "draft", "review", "published"]
 STATES = {name: name for name in get_args(State)}
@@ -61,6 +61,7 @@ class Counts:
 class Index:
     revision: Watermark
     languages: tuple
+    shared: dict = field(default_factory=dict)
     entries: dict[str, Entry] = field(default_factory=dict)
     order: list[Entry] = field(default_factory=list)
     kinds: Counter = field(default_factory=Counter)
@@ -217,13 +218,14 @@ async def lookup(session: AsyncSession, query, kind, content_id, locale, state, 
         )
         languages = tuple((x.id, x.code, x.is_default) for x in locales)
         index = cache.index
-        if index and index.languages != languages:
+        shared = await shared_schema(session)
+        if index and (index.languages != languages or index.shared != shared):
             index = None
         revision, changed = await changes_since(session, index.revision if index else None)
         codes = [x.code for x in locales]
         if index is None or revision.high < index.revision.high or len(changed) > BATCH:
             entries = await load_entries(session, codes, None)
-            index = Index(revision, languages)
+            index = Index(revision, languages, shared=shared)
             await asyncio.to_thread(index.apply, entries, None)
             cache.index = index
         elif changed:

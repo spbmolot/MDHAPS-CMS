@@ -26,6 +26,8 @@ from app.db.core_models import Content
 from app.db.form_models import Form, FormChallenge, FormRate, LeadFile
 from app.db.models.translation import ContentTranslation, Locale
 from app.schemas.forms import FieldFocus, Submission, View
+from app.services import form_offers
+from app.services.studio import localized_fields
 
 MAX_REQUEST = 11 * 1024 * 1024
 MAX_FILE = 5 * 1024 * 1024
@@ -152,16 +154,31 @@ async def consume(session: AsyncSession, form_id: str, data: Submission) -> Form
 
 
 async def catalog_options(
-    session: AsyncSession, language: str, types: set[str]
+    session: AsyncSession,
+    language: str,
+    types: set[str],
+    *,
+    form: Form | None = None,
+    previous: str | None = None,
+    submitting: bool = False,
+    service_slug: str | None = None,
 ) -> dict[str, list[dict]]:
     """Build choices from published content and published translations only."""
     locale_id = (
         select(Locale.id)
-        .where(Locale.code == language, Locale.is_active.is_(True), Locale.is_default.is_(False))
+        .where(Locale.code == language, Locale.is_active.is_(True))
         .scalar_subquery()
     )
-    rows = await session.execute(
-        select(Content.content_type_id, Content.slug, Content.fields, ContentTranslation.fields)
+    query = (
+        select(
+            Content.content_type_id,
+            Content.slug,
+            Content.fields,
+            ContentTranslation.fields,
+            Content.id,
+            Content.version,
+            ContentTranslation.version,
+        )
         .outerjoin(
             ContentTranslation,
             (ContentTranslation.content_id == Content.id)
@@ -171,11 +188,40 @@ async def catalog_options(
         .where(Content.status == "published", Content.content_type_id.in_(types))
         .order_by(Content.slug)
     )
+    if service_slug is not None:
+        query = query.where(Content.slug == service_slug)
+    rows = await session.execute(query)
     options = {kind: [] for kind in TYPES}
     specialists = set()
-    for kind, slug, source, translation in rows:
-        title = (translation or {}).get("title") or source.get("title") or slug
-        option = {"value": slug, "label": {language: str(title)[:200]}}
+    prior = form_offers.read(previous, form, language) if previous and form else None
+    for kind, slug, source, translation, content_id, version, translated_version in rows:
+        fields = localized_fields(kind, source, translation, language)
+        title = str(fields.get("title") or slug)[:200]
+        option = {"value": slug, "label": {language: title}}
+        if kind == "service" and form:
+            duration = fields.get("duration")
+            if submitting:
+                # Used for validation only. A slug may have been reused by another service.
+                option["_id"] = content_id
+                option["_has_duration"] = isinstance(duration, str) and bool(duration)
+            elif isinstance(duration, str) and duration:
+                snapshot = {
+                    "content_id": content_id,
+                    "slug": slug,
+                    "title": title,
+                    "duration": duration,
+                    "version": version,
+                    "translation_version": translated_version,
+                }
+                offer = {**snapshot, "token": form_offers.sign(form, language, snapshot)}
+                if (
+                    prior
+                    and prior["content_id"] == content_id
+                    and prior["slug"] == slug
+                    and prior != snapshot
+                ):
+                    offer["previous"] = {**prior, "token": previous}
+                option["offer"] = offer
         if kind == "specialist":
             specialists.add(slug)
         elif isinstance(source.get("specialist"), str):
@@ -187,11 +233,20 @@ async def catalog_options(
     return options
 
 
-async def fields_for(session: AsyncSession, form: Form, language: str) -> list[dict]:
+async def fields_for(
+    session: AsyncSession,
+    form: Form,
+    language: str,
+    *,
+    previous: str | None = None,
+    submitting: bool = False,
+) -> list[dict]:
     types = {item["type"] for item in form.fields} & TYPES
     if not types:
         return form.fields
-    options = await catalog_options(session, language, types)
+    options = await catalog_options(
+        session, language, types, form=form, previous=previous, submitting=submitting
+    )
     return [
         {**item, "options": options[item["type"]]} if item["type"] in types else item
         for item in form.fields
@@ -303,7 +358,33 @@ def valid_value(field: dict, value: str) -> bool:
     return len(value) <= (5000 if kind == "textarea" else 500)
 
 
+def _service_field(form: Form, data: Submission, field: dict, selected: dict) -> dict:
+    """Validate against the live service, but keep the terms actually displayed."""
+    service_id = selected.pop("_id")
+    has_duration = selected.pop("_has_duration")
+    claim = data.offers.get(field["key"])
+    if not claim:
+        # Old themes send no offers object at all. Accept those leads without
+        # claiming that they saw the duration in the live catalogue.
+        if has_duration and "offers" in data.model_fields_set:
+            raise issue(409, "offer_changed")
+        return field
+
+    def verified(token: str) -> dict:
+        saved = form_offers.read(token, form, data.locale)
+        if not saved or saved["content_id"] != service_id or saved["slug"] != selected["value"]:
+            raise issue(409, "offer_changed")
+        return saved
+
+    shown = verified(claim.current)
+    if claim.previous:
+        shown["previous"] = verified(claim.previous)
+    selected["label"] = {data.locale: shown["title"]}
+    return {**field, "offer": shown}
+
+
 async def validate(
+    form: Form,
     fields: list[dict],
     submission: Submission,
     files: dict[str, LeadFile],
@@ -313,6 +394,7 @@ async def validate(
     visible = []
     remaining = set(submission.values)
     attachments = set(files)
+    offers = set(submission.offers)
     for field in fields:
         key, kind = field["key"], field["type"]
         rule = field["condition"]
@@ -337,9 +419,12 @@ async def validate(
                 # Retain the chosen localized title, not the entire catalog.
                 field = {
                     **field,
-                    "options": [opt for opt in field["options"] if opt["value"] == value],
+                    "options": [dict(opt) for opt in field["options"] if opt["value"] == value],
                 }
+                if kind == "service" and value:
+                    offers.discard(key)
+                    field = _service_field(form, submission, field, field["options"][0])
         visible.append(field)
-    if remaining or attachments:
+    if remaining or attachments or offers:
         raise issue(422, "invalid_submission")
     return values, visible

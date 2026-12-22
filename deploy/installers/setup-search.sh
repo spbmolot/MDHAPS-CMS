@@ -82,13 +82,14 @@ MASTER_KEY=${MASTER_KEY:-$(openssl rand -hex 32)}
 SEARCH_URL="http://127.0.0.1:$PORT"
 
 ENV_CHANGED=0
-if [ "$(env_value MEILISEARCH_URL)" != "$SEARCH_URL" ] || [ "$(env_value MEILISEARCH_MASTER_KEY)" != "$MASTER_KEY" ]; then
+if [ "$(env_value SEARCH_ENABLED)" != true ] || [ "$(env_value MEILISEARCH_URL)" != "$SEARCH_URL" ] || [ "$(env_value MEILISEARCH_MASTER_KEY)" != "$MASTER_KEY" ]; then
     ENV_CHANGED=1
     # прежние строки поиска (и комментарий к ним) заменяются новыми
     TMP_ENV=$(mktemp)
-    grep -vE '^(MEILISEARCH_URL|MEILISEARCH_MASTER_KEY)=|^# Поиск' "$ENV_FILE" > "$TMP_ENV" || true
+    grep -vE '^(SEARCH_ENABLED|MEILISEARCH_URL|MEILISEARCH_MASTER_KEY)=|^# Поиск' "$ENV_FILE" > "$TMP_ENV" || true
     {
         echo "# Поиск: служба mdhaps-search (deploy/installers/setup-search.sh)"
+        echo "SEARCH_ENABLED=true"
         echo "MEILISEARCH_URL=$SEARCH_URL"
         echo "MEILISEARCH_MASTER_KEY=$MASTER_KEY"
     } >> "$TMP_ENV"
