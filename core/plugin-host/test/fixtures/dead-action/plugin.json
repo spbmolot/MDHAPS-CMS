@@ -1,0 +1,14 @@
+{
+  "slug": "dead-action",
+  "name": "Dead action",
+  "version": "1.0.0",
+  "adminActions": [
+    {
+      "id": "translate",
+      "label": "x",
+      "placement": "translation-editor",
+      "route": "/translate",
+      "auth": "editor"
+    }
+  ]
+}

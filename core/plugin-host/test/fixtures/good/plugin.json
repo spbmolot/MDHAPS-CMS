@@ -1,0 +1,49 @@
+{
+  "slug": "good",
+  "name": "Good plugin",
+  "version": "1.2.0",
+  "description": "Test fixture",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "prefix": {
+        "type": "string",
+        "default": "[good]"
+      },
+      "enabled": {
+        "type": "boolean"
+      }
+    }
+  },
+  "contentTypes": [
+    {
+      "name": "product",
+      "label": "Product",
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "label": "Title"
+        }
+      ]
+    }
+  ],
+  "fields": {
+    "post": [
+      {
+        "name": "subtitle",
+        "type": "text",
+        "label": "Subtitle"
+      }
+    ]
+  },
+  "adminActions": [
+    {
+      "id": "translate",
+      "label": "AI translate",
+      "placement": "translation-editor",
+      "route": "/translate",
+      "auth": "editor"
+    }
+  ]
+}

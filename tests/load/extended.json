@@ -1,0 +1,8 @@
+{
+  "phases": [
+    { "name": "warmup", "rps": 5, "seconds": 20 },
+    { "name": "steady", "rps": 10, "seconds": 600 },
+    { "name": "peak", "rps": 30, "seconds": 45 },
+    { "name": "recovery", "rps": 10, "seconds": 30 }
+  ]
+}

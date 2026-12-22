@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "theme": "studio",
+  "settings": {
+    "siteName": "Форма",
+    "siteDescription": "Архитектурное бюро в Петербурге",
+    "language": "ru",
+    "timezone": "Europe/Moscow",
+    "postsPerPage": 10
+  },
+  "presentation": {
+    "siteName": "Форма",
+    "footerText": "Бюро «Форма» · Санкт-Петербург",
+    "menus": {
+      "main": [
+        {
+          "label": "Услуги",
+          "url": "/#services"
+        },
+        {
+          "label": "Бюро",
+          "url": "/#bureau"
+        }
+      ]
+    },
+    "socialLinks": []
+  },
+  "types": {
+    "page": {
+      "label": "Страница",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Заголовок",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "blocks",
+          "label": "Секции",
+          "type": "blocks",
+          "required": true,
+          "maxItems": 12,
+          "block_types": [
+            {
+              "name": "hero",
+              "label": "Обложка",
+              "children": [
+                {
+                  "name": "title",
+                  "label": "Заголовок",
+                  "type": "text",
+                  "required": true
+                },
+                {
+                  "name": "text",
+                  "label": "Описание",
+                  "type": "textarea",
+                  "required": true
+                }
+              ]
+            },
+            {
+              "name": "service_grid",
+              "label": "Каталог услуг",
+              "children": [
+                {
+                  "name": "title",
+                  "label": "Заголовок",
+                  "type": "text",
+                  "required": true
+                },
+                {
+                  "name": "services",
+                  "label": "Услуги",
+                  "type": "array",
+                  "required": true,
+                  "item": {
+                    "type": "relation",
+                    "relation_type": "service"
+                  },
+                  "maxItems": 12
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "service": {
+      "label": "Услуга",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Заголовок",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "label": "Описание",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "name": "duration",
+          "label": "Срок",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "specialist",
+          "label": "Специалист",
+          "type": "relation",
+          "required": true,
+          "relation_type": "specialist"
+        }
+      ]
+    },
+    "specialist": {
+      "label": "Специалист",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Заголовок",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "role",
+          "label": "Специализация",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "summary",
+          "label": "Описание",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    }
+  },
+  "sections": [
+    {
+      "name": "Основные услуги",
+      "block": {
+        "type": "service_grid",
+        "title": "Услуги",
+        "services": ["house", "interior", "site"]
+      }
+    }
+  ]
+}

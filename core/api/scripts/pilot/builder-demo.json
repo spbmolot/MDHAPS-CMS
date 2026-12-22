@@ -1,0 +1,146 @@
+[
+  {
+    "schema": "mdhaps.builder.v1",
+    "site": "journal",
+    "session_id": "0cabf538-69aa-4f96-986b-e8dfdad61aa0",
+    "source": "synthetic",
+    "elapsed_ms": 273000,
+    "blocks": 5,
+    "reused_sections": 3,
+    "preview_checks": 1,
+    "preview_mismatches": 0,
+    "import_attempts": 2,
+    "import_failures": 0,
+    "costs": [
+      {
+        "category": "block",
+        "code": "media",
+        "count": 3,
+        "total_ms": 88000
+      },
+      {
+        "category": "automation",
+        "code": "preview",
+        "count": 3,
+        "total_ms": 54000
+      },
+      {
+        "category": "integration",
+        "code": "import",
+        "count": 1,
+        "total_ms": 24000
+      }
+    ]
+  },
+  {
+    "schema": "mdhaps.builder.v1",
+    "site": "journal",
+    "session_id": "0cabf538-69aa-4f96-986b-e8dfdad61aa1",
+    "source": "synthetic",
+    "elapsed_ms": 329000,
+    "blocks": 6,
+    "reused_sections": 4,
+    "preview_checks": 1,
+    "preview_mismatches": 1,
+    "import_attempts": 1,
+    "import_failures": 1,
+    "costs": [
+      {
+        "category": "block",
+        "code": "media",
+        "count": 2,
+        "total_ms": 62000
+      },
+      {
+        "category": "automation",
+        "code": "preview",
+        "count": 4,
+        "total_ms": 101000
+      },
+      {
+        "category": "integration",
+        "code": "import",
+        "count": 2,
+        "total_ms": 84000
+      },
+      {
+        "category": "block",
+        "code": "text",
+        "count": 1,
+        "total_ms": 64000
+      }
+    ]
+  },
+  {
+    "schema": "mdhaps.builder.v1",
+    "site": "studio",
+    "session_id": "0cabf538-69aa-4f96-986b-e8dfdad61aa2",
+    "source": "synthetic",
+    "elapsed_ms": 423000,
+    "blocks": 7,
+    "reused_sections": 4,
+    "preview_checks": 1,
+    "preview_mismatches": 1,
+    "import_attempts": 3,
+    "import_failures": 1,
+    "costs": [
+      {
+        "category": "block",
+        "code": "layout",
+        "count": 3,
+        "total_ms": 107000
+      },
+      {
+        "category": "block",
+        "code": "media",
+        "count": 4,
+        "total_ms": 152000
+      },
+      {
+        "category": "integration",
+        "code": "import",
+        "count": 3,
+        "total_ms": 119000
+      }
+    ]
+  },
+  {
+    "schema": "mdhaps.builder.v1",
+    "site": "studio",
+    "session_id": "0cabf538-69aa-4f96-986b-e8dfdad61aa3",
+    "source": "synthetic",
+    "elapsed_ms": 357000,
+    "blocks": 6,
+    "reused_sections": 4,
+    "preview_checks": 1,
+    "preview_mismatches": 0,
+    "import_attempts": 2,
+    "import_failures": 0,
+    "costs": [
+      {
+        "category": "block",
+        "code": "layout",
+        "count": 2,
+        "total_ms": 82000
+      },
+      {
+        "category": "block",
+        "code": "media",
+        "count": 4,
+        "total_ms": 129000
+      },
+      {
+        "category": "automation",
+        "code": "preview",
+        "count": 3,
+        "total_ms": 51000
+      },
+      {
+        "category": "integration",
+        "code": "import",
+        "count": 1,
+        "total_ms": 46000
+      }
+    ]
+  }
+]

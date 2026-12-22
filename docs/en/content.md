@@ -1,0 +1,20 @@
+# Editorial workflow and data models
+
+## Define a content type
+
+Use `/settings/content-types`. Give the type a stable machine name and human-readable labels. Define a title, required fields, validation and optional metadata. Use an object for a group of related fields, a list for repeated entries and blocks for sections whose order is controlled by an editor. Test one record with empty optional fields and a second with multiple nested items.
+
+Before renaming a field, making it mandatory or removing a type, export the schema and inspect its dependencies. For integrations use `GET /api/content-types/{name}/dependencies` followed by a preview with `dry_run=true` on supported import or update operations. Supply the original `expected_updated_at` for a guarded change. A new schema may also require data migration, template changes and regenerated types.
+
+## Edit a published page
+
+1. Find the record by type, title or address. Open a working revision to keep the current public version available. Wait for the saved revision number before closing the tab.
+2. Discuss changes on the relevant field or block. Resolve the discussion after correcting the value. Internal discussions are separate from public reader comments. Verify all [translations](translations.md) changed with this revision.
+3. Assign a reviewer with publishing rights or leave the review unassigned for an eligible editor. Submit for review. The fields become read-only. A reviewer may approve the revision or return it with feedback. Self-approval is possible, so agree on a second reviewer when needed.
+4. Publish the approved version or choose a time in the browser’s time zone. The scheduler processes it on the next pass. A change after approval needs another review. If the removal time has passed, inspect the log and reschedule.
+
+## Calendar, conflicts and history
+
+In `/calendar` find the item in the queue, move it to a date, confirm the time and reopen the card. Check the difference between publication, scheduled revision and removal. A working draft and an already approved release have different actions.
+
+When another editor saves first, compare the base, local and server values. Select a value per field. Lists and blocks are selected as a unit. Confirm the merged result before resuming autosave. If offered a browser recovery copy, check the revision and account before applying it. Restore an older snapshot as a new draft and preview before publishing.

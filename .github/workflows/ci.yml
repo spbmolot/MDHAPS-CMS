@@ -1,0 +1,485 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_call:
+    inputs:
+      release_tag:
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HUSKY: '0'
+  PYTHONIOENCODING: utf-8
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  source-checks:
+    name: Check tracked paths before packaging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tools/ci
+      - run: python tools/ci/check_tree.py
+      - name: Scan committed history for credentials
+        run: |
+          set -euo pipefail
+          tool=$(mktemp -d "$RUNNER_TEMP/gitleaks.XXXXXXXX")
+          archive="$tool/scanner.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 -o "$archive" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$tool" gitleaks
+          "$tool/gitleaks" git --log-opts=HEAD --redact=100 --no-banner .
+
+  distribution:
+    name: Source archives and installer (${{ matrix.os }})
+    needs: source-checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    env:
+      HUSKY: '0'
+      MDHAPS_REDIS_URL: redis://127.0.0.1:6381/0
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Test the release tools and the clean checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tools/release
+          node --test tests/installer/*.test.cjs
+
+      - name: Build and verify both source formats against Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$RELEASE_TAG" ]]; then args=(--tag "$RELEASE_TAG"); fi
+          python tools/release/source.py build "${args[@]}"
+          python tools/release/source.py verify "${args[@]}"
+
+      - name: Check the extracted installer and frozen dependencies outside Git
+        shell: bash
+        run: |
+          set -euo pipefail
+          # pnpm chooses its store by drive. Git Bash's default /tmp can be on C:
+          # while setup-node cached the store on the runner workspace drive.
+          scratch="$RUNNER_TEMP"
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            scratch=$(cygpath -u "$scratch")
+          fi
+          temp=$(mktemp -d "$scratch/mdhaps-source.XXXXXXXX")
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -e dist/release/mdhaps-*.zip "$temp"
+          else
+            tar -xzf dist/release/mdhaps-*.tar.gz -C "$temp"
+          fi
+          cd "$temp"/mdhaps-*
+          node install.js --check
+          pnpm install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mdhaps-source-${{ runner.os }}
+          path: dist/release/
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+  js:
+    name: JS — lint, type-check, test, build
+    needs: source-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        # Version comes from "packageManager" in package.json
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Python for plugin host tests
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify both manuals, notices and generated HTML
+        run: |
+          python tools/docs.py check
+          python -m unittest discover -s tools/docs_tests
+          python tools/credits/generate.py --check
+          python -m unittest discover -s tools/credits
+          pnpm docs:build
+          python tools/release/manual.py
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: mdhaps-offline-manual
+          path: dist/manual/
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Verify studio types and plugin archives
+        run: |
+          node examples/studio/types.mjs --check
+          node tests/compatibility/generators.mjs
+          python core/plugin-host/test_package.py
+
+  api:
+    name: API — ruff, pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: core/api
+
+    # For tests/test_search_meili.py and tests/test_analytics.py
+    services:
+      meilisearch:
+        image: getmeili/meilisearch:v1.13.3
+        env:
+          MEILI_MASTER_KEY: ci-meili-master-key-0123456789
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
+      clickhouse:
+        image: clickhouse/clickhouse-server:24.8
+        env:
+          CLICKHOUSE_USER: mdhaps
+          CLICKHOUSE_PASSWORD: ci-clickhouse-password
+        ports:
+          - 8123:8123
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: core/api/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Check generated API and configuration reference
+        run: python ../../tools/reference.py --check
+
+      # Syntax errors and undefined names only: the full rule set still reports
+      # ~1200 style issues in existing code.
+      - name: Ruff
+        run: ruff check app scripts tests --select E9,F63,F7,F82
+
+      - name: Generate disposable test credentials
+        run: python "$GITHUB_WORKSPACE/tools/ci/ephemeral.py"
+
+      - name: Migrations on SQLite (up, down, up, models match)
+        env:
+          DATABASE_URL: sqlite+aiosqlite:///./ci-migrations.db
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
+
+      - name: Verify local upgrade, rollback and relocation with media
+        run: python ../../deploy/installers/smoke_restore.py
+
+      - name: Pytest
+        env:
+          MEILISEARCH_TEST_URL: http://127.0.0.1:7700
+          MEILISEARCH_TEST_KEY: ci-meili-master-key-0123456789
+          CLICKHOUSE_TEST_HOST: 127.0.0.1
+          CLICKHOUSE_TEST_USER: mdhaps
+          CLICKHOUSE_TEST_PASSWORD: ci-clickhouse-password
+        run: |
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:7700/health; do sleep 1; done'
+          timeout 60 sh -c 'until curl -sf http://127.0.0.1:8123/ping; do sleep 1; done'
+          pytest -v
+
+  api-postgres:
+    name: API — PostgreSQL migrations and tests
+    # Ubuntu 24.04 supplies pg_dump and pg_restore matching the PostgreSQL 16 service.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: core/api
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: mdhaps
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # DATABASE_URL is for the alembic steps; pytest ignores it and only picks
+    # up a non-SQLite database through the explicit MDHAPS_TEST_DATABASE_URL
+    # opt-in (core/api/tests/conftest.py)
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/mdhaps
+      MDHAPS_TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/mdhaps
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: core/api/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      # A newer pg_restore can emit server settings PostgreSQL 16 does not know.
+      - name: PostgreSQL client
+        run: |
+          pg_bin=/usr/lib/postgresql/16/bin
+          if [ ! -x "$pg_bin/pg_restore" ]; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-16
+          fi
+          echo "$pg_bin" >> "$GITHUB_PATH"
+          "$pg_bin/pg_dump" --version
+          "$pg_bin/pg_restore" --version
+
+      - name: Generate disposable test credentials
+        run: python "$GITHUB_WORKSPACE/tools/ci/ephemeral.py"
+
+      - name: Migrate up, down and up again
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      # Fails if the models and the migrations disagree
+      - name: Models match migrations
+        run: alembic check
+
+      - name: Pytest on PostgreSQL
+        run: pytest -v
+
+  security:
+    name: Security — OWASP Top 10 tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # No services on purpose: the suite is fully isolated — a throwaway
+    # SQLite, fakeredis and every integration switched off (tests/conftest.py)
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: core/api/requirements*.txt
+
+      # pytest, fakeredis and the application dependencies (the suite imports
+      # the API from core/api)
+      - name: Install dependencies
+        run: pip install -r core/api/requirements-dev.txt
+
+      - name: Security tests
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python -m pytest tests/security -v
+
+  recovery:
+    name: Restore a baseline and rehearse SQLite upgrade and rollback
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: pip install -r core/api/requirements-dev.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @mdhaps/plugin-api build
+      - run: python deploy/installers/recovery_drill.py --require-node-build
+
+  e2e:
+    name: E2E — admin and site in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    # The same layout as in development: API, admin and site on their own ports.
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+      meilisearch:
+        image: getmeili/meilisearch:v1.13.3
+        env:
+          MEILI_MASTER_KEY: ci-meili-master-key-0123456789
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - 7700:7700
+      clickhouse:
+        image: clickhouse/clickhouse-server:24.8
+        env:
+          CLICKHOUSE_USER: mdhaps
+          CLICKHOUSE_PASSWORD: ci-clickhouse-password
+        ports:
+          - 8123:8123
+
+    env:
+      DATABASE_URL: sqlite+aiosqlite:///${{ github.workspace }}/e2e-data/e2e.db
+      UPLOADS_DIR: ${{ github.workspace }}/e2e-data/uploads
+      CONFIG_DIR: ${{ github.workspace }}/e2e-data/config
+      REDIS_URL: redis://127.0.0.1:6379/0
+      CORS_ORIGINS: http://127.0.0.1:3011,http://127.0.0.1:3010
+      APPEARANCE_ORIGINS: http://127.0.0.1:3010
+      THEME_REVALIDATE_URL: http://127.0.0.1:3010/api/revalidate
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8020
+      MDHAPS_API_URL: http://127.0.0.1:8020/api
+      PLUGIN_HOST_URL: http://127.0.0.1:8030
+      PLUGINS_DIR: ${{ github.workspace }}/examples/plugins
+      MEILISEARCH_URL: http://127.0.0.1:7700
+      MEILISEARCH_MASTER_KEY: ci-meili-master-key-0123456789
+      CLICKHOUSE_HOST: 127.0.0.1
+      CLICKHOUSE_USER: mdhaps
+      CLICKHOUSE_PASSWORD: ci-clickhouse-password
+      E2E_ADMIN_EMAIL: e2e@mdhaps.test
+      PYTHONIOENCODING: utf-8
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: core/api/requirements*.txt
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile
+          pip install -r core/api/requirements.txt
+
+      - name: Generate disposable test credentials
+        run: python "$GITHUB_WORKSPACE/tools/ci/ephemeral.py" --browser
+
+      - name: Build admin, site and plugin host
+        run: pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio --filter=@mdhaps/plugin-host
+
+      - name: Database with an admin
+        working-directory: core/api
+        run: |
+          mkdir -p "${{ github.workspace }}/e2e-data"
+          python app/db/init_db.py --admin-email "$E2E_ADMIN_EMAIL" --admin-password "$E2E_ADMIN_PASSWORD"
+
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Check desktop and mobile manuals offline
+        run: |
+          pnpm docs:build
+          pnpm test:manual
+
+      - name: Transfer studio between isolated sites
+        run: python examples/studio/smoke.py
+
+      # Only test counts and source locations leave the runner. Do not upload
+      # browser captures, session state, raw reports or server output.
+      - name: End-to-end tests
+        run: python tools/ci/e2e.py

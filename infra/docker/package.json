@@ -1,0 +1,9 @@
+{
+  "name": "@mdhaps/docker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MDHAPS Docker configurations",
+  "scripts": {
+    "build": "echo 'Docker build'"
+  }
+}

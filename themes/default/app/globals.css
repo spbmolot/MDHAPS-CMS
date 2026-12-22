@@ -1,0 +1,234 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+}
+
+/* Triplets support Tailwind's opacity modifiers. */
+:root {
+  --brand: #19bdd0;
+  --brand-on: #000;
+  --brand-ink: #094249;
+  --brand-mid: #128a98;
+  --brand-light: #8edfe8;
+  --brand-pale: #dff6f8;
+  --brand-text: #0b6973;
+  --brand-rgb: 25 189 208;
+  --brand-text-rgb: 11 105 115;
+  --brand-dark-rgb: 77 215 232;
+  --brand-hover-rgb: 9 87 95;
+  --brand-dark-hover-rgb: 128 225 237;
+  color-scheme: light;
+  --bg-rgb: 253 252 250;
+  --surface-rgb: 255 255 255;
+  --surface-muted-rgb: 239 244 245;
+  --border-rgb: 220 228 230;
+  --border-strong-rgb: 192 208 212;
+  --fg-rgb: 18 38 48;
+  --fg-muted-rgb: 79 100 109;
+  --primary-rgb: var(--brand-text-rgb);
+  --primary-hover-rgb: var(--brand-hover-rgb);
+  --primary-fg-rgb: 255 255 255;
+  --accent-rgb: var(--primary-rgb);
+  --success-rgb: 18 112 85;
+  --warning-rgb: 153 89 5;
+  --danger-rgb: 179 57 70;
+  --ring: rgb(var(--primary-rgb) / 0.32);
+  --shadow-card: 0 1px 3px rgb(18 38 48 / 0.04);
+  --shadow-card-hover: 0 6px 20px rgb(18 38 48 / 0.06);
+  --shadow-pop: 0 12px 40px rgb(5 23 32 / 0.12);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-rgb: 14 23 28;
+  --surface-rgb: 22 33 39;
+  --surface-muted-rgb: 29 45 52;
+  --border-rgb: 43 62 71;
+  --border-strong-rgb: 69 93 104;
+  --fg-rgb: 242 248 250;
+  --fg-muted-rgb: 174 194 203;
+  --primary-rgb: var(--brand-dark-rgb);
+  --primary-hover-rgb: var(--brand-dark-hover-rgb);
+  --primary-fg-rgb: 13 22 25;
+  --accent-rgb: var(--primary-rgb);
+  --success-rgb: 112 228 193;
+  --warning-rgb: 255 202 126;
+  --danger-rgb: 255 154 171;
+  --ring: rgb(var(--primary-rgb) / 0.32);
+  --shadow-card: 0 1px 3px rgb(18 38 48 / 0.04);
+  --shadow-card-hover: 0 6px 20px rgb(18 38 48 / 0.06);
+  --shadow-pop: 0 12px 40px rgb(5 23 32 / 0.5);
+}
+
+@layer components {
+  .shell {
+    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12;
+  }
+  .column {
+    @apply mx-auto w-full max-w-[808px] px-5 sm:px-8;
+  }
+  .display-title {
+    @apply font-bold leading-[1.04] text-balance;
+    font-size: clamp(2.35rem, 5vw, 4rem);
+    letter-spacing: -0.05em;
+  }
+  .section-title {
+    @apply text-2xl font-bold tracking-[-0.035em] sm:text-[2rem] sm:leading-tight;
+  }
+  .eyebrow {
+    @apply flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary;
+  }
+  .eyebrow::before {
+    content: '';
+    @apply h-0.5 w-7 shrink-0 bg-current;
+  }
+  .header-tool {
+    @apply inline-flex h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full text-foreground transition-colors hover:bg-surface-muted;
+  }
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2.5 rounded-full bg-primary px-5 py-3 text-sm font-semibold text-primary-fg transition-colors hover:bg-primary-hover;
+  }
+  .text-link {
+    @apply inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary-hover;
+  }
+  .tag {
+    @apply rounded-full bg-surface-muted px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:bg-primary/10 hover:text-primary;
+  }
+  .artwork {
+    @apply aspect-[27/16] w-full;
+  }
+  .workshop {
+    @apply aspect-[660/436] w-full;
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  html {
+    scroll-padding-top: 6rem;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--primary-rgb));
+    outline-offset: 4px;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  a,
+  span {
+    overflow-wrap: anywhere;
+  }
+  :lang(ar) {
+    letter-spacing: normal !important;
+  }
+  ::selection {
+    background-color: rgb(var(--primary-rgb) / 0.22);
+  }
+}
+
+/* ==========================================================================
+   Reduced motion: honour the OS setting by collapsing every transition and
+   animation (card hovers, skeleton pulses, icon slides) to instant changes.
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================================================
+   Search highlight — readable in both themes: the text color is inherited,
+   only a translucent accent tint is added underneath.
+   ========================================================================== */
+
+mark {
+  background-color: rgb(var(--accent-rgb) / 0.3);
+  color: inherit;
+  border-radius: 0.2em;
+  padding: 0 0.08em;
+}
+
+/* ==========================================================================
+   Article typography: drive @tailwindcss/typography with the design tokens
+   instead of its own gray palette. Because the variables reference the
+   theme tokens, one block serves both light and dark.
+   ========================================================================== */
+
+.prose {
+  --tw-prose-body: rgb(var(--fg-rgb) / 0.9);
+  --tw-prose-headings: rgb(var(--fg-rgb) / 1);
+  --tw-prose-lead: rgb(var(--fg-muted-rgb) / 1);
+  --tw-prose-links: rgb(var(--primary-rgb) / 1);
+  --tw-prose-bold: rgb(var(--fg-rgb) / 1);
+  --tw-prose-counters: rgb(var(--fg-muted-rgb) / 1);
+  --tw-prose-bullets: rgb(var(--border-strong-rgb) / 1);
+  --tw-prose-hr: rgb(var(--border-rgb) / 1);
+  --tw-prose-quotes: rgb(var(--fg-rgb) / 1);
+  --tw-prose-quote-borders: rgb(var(--primary-rgb) / 1);
+  --tw-prose-captions: rgb(var(--fg-muted-rgb) / 1);
+  --tw-prose-code: rgb(var(--fg-rgb) / 1);
+  --tw-prose-kbd: rgb(var(--fg-rgb) / 1);
+  --tw-prose-kbd-shadows: rgb(var(--fg-rgb) / 0.15);
+  --tw-prose-pre-code: rgb(var(--fg-rgb) / 1);
+  --tw-prose-pre-bg: rgb(var(--surface-muted-rgb) / 1);
+  --tw-prose-th-borders: rgb(var(--border-strong-rgb) / 1);
+  --tw-prose-td-borders: rgb(var(--border-rgb) / 1);
+}
+
+.prose :where(a) {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  transition: color 150ms ease;
+}
+
+.prose :where(a):hover {
+  color: rgb(var(--primary-hover-rgb) / 1);
+}
+
+.prose :where(pre) {
+  border: 1px solid rgb(var(--border-rgb) / 1);
+  border-radius: 0.75rem;
+}
+
+/* Inline code as a small surface chip; drop the plugin's backtick quotes */
+.prose :where(code):not(:where(pre code)) {
+  background-color: rgb(var(--surface-muted-rgb) / 1);
+  border: 1px solid rgb(var(--border-rgb) / 1);
+  border-radius: 0.35rem;
+  padding: 0.12em 0.35em;
+  font-weight: 500;
+}
+
+.prose :where(code):not(:where(pre code))::before,
+.prose :where(code):not(:where(pre code))::after {
+  content: none;
+}
+
+.prose :where(blockquote) {
+  border-start-start-radius: 0.375rem;
+  border-end-start-radius: 0.375rem;
+}
+
+.prose :where(img) {
+  border-radius: 1rem;
+}
+.prose :where(table) {
+  display: block;
+  overflow-x: auto;
+}
+.prose :where(h2, h3) {
+  letter-spacing: -0.025em;
+}

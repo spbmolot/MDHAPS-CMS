@@ -1,0 +1,39 @@
+{
+  "slug": "seo",
+  "name": "SEO",
+  "version": "1.0.0",
+  "description": "Meta title and description for posts, filled in on save when left empty, and /api/ext/seo/sitemap.xml",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public address of the site, used in sitemap.xml, e.g. https://example.com"
+      },
+      "descriptionLength": {
+        "type": "integer",
+        "title": "Description length",
+        "description": "Characters of the automatic meta description",
+        "default": 160,
+        "minimum": 50,
+        "maximum": 300
+      }
+    },
+    "required": ["siteUrl"]
+  },
+  "fields": {
+    "post": [
+      { "name": "meta_title", "type": "text", "label": "SEO title", "help_text": "Left empty: the post title" },
+      {
+        "name": "meta_description",
+        "type": "textarea",
+        "label": "SEO description",
+        "help_text": "Left empty: taken from the excerpt or the text"
+      }
+    ]
+  }
+}

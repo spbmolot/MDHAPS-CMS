@@ -1,0 +1,118 @@
+{
+  "locales": {
+    "en": ["English", "ltr"],
+    "ru": ["Русский", "ltr"],
+    "ar": ["العربية", "rtl"],
+    "de": ["Deutsch", "ltr"],
+    "es": ["Español", "ltr"],
+    "fr": ["Français", "ltr"],
+    "hi": ["हिन्दी", "ltr"],
+    "ja": ["日本語", "ltr"],
+    "pt": ["Português", "ltr"],
+    "zh": ["中文", "ltr"]
+  },
+  "published": ["en", "ru"],
+  "navigation": {
+    "en": [
+      "Search the manual",
+      "Try translation",
+      "No matching pages",
+      "Previous",
+      "Next",
+      "Third-party notices"
+    ],
+    "ru": [
+      "Поиск по руководству",
+      "Например, перевод",
+      "Ничего не найдено",
+      "Назад",
+      "Далее",
+      "Сторонние компоненты"
+    ],
+    "ar": [
+      "البحث في الدليل",
+      "مثال: الترجمة",
+      "لا توجد صفحات مطابقة",
+      "السابق",
+      "التالي",
+      "إشعارات الجهات الخارجية"
+    ],
+    "de": [
+      "Handbuch durchsuchen",
+      "Zum Beispiel Übersetzung",
+      "Keine passenden Seiten",
+      "Zurück",
+      "Weiter",
+      "Hinweise zu Drittanbietern"
+    ],
+    "es": [
+      "Buscar en el manual",
+      "Por ejemplo, traducción",
+      "No se encontraron páginas",
+      "Anterior",
+      "Siguiente",
+      "Avisos de terceros"
+    ],
+    "fr": [
+      "Rechercher dans le guide",
+      "Par exemple, traduction",
+      "Aucune page trouvée",
+      "Précédent",
+      "Suivant",
+      "Mentions relatives aux tiers"
+    ],
+    "hi": [
+      "मार्गदर्शिका में खोजें",
+      "उदाहरण के लिए, अनुवाद",
+      "कोई पृष्ठ नहीं मिला",
+      "पिछला",
+      "अगला",
+      "तृतीय पक्ष की सूचनाएँ"
+    ],
+    "ja": [
+      "マニュアルを検索",
+      "例：翻訳",
+      "該当するページはありません",
+      "前へ",
+      "次へ",
+      "第三者の権利に関する表示"
+    ],
+    "pt": [
+      "Pesquisar no manual",
+      "Por exemplo, tradução",
+      "Nenhuma página encontrada",
+      "Anterior",
+      "Seguinte",
+      "Avisos de terceiros"
+    ],
+    "zh": ["搜索手册", "例如，翻译", "没有匹配的页面", "上一页", "下一页", "第三方声明"]
+  },
+  "pages": [
+    "README",
+    "installation",
+    "first-site",
+    "content",
+    "visual-editor",
+    "translations",
+    "media",
+    "forms",
+    "seo",
+    "analytics",
+    "transfer",
+    "fleet",
+    "roles",
+    "api",
+    "routes",
+    "themes",
+    "plugins",
+    "search",
+    "configuration",
+    "production",
+    "recovery",
+    "troubleshooting",
+    "development",
+    "localization",
+    "releases",
+    "licensing"
+  ]
+}

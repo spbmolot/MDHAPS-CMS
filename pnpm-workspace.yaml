@@ -1,0 +1,9 @@
+packages:
+  # Core CMS (admin panel, API)
+  - 'core/*'
+
+  # Themes
+  - 'themes/*'
+
+  # Shared packages (SDK, UI, etc.)
+  - 'packages/*'

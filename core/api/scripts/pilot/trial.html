@@ -1,0 +1,1227 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src PILOT_HASHES; style-src 'unsafe-inline'"
+    />
+    <title>MDHAPS · Проверка перевода</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #192326;
+        --muted: #596267;
+        --line: #dde2e4;
+        --brand: #19bdd0;
+        --brand-ink: #07525f;
+        --brand-mid: #0a8697;
+        --brand-light: #abe8ee;
+        --brand-pale: #e1f7f9;
+        --brand-text: #056372;
+        --brand-on: #08282c;
+        --paper: #f7f8f9;
+        --mint: #c0efdf;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          'Segoe UI',
+          sans-serif;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button,
+      select,
+      a,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      a {
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      :focus-visible {
+        outline: 3px solid var(--brand-text);
+        outline-offset: 4px;
+      }
+      ::selection {
+        background: var(--brand-light);
+        color: var(--ink);
+      }
+      .shell {
+        width: min(1112px, 90%);
+        margin-inline: auto;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+      }
+      header .shell,
+      .brand,
+      .status,
+      .actions,
+      .buttons,
+      .publication,
+      .language,
+      .meta,
+      footer,
+      .sheet h2 {
+        display: flex;
+        align-items: center;
+      }
+      header .shell {
+        justify-content: space-between;
+        min-height: 78px;
+        gap: 18px;
+      }
+      .brand {
+        gap: 10px;
+        font-size: 20px;
+        letter-spacing: -0.055em;
+        font-weight: 800;
+      }
+      .brand-mark {
+        width: 36px;
+      }
+      .brand span {
+        padding-left: 20px;
+        margin-left: 10px;
+        border-left: 1px solid var(--line);
+        font-size: 15px;
+        font-weight: 500;
+        letter-spacing: -0.015em;
+        color: var(--muted);
+      }
+      [data-accent-picker]:empty {
+        display: none;
+      }
+      .status {
+        margin-left: auto;
+        gap: 16px;
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      progress {
+        display: block;
+        width: 130px;
+        height: 6px;
+        border: none;
+        background: #e0e6e8;
+        border-radius: 10px;
+        overflow: hidden;
+        appearance: none;
+      }
+      progress::-webkit-progress-bar {
+        background: #e0e6e8;
+      }
+      progress::-webkit-progress-value {
+        background: var(--brand);
+        border-radius: 10px;
+      }
+      progress::-moz-progress-bar {
+        background: var(--brand);
+        border-radius: 10px;
+      }
+      main {
+        margin-top: clamp(24px, 4vw, 54px);
+        overflow-wrap: anywhere;
+      }
+      h1,
+      h2,
+      p,
+      ul,
+      ol {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(36px, 4.1vw, 54px);
+        font-weight: 700;
+        line-height: 1.06;
+        letter-spacing: -0.05em;
+        text-wrap: balance;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.3;
+        font-weight: 650;
+        letter-spacing: -0.035em;
+      }
+      p {
+        color: var(--muted);
+      }
+      small,
+      .meta,
+      label {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .icon {
+        width: 20px;
+        height: 20px;
+        flex: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+      :where(main) button,
+      :where(main) select,
+      #save {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 46px;
+        padding: 12px 20px;
+        background: white;
+        font-weight: 600;
+        font-size: 15px;
+        border: 1px solid #c7d1d3;
+        border-radius: 10px;
+        gap: 14px;
+        line-height: 1.4;
+      }
+      main button:hover,
+      main select:hover {
+        border-color: var(--brand-text);
+      }
+      .primary,
+      #save {
+        border: 1px solid transparent;
+        color: var(--brand-on);
+        text-decoration: none;
+        background: var(--brand);
+        box-shadow: 0 2px 3px #142d331a;
+      }
+      .primary:not(:disabled):hover,
+      #save:hover {
+        background: var(--brand-ink);
+        color: white;
+      }
+      button:disabled {
+        background: #e6ebec;
+        color: var(--muted);
+        box-shadow: none;
+        cursor: not-allowed;
+      }
+      select {
+        appearance: none;
+        padding-right: 42px;
+      }
+      .select {
+        position: relative;
+        display: inline-flex;
+      }
+      .select::after {
+        content: '';
+        position: absolute;
+        top: calc(50% - 7px);
+        right: 18px;
+        width: 7px;
+        height: 7px;
+        border: solid currentColor;
+        border-width: 0 1.8px 1.8px 0;
+        transform: rotate(45deg);
+        pointer-events: none;
+      }
+      .banner {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background: var(--brand-pale);
+        border-radius: 24px;
+        padding: clamp(32px, 5vw, 62px);
+      }
+      .copy {
+        width: 60%;
+      }
+      .meta {
+        gap: 10px 16px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+        color: var(--brand-ink);
+      }
+      .language {
+        gap: 8px;
+        font-weight: 700;
+      }
+      #site {
+        color: #455156;
+        font-size: 13px;
+        padding-left: 16px;
+        border-left: 1px solid #b1c4c8;
+      }
+      .copy p,
+      .message p {
+        max-width: 49ch;
+        margin-top: 18px;
+        color: #39474c;
+        font-size: clamp(16px, 1.45vw, 18px);
+        line-height: 1.6;
+        text-wrap: pretty;
+      }
+      .art {
+        position: absolute;
+        width: 43%;
+        right: 2%;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: -1;
+      }
+      .actions {
+        gap: 12px;
+        margin-top: 32px;
+        flex-wrap: wrap;
+      }
+      .actions button,
+      .actions select {
+        min-height: 52px;
+      }
+      .actions button {
+        padding-inline: 24px;
+      }
+      #guide {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(365px, 100%), 1fr));
+        gap: 32px 7%;
+        margin: 40px 0;
+        padding-inline: clamp(0px, 2.4vw, 30px);
+      }
+      #guide h2 {
+        margin-bottom: 20px;
+      }
+      #guide ol,
+      #guide ul {
+        list-style: none;
+        padding: 0;
+        display: grid;
+        gap: 16px;
+      }
+      #guide li {
+        counter-increment: step;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        color: #39474c;
+        font-size: 15px;
+        text-wrap: pretty;
+      }
+      #guide li::before {
+        display: grid;
+        place-content: center;
+        flex: none;
+        height: 24px;
+        width: 24px;
+        border-radius: 50%;
+        font-size: 13px;
+        font-weight: 700;
+      }
+      #guide ol li::before {
+        content: counter(step);
+        color: var(--brand-text);
+        background: var(--brand-pale);
+      }
+      #guide ul li::before {
+        content: '✓';
+        color: #175749;
+        background: #cdf2e5;
+      }
+      footer {
+        gap: 10px;
+        margin-top: 40px;
+        border-top: 1px solid var(--line);
+        padding: 21px 0 32px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer .icon {
+        width: 17px;
+      }
+      .message {
+        text-align: center;
+        margin: 0 auto;
+        max-width: 740px;
+        padding-top: 20px;
+      }
+      .message h1,
+      .publication h1 {
+        font-size: clamp(29px, 4vw, 42px);
+      }
+      .message p {
+        margin-inline: auto;
+      }
+      .seal {
+        display: grid;
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 24px;
+        place-items: center;
+        border-radius: 26px;
+        background: var(--mint);
+        color: #15644d;
+        transform: rotate(-6deg);
+      }
+      .seal .icon {
+        width: 32px;
+        height: 32px;
+        stroke-width: 2.3;
+      }
+      #handoff button,
+      #save {
+        margin-top: 26px;
+      }
+      #summary {
+        margin: 32px 0 0;
+      }
+      .result {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px 28px;
+        flex-wrap: wrap;
+        font-size: 15px;
+        padding: 19px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+      }
+      .result:last-child {
+        border: 0;
+      }
+      .result strong {
+        font-size: 17px;
+      }
+      .result span {
+        color: var(--muted);
+      }
+      .publication {
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 26px;
+      }
+      #mode {
+        padding: 6px 14px;
+        border-radius: 8px;
+        color: var(--brand-ink);
+        background: var(--brand-pale);
+      }
+      .spread {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+      .sheet {
+        min-width: 0;
+        border-radius: 16px;
+        padding: clamp(20px, 2.7vw, 32px);
+        border: 1px solid var(--line);
+        background: white;
+      }
+      .sheet:first-child {
+        background: var(--brand-pale);
+        border-color: transparent;
+      }
+      .sheet h2 {
+        gap: 10px;
+        font-size: 16px;
+        letter-spacing: -0.01em;
+        margin-bottom: 18px;
+      }
+      .sheet label {
+        font-size: inherit;
+      }
+      .sheet small {
+        display: inline-block;
+        padding: 4px 7px;
+        border-radius: 6px;
+        font-size: 12px;
+        color: var(--brand-ink);
+        background: var(--brand-light);
+      }
+      .sheet + .sheet small {
+        color: #165440;
+        background: var(--mint);
+      }
+      .sheet p,
+      textarea {
+        display: block;
+        font-size: clamp(17px, 1.6vw, 20px);
+        line-height: 1.6;
+        white-space: pre-wrap;
+        color: var(--ink);
+      }
+      textarea {
+        resize: vertical;
+        width: 100%;
+        border: none;
+        min-height: 8em;
+        padding: 0;
+      }
+      textarea:focus-visible {
+        outline: none;
+      }
+      .sheet:focus-within {
+        border-color: var(--brand-text);
+        box-shadow: 0 0 0 3px var(--brand-light);
+      }
+      .buttons {
+        justify-content: space-between;
+        margin-top: 22px;
+        gap: 16px;
+      }
+      #answer-help {
+        font-size: 14px;
+      }
+      .buttons button {
+        flex: none;
+      }
+      .review-controls {
+        margin-top: 30px;
+      }
+      .review-controls p {
+        margin: 6px 0 18px;
+        font-size: 15px;
+      }
+      #review-list label {
+        display: flex;
+        gap: 15px;
+        justify-content: space-between;
+        align-items: center;
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+        font-size: 15px;
+        font-weight: 500;
+      }
+      #review-list select {
+        min-height: 42px;
+        padding-block: 8px;
+      }
+      #review-list select[data-state='yes'] {
+        background: #e1f7ef;
+        color: #165440;
+        border-color: #7bc9aa;
+      }
+      #review-list select[data-state='no'] {
+        background: #fff2e6;
+        color: #803312;
+        border-color: #df9e79;
+      }
+      #accept-review {
+        display: flex;
+        margin: 20px 0 0 auto;
+      }
+      @media (max-width: 920px) {
+        .copy {
+          width: 64%;
+        }
+        .art {
+          width: 36%;
+        }
+        .actions {
+          gap: 10px;
+        }
+        #guide {
+          padding-inline: 0;
+        }
+      }
+      @media (max-width: 740px) {
+        .shell {
+          width: min(92%, 580px);
+        }
+        header .shell {
+          min-height: 66px;
+          gap: 10px;
+        }
+        .brand {
+          gap: 6px;
+          font-size: 17px;
+        }
+        .brand-mark {
+          width: 30px;
+        }
+        .brand span {
+          display: none;
+        }
+        .status {
+          flex-direction: column;
+          align-items: flex-end;
+          gap: 6px;
+          font-size: 12px;
+        }
+        progress {
+          width: 107px;
+        }
+        .banner {
+          border-radius: 18px;
+          padding: clamp(18px, 5.5vw, 32px);
+        }
+        .copy {
+          width: 100%;
+        }
+        .art {
+          position: static;
+          transform: none;
+          width: min(65%, 240px);
+          display: block;
+          margin: -10px auto 8px;
+        }
+        .meta {
+          gap: 6px 10px;
+          margin-bottom: 13px;
+        }
+        #site {
+          border: 0;
+          padding-left: 0;
+        }
+        h1 {
+          font-size: clamp(32px, 8vw, 38px);
+        }
+        .copy p {
+          margin-top: 14px;
+        }
+        .actions {
+          margin-top: 24px;
+        }
+        .actions button {
+          flex: 1;
+          white-space: nowrap;
+          padding-inline: 12px;
+          gap: 8px;
+        }
+        .actions select {
+          padding-left: 11px;
+          padding-right: 32px;
+        }
+        .actions .select::after {
+          right: 14px;
+        }
+        .actions button,
+        .actions select {
+          font-size: 14px;
+          min-height: 48px;
+        }
+        #guide {
+          margin: 30px 0;
+          gap: 28px;
+        }
+        #guide li {
+          gap: 10px;
+        }
+        .publication {
+          margin-bottom: 20px;
+        }
+        .spread {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+        .sheet h2 {
+          margin-bottom: 12px;
+        }
+        .buttons {
+          flex-wrap: wrap;
+          row-gap: 12px;
+        }
+        #answer-help {
+          width: 100%;
+          order: -1;
+        }
+        .buttons button {
+          padding-inline: 14px;
+          flex: 1;
+        }
+        .buttons button .icon {
+          display: none;
+        }
+        #review-list label {
+          flex-wrap: wrap;
+          gap: 8px;
+          padding: 16px 0;
+        }
+        #review-list select,
+        #review-list .select,
+        #accept-review {
+          width: 100%;
+        }
+        .message {
+          padding-top: 12px;
+        }
+        .result {
+          justify-content: center;
+          text-align: center;
+        }
+        footer {
+          margin-top: 30px;
+          align-items: flex-start;
+        }
+      }
+      @media (max-width: 375px) {
+        header .shell {
+          gap: 6px;
+        }
+        .brand {
+          font-size: 15px;
+          gap: 4px;
+        }
+        .brand-mark {
+          width: 26px;
+        }
+        progress {
+          width: 96px;
+        }
+      }
+      @media (max-width: 353px) {
+        .actions button,
+        .actions .select,
+        .actions select {
+          width: 100%;
+        }
+        .buttons button {
+          padding-inline: 8px;
+          font-size: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="shell">
+        <div class="brand">
+          <svg
+            class="brand-mark"
+            viewBox="0 0 40 40"
+            fill="none"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M2 8.2A3.2 3.2 0 0 1 6.8 5.4L19 12.3v23L3.7 27A3.2 3.2 0 0 1 2 24.2Z"
+              fill="var(--brand)"
+            />
+            <path d="M2 8.2A3.2 3.2 0 0 1 6.8 5.4L19 12.3v11.4Z" fill="var(--brand-mid)" />
+            <path
+              d="M21 12.3 33.2 5.4A3.2 3.2 0 0 1 38 8.2v16a3.2 3.2 0 0 1-1.7 2.8L21 35.3Z"
+              fill="var(--brand-ink)"
+            />
+            <path
+              d="M21 12.3 33.2 5.4A3.2 3.2 0 0 1 38 8.2L21 23.7Z"
+              fill="var(--brand-light)"
+            /></svg
+          >MDHAPS<span>Перевод</span>
+        </div>
+        <div class="status">
+          <span id="progress" aria-live="polite"></span>
+          <progress id="track" value="0" aria-labelledby="progress"></progress>
+        </div>
+        <div data-accent-picker></div>
+      </div>
+    </header>
+    <main class="shell">
+      <section id="welcome">
+        <div class="banner">
+          <svg
+            viewBox="0 0 480 340"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            class="art"
+          >
+            <path
+              d="M65 290c115-56 180 66 331-31M19 133C-1 75 144 1 284 38c93 25 166 98 141 158"
+              stroke="var(--brand-mid)"
+              stroke-width="1.6"
+              stroke-dasharray="4 7"
+              stroke-linecap="round"
+            />
+            <path
+              d="M117 40v33m-16-16h32m-27-11 22 22m-22 0 22-22"
+              stroke="var(--brand)"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <path
+              d="M390 35c1 17 6 23 23 24-17 2-22 8-23 25-2-17-7-23-24-25 17-1 22-7 24-24ZM67 213c2 12 4 14 16 16-12 1-14 4-16 15-1-11-4-14-16-15 12-2 15-4 16-16Z"
+              fill="var(--ink)"
+            />
+            <g transform="rotate(-13 176 164)">
+              <rect x="95" y="69" width="152" height="200" rx="11" fill="var(--ink)" />
+              <rect
+                x="100"
+                y="63"
+                width="152"
+                height="200"
+                rx="11"
+                fill="#fffefa"
+                stroke="var(--ink)"
+                stroke-width="2"
+              />
+              <path
+                d="M117 86h25m-25 8h13"
+                stroke="var(--brand-mid)"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <circle cx="227" cy="89" r="5" fill="#ffb075" />
+              <path d="M122 170 226 163l2 17-105 9Z" fill="#b3edd9" />
+              <path
+                fill-rule="evenodd"
+                fill="var(--ink)"
+                d="M129 190v-5l9-2 31-80h8l33 80 9 2v5h-41v-5l11-2-8-21h-31l-7 21 12 2v5Zm24-35h25l-13-33Z"
+              />
+              <path
+                d="M126 213h96m-96 12h76m-76 12h51"
+                stroke="var(--brand-light)"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </g>
+            <g transform="rotate(10 278 188)">
+              <rect x="197" y="85" width="160" height="211" rx="11" fill="var(--ink)" />
+              <rect
+                x="202"
+                y="79"
+                width="160"
+                height="211"
+                rx="11"
+                fill="var(--brand)"
+                stroke="var(--ink)"
+                stroke-width="2"
+              />
+              <path
+                d="M222 102h28m-28 8h13"
+                stroke="var(--brand-light)"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <circle cx="340" cy="105" r="5" fill="#acedd4" />
+              <path
+                fill-rule="evenodd"
+                fill="var(--brand-on)"
+                d="M276 218v-5l12-2v-35h-6c-19 23-15 43-41 43h-11v-6c13 0 14-17 31-39-15-4-21-11-21-23 0-15 13-24 36-24h43v5l-11 2v77l11 2v5Zm12-49v-35h-10c-11 0-17 6-17 17 0 12 7 18 18 18Z"
+              />
+              <path
+                d="M234 229q41-7 85-2"
+                stroke="#ffb77f"
+                stroke-width="4"
+                stroke-linecap="round"
+              />
+              <path
+                d="M231 248h96m-96 12h72m-72 12h43"
+                stroke="var(--brand-light)"
+                stroke-width="5"
+                stroke-linecap="round"
+              />
+            </g>
+            <g
+              transform="rotate(41 372 201)"
+              stroke="var(--ink)"
+              stroke-width="2"
+              stroke-linejoin="round"
+            >
+              <path d="M357 116a6 6 0 0 1 6-6h17a6 6 0 0 1 6 6v149l-14 37-15-37Z" fill="#ffb37f" />
+              <path d="M357 134h29v9h-29Z" fill="#ffefe0" />
+              <path d="M357 265h29l-14 37Z" fill="#ffebcb" />
+              <path d="M367 289h10l-5 13Z" fill="var(--ink)" />
+              <path d="M357 116a6 6 0 0 1 6-6h17a6 6 0 0 1 6 6v18h-29Z" fill="#f1826c" />
+              <path d="M367 143v122m10 0V143" stroke-width="1.5" />
+            </g>
+            <g transform="rotate(-8 110 252)">
+              <circle cx="110" cy="255" r="33" fill="var(--ink)" />
+              <circle
+                cx="112"
+                cy="251"
+                r="33"
+                fill="#a3ecd4"
+                stroke="var(--ink)"
+                stroke-width="2"
+              />
+              <path
+                d="m98 251 9 9 18-18"
+                stroke="var(--ink)"
+                stroke-width="5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </g>
+            <path
+              d="M200 48c18-27 54-25 77 3m-23-4 23 4 3-24"
+              stroke="var(--ink)"
+              stroke-width="3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle cx="397" cy="276" r="6" fill="#ffad6d" />
+            <circle cx="61" cy="122" r="6" fill="var(--brand-mid)" />
+          </svg>
+          <div class="copy">
+            <div class="meta">
+              <span class="language"
+                >EN
+                <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+                  <path d="M4 12h16m-6-6 6 6-6 6" />
+                </svg>
+                RU</span
+              >
+              <small id="site" hidden></small>
+            </div>
+            <div id="intro">
+              <h1>Проверка перевода</h1>
+              <p>
+                Подготовьте тексты на русском языке для публикации. В одних заданиях переведите
+                оригинал с английского, в других отредактируйте черновик модели.
+              </p>
+            </div>
+            <div id="between" hidden>
+              <h1 id="notice"></h1>
+              <p>Сейчас можно сделать перерыв. Когда будете готовы, откройте следующий текст.</p>
+            </div>
+            <div class="actions">
+              <div id="choose" class="select">
+                <select id="group" aria-label="Группа">
+                  <option value="A">Группа A</option>
+                  <option value="B">Группа B</option>
+                </select>
+              </div>
+              <button id="start" class="primary">
+                Открыть текст
+                <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+                  <path d="M4 12h16m-6-6 6 6-6 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div id="guide">
+          <div>
+            <h2>Как проходит сеанс</h2>
+            <ol>
+              <li>
+                Выберите свою группу. Отсчёт времени начинается, когда вы нажимаете «Открыть текст».
+              </li>
+              <li>
+                Если нужно прерваться, пропустите задание. При смене вкладки оно пропускается
+                автоматически.
+              </li>
+              <li id="last-step">
+                Когда закончите, скачайте файл с замерами до закрытия страницы.
+              </li>
+            </ol>
+          </div>
+          <div id="rubric" hidden>
+            <h2>Что проверит рецензент</h2>
+            <ul id="requirements"></ul>
+          </div>
+        </div>
+      </section>
+      <section id="editing" hidden>
+        <div class="publication">
+          <h1>Перевод текста</h1>
+          <small id="mode"></small>
+        </div>
+        <div class="spread">
+          <div class="sheet">
+            <h2><small>EN</small>Оригинал</h2>
+            <p id="source" lang="en"></p>
+          </div>
+          <div class="sheet">
+            <h2><small>RU</small><label for="answer">Текст для публикации</label></h2>
+            <textarea
+              id="answer"
+              rows="5"
+              lang="ru"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Введите перевод…"
+              aria-describedby="answer-help"
+            ></textarea>
+          </div>
+        </div>
+        <div class="buttons">
+          <button id="skip">Пропустить</button>
+          <p id="answer-help">При смене вкладки задание пропускается.</p>
+          <button class="primary" id="finish">
+            Готово
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+              <path d="m5 12 5 5L20 7" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <section class="message" id="handoff" hidden>
+        <div class="seal">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="m5 12 5 5L20 7" /></svg>
+        </div>
+        <h1>Переводы готовы к проверке</h1>
+        <p>
+          Передайте устройство рецензенту. Сохраните в тайне, в какой группе вы работали. Оставьте
+          страницу открытой до скачивания замеров. При обновлении переводы удалятся.
+        </p>
+        <button id="begin-review" class="primary">
+          Начать рецензию
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
+        </button>
+      </section>
+      <section id="review" hidden>
+        <div class="publication">
+          <h1>Проверка качества</h1>
+          <small>Без учёта времени</small>
+        </div>
+        <div class="spread">
+          <div class="sheet">
+            <h2><small>EN</small>Оригинал</h2>
+            <p id="original" lang="en"></p>
+          </div>
+          <div class="sheet">
+            <h2><small>RU</small>Текст для публикации</h2>
+            <p id="translation"></p>
+          </div>
+        </div>
+        <div class="review-controls">
+          <h2>Оцените перевод</h2>
+          <p>Перевод принимается, если выполнены все три требования.</p>
+          <div id="review-list"></div>
+          <button id="accept-review" class="primary" disabled>
+            Сохранить оценку
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+              <path d="M4 12h16m-6-6 6 6-6 6" />
+            </svg>
+          </button>
+        </div>
+      </section>
+      <section class="message" id="done" hidden>
+        <div class="seal">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="m5 12 5 5L20 7" /></svg>
+        </div>
+        <h1>Сеанс завершён</h1>
+        <p>Скачайте замеры до закрытия вкладки и передайте файл организатору.</p>
+        <div id="summary"></div>
+        <a id="save" download="translation-session.json">
+          <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg
+          >Скачать замеры
+        </a>
+      </section>
+      <footer>
+        <svg viewBox="0 0 24 24" aria-hidden="true" class="icon">
+          <path d="M12 2 4 5v6c0 6 5 9 8 11 3-2 8-5 8-11V5Zm-4 9 3 3 5-5" />
+        </svg>
+        <p>
+          Всё остаётся в браузере до скачивания. В файл войдут только коды сеанса и заданий, группа,
+          режимы, время, пропуски и оценки. Тексты и имена не сохраняются.
+        </p>
+      </footer>
+    </main>
+    <script type="application/json" id="data">
+      PILOT_DATA
+    </script>
+    <!-- ACCENT_PICKER -->
+    <script>
+      const el = (id) => document.getElementById(id);
+      const { tasks, ...metadata } = JSON.parse(el('data').textContent);
+      const reviewed = metadata.schema === 2;
+      const results = [];
+      const pending = [];
+      const criteria = {
+        meaning: 'Смысл передан полностью, без добавлений и пропусков',
+        facts: 'Факты, числа, имена и термины переданы точно',
+        style: 'Русский текст звучит естественно и не требует правок',
+      };
+      if (reviewed) {
+        el('last-step').textContent =
+          'Закончив перевод, передайте устройство рецензенту. Для обеих групп действуют одни требования.';
+        el('site').hidden = el('rubric').hidden = false;
+        el('site').textContent =
+          (metadata.source === 'pilot' ? 'Пилот' : 'Контрольные материалы') + ' · ' + metadata.site;
+        for (const [key, text] of Object.entries(criteria)) {
+          const requirement = document.createElement('li');
+          requirement.textContent = text + '.';
+          el('requirements').append(requirement);
+          const label = document.createElement('label');
+          label.textContent = text;
+          const select = document.createElement('select');
+          select.id = 'check-' + key;
+          select.add(new Option('Выберите', ''));
+          select.add(new Option('Да', 'yes'));
+          select.add(new Option('Нет', 'no'));
+          const wrapper = document.createElement('span');
+          wrapper.className = 'select';
+          wrapper.append(select);
+          label.append(wrapper);
+          el('review-list').append(label);
+        }
+      }
+      let started = null;
+      function progress(label, position, total) {
+        el('progress').textContent = label;
+        el('track').max = total;
+        el('track').value = position;
+      }
+      function openSection(name) {
+        for (const section of document.querySelectorAll('main > section')) {
+          section.hidden = section.id !== name;
+        }
+        window.scrollTo(0, 0);
+      }
+      function taskProgress() {
+        progress(
+          'Задание ' + (results.length + 1) + ' из ' + tasks.length,
+          results.length + 1,
+          tasks.length
+        );
+      }
+      taskProgress();
+      el('start').onclick = () => {
+        el('group').disabled = true;
+        const task = tasks[results.length];
+        const assisted = results.length % 2 === el('group').selectedIndex;
+        openSection('editing');
+        el('mode').textContent = assisted ? 'Черновик модели' : 'Самостоятельный перевод';
+        el('source').textContent = task.source;
+        el('answer').value = assisted ? task.draft : '';
+        el('finish').disabled = !el('answer').value.trim();
+        el('answer').focus();
+        started = performance.now();
+      };
+      el('answer').oninput = () => {
+        el('finish').disabled = !el('answer').value.trim();
+      };
+      function closeTask(skip) {
+        if (started === null) return;
+        const elapsed = performance.now() - started;
+        started = null;
+        const task = tasks[results.length];
+        const assisted = results.length % 2 === el('group').selectedIndex;
+        const row = {
+          id: task.id,
+          mode: assisted ? 'model' : 'manual',
+          editor_ms: skip ? null : Math.max(1, Math.round(elapsed)),
+          model_ms: assisted ? task.model_ms : 0,
+          skipped: skip,
+        };
+        if (reviewed) {
+          row.quality = null;
+          if (!skip) pending.push({ row, original: task.source, text: el('answer').value.trim() });
+        }
+        results.push(row);
+
+        el('answer').value = '';
+        el('mode').textContent = '';
+        el('source').textContent = '';
+        if (results.length < tasks.length) {
+          el('intro').hidden = el('choose').hidden = el('guide').hidden = true;
+          el('between').hidden = false;
+          el('notice').textContent = skip ? 'Задание пропущено' : 'Перевод готов';
+          taskProgress();
+          openSection('welcome');
+          el('start').focus();
+          return;
+        }
+        if (pending.length) {
+          el('progress').textContent = 'Перевод завершён';
+          openSection('handoff');
+          el('begin-review').focus();
+          return;
+        }
+        finish();
+      }
+
+      // Review on the same device. Only the anonymous decisions leave this page.
+      const checks = Array.from(el('review-list').querySelectorAll('select'));
+      let current;
+      let reviewNumber = 0;
+      function nextReview() {
+        el('original').textContent = el('translation').textContent = '';
+        current = null;
+        if (!pending.length) {
+          el('review').hidden = true;
+          finish();
+          return;
+        }
+        const count = reviewNumber + pending.length;
+        reviewNumber++;
+        progress('Рецензия ' + reviewNumber + ' из ' + count, reviewNumber, count);
+        const random = Math.floor(Math.random() * pending.length);
+        current = pending.splice(random, 1)[0];
+        el('original').textContent = current.original;
+        el('translation').textContent = current.text;
+        for (const check of checks) {
+          check.value = '';
+          delete check.dataset.state;
+        }
+        el('accept-review').disabled = true;
+        checks[0].focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      el('begin-review').onclick = () => {
+        openSection('review');
+        nextReview();
+      };
+      el('review-list').onchange = (event) => {
+        event.target.dataset.state = event.target.value;
+        el('accept-review').disabled = checks.some((check) => !check.value);
+      };
+      el('accept-review').onclick = () => {
+        current.row.quality = Object.fromEntries(
+          checks.map((check) => [check.id.slice('check-'.length), check.value === 'yes'])
+        );
+        nextReview();
+      };
+
+      function finish() {
+        progress('Завершено', 1, 1);
+        openSection('done');
+        for (const mode of ['manual', 'model']) {
+          const rows = results.filter((row) => !row.skipped && row.mode === mode);
+          const sum = rows.reduce((n, row) => n + row.editor_ms, 0);
+          const count = reviewed
+            ? 'принято ' +
+              rows.filter((row) => Object.values(row.quality).every(Boolean)).length +
+              ' из ' +
+              rows.length
+            : 'текстов ' + rows.length;
+          const line = document.createElement('div');
+          line.className = 'result';
+          const title = document.createElement('strong');
+          title.textContent = (mode === 'manual' ? 'Без модели' : 'С черновиком') + ' · ' + count;
+          const elapsed = document.createElement('span');
+          elapsed.textContent =
+            'Время редактора ' + (sum / 1000).toFixed(1).replace('.', ',') + ' с';
+          line.append(title, elapsed);
+          el('summary').append(line);
+        }
+        const group = el('group').value;
+        if (reviewed) {
+          const skipped = document.createElement('div');
+          skipped.className = 'result';
+          skipped.textContent =
+            'Пропущено заданий · ' + results.filter((row) => row.skipped).length;
+          el('summary').append(skipped);
+          el('save').download =
+            metadata.site + '-' + metadata.pair_id.slice(0, 8) + '-' + group + '.json';
+        }
+        const json = JSON.stringify({ group, ...metadata, results }, null, 2);
+        el('save').href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+        el('save').focus({ preventScroll: true });
+      }
+      el('finish').onclick = () => closeTask(false);
+      el('skip').onclick = () => closeTask(true);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) closeTask(true);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,19 @@
+[Unit]
+Description=MDHAPS HTTPS and operations monitoring
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=mdhaps-monitor
+Group=mdhaps-monitor
+StateDirectory=mdhaps-monitor
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/env -i LANG=C.UTF-8 /var/www/mdhaps/core/api/venv/bin/python -I /var/www/mdhaps/deploy/operations/monitor.py check --config /etc/mdhaps/monitor.json --config-only
+TimeoutStartSec=3min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

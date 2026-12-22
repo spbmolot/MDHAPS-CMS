@@ -1,0 +1,22 @@
+name: Feature request / Идея
+description: Describe a workflow to improve / Опишите сценарий, который стоит улучшить
+title: '[Feature] '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Who is affected and what is hard today? / Кто сталкивается с проблемой и в чём она состоит?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Proposed outcome / Ожидаемый результат
+      description: Include a concrete example with fictional data. Приведите пример на вымышленных данных.
+    validations:
+      required: true
+  - type: textarea
+    id: verify
+    attributes:
+      label: How to verify it / Как проверить результат

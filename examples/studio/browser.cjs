@@ -1,0 +1,252 @@
+const { chromium, expect } = require('@playwright/test');
+const path = require('node:path');
+const { locales, messages } = require('../../themes/studio/app/i18n.ts');
+const translations = require('./translations.json');
+
+async function check() {
+  const browser = await chromium.launch({ executablePath: process.env.E2E_CHROMIUM || undefined });
+  try {
+    const page = await browser.newPage({
+      baseURL: process.argv[2],
+      viewport: { width: 1440, height: 960 },
+    });
+    const html = page.locator('html');
+    const language = page.getByTestId('studio-language');
+    const previewQuery = '?preview_token=' + encodeURIComponent(process.env.PREVIEW_TOKEN);
+    const screenshot = async (name) => {
+      if (process.env.STUDIO_SCREENSHOTS)
+        await page.screenshot({
+          path: path.join(process.env.STUDIO_SCREENSHOTS, name + '.png'),
+          fullPage: true,
+        });
+    };
+    // The isolated import uses a random API port and has no browser sessions.
+    // Mock only the profile transport. Pages and translations use the real API.
+    const prefs = { profile_key: '1'.repeat(64), theme: null, locale: null, accent_color: null };
+    let failNextSave = false;
+    let writes = 0;
+    await page.route('**/api/auth/session/appearance', async (route) => {
+      const request = route.request();
+      if (request.method() === 'PATCH') {
+        writes++;
+        if (failNextSave) {
+          failNextSave = false;
+          return route.abort();
+        }
+        Object.assign(prefs, request.postDataJSON());
+      }
+      await route.fulfill({
+        headers: {
+          'Access-Control-Allow-Origin': process.argv[2],
+          'Access-Control-Allow-Credentials': 'true',
+        },
+        json: prefs,
+      });
+    });
+    async function checkLanguage(code) {
+      await expect(html).toHaveAttribute('lang', code);
+      await expect(html).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
+      await expect(language).toHaveAccessibleName(messages[code].language);
+      await expect(page.locator('mdhaps-accent')).toHaveAttribute('lang', code);
+    }
+    async function chooseLanguage(code) {
+      await language.click();
+      const menu = page.getByRole('listbox');
+      await expect(menu.getByRole('option')).toHaveCount(10);
+      await menu.locator(`[role="option"][lang="${code}"]`).click();
+      await expect.poll(() => prefs.locale).toBe(code);
+      await checkLanguage(code);
+    }
+    async function checkMobileWidth() {
+      expect(await html.evaluate((root) => root.scrollWidth), page.url()).toBe(375);
+    }
+    async function checkHeroDesign() {
+      const hero = page.locator('.hero');
+      await expect(hero).toHaveCSS('padding-inline-start', '24px');
+      await expect(hero).toHaveCSS('padding-block-start', '28px');
+      await expect(hero).toHaveCSS('background-color', 'rgb(220, 235, 229)');
+      await expect(hero.locator('p')).toHaveCSS('color', 'rgb(23, 60, 53)');
+      await expect(hero.locator('p')).toHaveCSS('font-size', '18px');
+      await expect(hero.locator('h1')).toHaveCSS('font-size', '44px');
+      await expect(hero.locator('h1')).toHaveCSS('font-weight', '600');
+      await expect(hero.locator('h1')).toHaveCSS('font-family', /^Georgia/);
+      await expect(hero.locator('h1')).toHaveCSS('text-align', 'center');
+    }
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Пространство для жизни' })).toBeVisible();
+    await expect(page.locator('.card')).toHaveCount(3);
+    await expect(page.locator('footer')).toContainText('Бюро «Форма»');
+    await screenshot('studio');
+    await page.getByRole('link', { name: /Загородный дом/ }).click();
+    await expect(page.locator('h1')).toHaveText('Загородный дом');
+    await page.getByRole('link', { name: /Вера Ланская/ }).click();
+    await expect(page.locator('h1')).toHaveText('Вера Ланская');
+    await page.goto('/home' + previewQuery);
+    await expect(page.getByText('Предпросмотр')).toBeVisible();
+    const runtime = await page.request.get('/api/theme-runtime');
+    expect(await runtime.json()).toMatchObject({ theme: 'studio', locales });
+    // RTL must be correct on a direct visit, even before React takes over.
+    const direct = await browser.newPage({ baseURL: process.argv[2], javaScriptEnabled: false });
+    await direct.goto('/services/house?lang=ar');
+    await expect(direct.locator('html')).toHaveAttribute('lang', 'ar');
+    await expect(direct.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(direct.locator('h1')).toHaveText(translations.ar.house.title);
+    await direct.close();
+    for (const suffix of [previewQuery, '']) {
+      await page.goto('/ru/home' + suffix);
+      await expect(page.locator('h1')).toHaveText('Дом у реки');
+      await checkHeroDesign();
+    }
+    await screenshot('studio-designed');
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('/');
+    await expect(page.locator('.hero')).not.toHaveCSS('background-color', 'rgb(220, 235, 229)');
+    await checkMobileWidth();
+    await screenshot('studio-mobile');
+    await expect(language).toBeEnabled();
+    await language.press('ArrowDown');
+    await page.keyboard.press('End');
+    await expect(page.locator('[role="option"][lang=hi]')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(language).toBeFocused();
+    expect(writes).toBe(0);
+    await page.getByRole('button', { name: 'Тёмная тема' }).click();
+    await expect.poll(() => prefs.theme).toBe('dark');
+    for (const [code, content] of Object.entries(translations)) {
+      await chooseLanguage(code);
+      await expect(page).toHaveURL(process.argv[2] + '/' + code + '/home');
+      await expect(html).toHaveClass(/dark/);
+      await expect(page.locator('h1')).toHaveText(content.home.blocks[0].title);
+      await expect(page.locator('.hero a[href="#services"]')).toContainText(
+        messages[code].viewServices
+      );
+      await expect(page.getByTestId('studio-consultation')).toHaveAttribute(
+        'href',
+        '/' + code + '/forms/consultation'
+      );
+      await expect(page.locator('footer')).toContainText(messages[code].footer);
+      for (const slug of content.home.blocks[1].services) {
+        const card = page.locator(`.card[href="/services/${slug}?lang=${code}"]`);
+        await expect(card.locator('h3')).toHaveText(content[slug].title);
+      }
+      await checkMobileWidth();
+      if (code === 'en') await screenshot('studio-english-dark');
+      if (code === 'ar') await screenshot('studio-arabic-dark');
+    }
+    await chooseLanguage('ru');
+    await expect(page).toHaveURL(process.argv[2] + '/ru/home');
+    await expect(page.locator('h1')).toHaveText('Дом у реки');
+    await checkHeroDesign();
+    await checkMobileWidth();
+    await page.goto('/');
+    await expect(html).toHaveClass(/dark/);
+    await expect(page).toHaveURL(process.argv[2] + '/');
+    await expect(page.locator('h1')).toHaveText('Пространство для жизни');
+
+    // Another application changed all three preferences while Studio was in the background.
+    Object.assign(prefs, { locale: 'ar', theme: 'light', accent_color: '#2274ee' });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await checkLanguage('ar');
+    await expect(html).not.toHaveClass(/dark/);
+    await expect(html).toHaveCSS('--brand', '#2274ee');
+    await page.locator('.card[href="/services/house?lang=ar"]').click();
+    await expect(page.locator('h1')).toHaveText(translations.ar.house.title);
+    await expect(page.locator('.back')).toHaveAttribute('href', '/ar/home#services');
+    await expect(page.locator('.person')).toHaveAttribute('href', '/specialists/vera?lang=ar');
+    await expect(page.locator('.person')).toContainText(translations.ar.vera.title);
+    await checkMobileWidth();
+    await page.locator('.person').click();
+    await expect(page.locator('h1')).toHaveText(translations.ar.vera.title);
+    await checkMobileWidth();
+    await chooseLanguage('ja');
+    await expect(page).toHaveURL(process.argv[2] + '/specialists/vera?lang=ja');
+    await expect(page.locator('h1')).toHaveText(translations.ja.vera.title);
+    await page.locator('.back').click();
+    await expect(page).toHaveURL(process.argv[2] + '/ja/home#services');
+    await expect(page.locator('h1')).toHaveText(translations.ja.home.blocks[0].title);
+
+    // Direct preview links keep their language until the visitor explicitly changes it.
+    await page.goto('/ru/home' + previewQuery + '#services');
+    await expect(page.getByTestId('studio-consultation')).toHaveCount(0);
+    await expect(language).toBeEnabled();
+    await expect(page.locator('aside')).toHaveText('Предпросмотр');
+    await expect(page.locator('h1')).toHaveText('Дом у реки');
+    expect(prefs.locale).toBe('ja');
+    await chooseLanguage('fr');
+    await expect(page.locator('aside')).toHaveText(messages.fr.preview);
+    await expect(page.locator('h1')).toHaveText(translations.fr.home.blocks[0].title);
+    const preview = new URL(page.url());
+    expect(preview.pathname).toBe('/fr/home');
+    expect(preview.hash).toBe('#services');
+    expect(preview.searchParams.get('preview_token') === process.env.PREVIEW_TOKEN).toBe(true);
+    for (const url of ['/services/missing', '/specialists/missing', '/missing', '/unknown/home']) {
+      expect((await page.goto(url)).status()).toBe(404);
+    }
+    expect((await page.goto('/ar/missing')).status()).toBe(404);
+    await checkLanguage('ar');
+    await expect(page.locator('h1')).toHaveText(messages.ar.notFound);
+    await expect(page).toHaveURL(process.argv[2] + '/ar/missing');
+    expect(prefs.locale).toBe('fr');
+
+    await page.goto('/fr/home');
+    failNextSave = true;
+    await language.click();
+    await page.locator('[role="option"][lang=pt]').click();
+    await expect(page.locator('.display-tools [role="alert"]')).toContainText(messages.fr.notSaved);
+    expect(prefs.locale).toBe('fr');
+    await page.getByRole('button', { name: messages.fr.retry }).click();
+    await checkLanguage('pt');
+    expect(prefs.locale).toBe('pt');
+
+    // Signing out restores the language used before the account took over.
+    const savedWrites = writes;
+    Object.assign(prefs, { profile_key: null, locale: null, theme: null, accent_color: null });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await checkLanguage('ru');
+    await language.click();
+    await page.locator('[role="option"][lang=hi]').click();
+    await checkLanguage('hi');
+    await page.goto('/');
+    await checkLanguage('hi');
+    await page.goto('/es');
+    await expect(language).toBeEnabled();
+    await checkLanguage('es');
+    expect(writes).toBe(savedWrites);
+
+    // A real view and submission exercise the anonymous runtime proxy. No form
+    // should accumulate views from the catalog or Next.js prefetch requests.
+    const consultation = page.getByTestId('studio-consultation');
+    const control = (key) => page.getByTestId('public-field-' + key);
+    await page.goto('/specialists/vera?lang=en');
+    await expect(consultation).toHaveAttribute('href', '/en/forms/consultation?specialist=vera');
+    await page.goto('/services/house?lang=ar');
+    await consultation.click();
+    await checkLanguage('ar');
+    await expect(control('service')).toHaveValue('house');
+    await expect(control('specialist')).toHaveValue('vera');
+    await expect(control('service').locator('option:checked')).toHaveText(
+      translations.ar.house.title
+    );
+    await control('service').selectOption('interior');
+    await expect(control('specialist')).toHaveValue('ilya');
+    await control('name').fill('Demo');
+    await control('contact').selectOption('phone');
+    await control('phone').fill('123');
+    await control('contact').selectOption('email');
+    await expect(control('phone')).toHaveCount(0);
+    await control('email').fill('visitor@example.org');
+    await page.getByTestId('public-consent').check();
+    await checkMobileWidth();
+    await screenshot('studio-consultation');
+    await page.getByTestId('public-submit').click();
+    await expect(page.getByTestId('public-success')).toBeVisible();
+  } finally {
+    await browser.close();
+  }
+}
+
+check().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

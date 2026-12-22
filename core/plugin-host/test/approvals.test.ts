@@ -1,0 +1,148 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { loadPlugins } from '../src/loader';
+import { PluginRunner } from '../src/runner';
+
+const version = '1.0.0';
+const allowed = { slug: 'allowed', version };
+let root: string;
+let plugins: string;
+let file: string;
+
+function plugin(slug: string, source = 'module.exports = {};', runtime = 'node') {
+  const dir = path.join(plugins, slug);
+  mkdirSync(dir);
+  writeFileSync(
+    path.join(dir, 'plugin.json'),
+    JSON.stringify({ slug, version, runtime, name: slug })
+  );
+  writeFileSync(path.join(dir, runtime === 'node' ? 'index.js' : 'index.py'), source);
+  return dir;
+}
+
+beforeEach(() => {
+  // Vitest restricts dynamic imports to its workspace root.
+  root = mkdtempSync(path.join(__dirname, '.host-test-'));
+  plugins = path.join(root, 'plugins');
+  mkdirSync(plugins);
+  file = path.join(plugins, 'approved.json');
+  vi.stubEnv('NODE_ENV', 'production');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe('production approval', () => {
+  it('warns about old installations and skips both runtimes until explicitly approved', async () => {
+    const warn = vi.fn();
+    const marker = path.join(root, 'unexpected');
+    plugin('blocked', `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "loaded")`);
+    plugin('blocked-python', `open(${JSON.stringify(marker)}, "w").close()`, 'python');
+    plugin('allowed');
+    expect(await loadPlugins(plugins, warn)).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('approved.json'));
+    writeFileSync(file, JSON.stringify([allowed]));
+    const loaded = await loadPlugins(plugins);
+    expect(loaded.map((p) => p.slug)).toEqual(['allowed']);
+    expect(loaded[0].error).toBeUndefined();
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it.each([
+    'secret-invalid-json',
+    '{}',
+    '[null]',
+    JSON.stringify([allowed, allowed]),
+    JSON.stringify([{ ...allowed, version: '*' }]),
+    JSON.stringify([{ ...allowed, slug: '../outside' }]),
+    JSON.stringify([{ ...allowed, extra: true }]),
+  ])('rejects malformed or ambiguous approvals before loading (%#)', async (text) => {
+    writeFileSync(file, text);
+    await expect(loadPlugins(plugins)).rejects.toThrow('approved.json');
+    await expect(loadPlugins(plugins)).rejects.not.toThrow('secret-invalid-json');
+  });
+
+  it('preflights every version before importing the first module', async () => {
+    const marker = path.join(root, 'unexpected');
+    plugin('allowed', `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "loaded")`);
+    plugin('other');
+    writeFileSync(file, JSON.stringify([allowed, { slug: 'other', version: '1.2.3' }]));
+    await expect(loadPlugins(plugins)).rejects.toThrow('Version mismatch');
+    expect(existsSync(marker)).toBe(false);
+  });
+
+  it('rejects linked plugin directories and linked descendants even when not the entry point', async () => {
+    const dir = plugin('allowed');
+    const outside = path.join(root, 'outside');
+    mkdirSync(outside);
+    symlinkSync(outside, path.join(dir, 'assets'), 'junction');
+    writeFileSync(file, JSON.stringify([allowed]));
+    await expect(loadPlugins(plugins)).rejects.toThrow('link');
+    symlinkSync(dir, path.join(plugins, 'other'), 'junction');
+    writeFileSync(file, JSON.stringify([{ slug: 'other', version }]));
+    await expect(loadPlugins(plugins)).rejects.toThrow('linked approved plugin directory');
+  });
+
+  it('rejects a linked list or plugin root', async () => {
+    const linked = path.join(root, 'linked');
+    symlinkSync(plugins, linked, 'junction');
+    await expect(loadPlugins(linked)).rejects.toThrow('PLUGINS_DIR');
+    const listDirectory = path.join(root, 'list');
+    mkdirSync(listDirectory);
+    symlinkSync(listDirectory, file, 'junction');
+    await expect(loadPlugins(plugins)).rejects.toThrow('approved.json');
+  });
+
+  it('checks Python files again before executing a hook', async () => {
+    const dir = plugin(
+      'allowed',
+      'hooks = {"content.created": lambda payload, ctx: None}',
+      'python'
+    );
+    writeFileSync(file, JSON.stringify([allowed]));
+    const [loaded] = await loadPlugins(plugins);
+    expect(loaded.error).toBeUndefined();
+    writeFileSync(
+      path.join(dir, 'plugin.json'),
+      JSON.stringify({ ...allowed, name: 'A', version: '2.0.0', runtime: 'python' })
+    );
+    expect(() => loaded.hooks['content.created']()).toThrow('Version mismatch');
+  });
+
+  it('keeps messages, stack traces, settings and arbitrary metadata out of production logs', async () => {
+    plugin(
+      'allowed',
+      `
+      function fail(event, ctx) {
+        ctx.log.error("private payload", { settings: ctx.settings, level: "info" });
+        throw new Error("private exception");
+      }
+      module.exports = {
+        hooks: { "content.beforeSave": fail, "content.created": fail },
+        routes: [{ method: 'GET', path: '/check', auth: 'user', handler: fail }]
+      };
+    `
+    );
+    plugin('bad', 'throw new Error("private startup error")');
+    writeFileSync(file, JSON.stringify([allowed, { slug: 'bad', version }]));
+    const loaded = await loadPlugins(plugins);
+    expect(loaded[1].error).toBe('Approved plugin failed to load');
+    const log = vi.fn();
+    const runner = new PluginRunner(loaded, { apiOrigin: '', timeoutMs: 1000, log });
+    const call = { slug: 'allowed', settings: { apiKey: 'private key' } };
+    const before = await runner.runBefore('content.beforeSave', [call], {}, {});
+    const after = await runner.runAfter('content.created', [call], {}, {});
+    const route = await runner.runRoute(
+      call,
+      { method: 'GET', path: '/check', headers: {}, body: null, query: {} },
+      {}
+    );
+    expect(log).toHaveBeenCalledTimes(6);
+    expect(JSON.stringify([before, after, route, log.mock.calls])).not.toContain('private');
+  });
+});

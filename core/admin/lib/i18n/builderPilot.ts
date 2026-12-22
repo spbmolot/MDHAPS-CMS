@@ -1,0 +1,106 @@
+const en = {
+  title: 'Optional study · Building a second page',
+  privacy:
+    'Start before entering content. Time runs until the page is saved. Only a random session ID, study choices, durations and counts go into the JSON. It stays in this tab until you download it.',
+  late: 'Open a blank page to start timing.',
+  unavailable: 'Timing requires HTTPS or localhost.',
+  site: 'Editorial team',
+  source: 'Session type',
+  synthetic: 'Demo',
+  control: 'Editor with control materials',
+  other: 'Another team',
+  code: 'Anonymous code',
+  codeHelp:
+    'Use an agreed study code only. Start with a lowercase Latin letter, then use lowercase letters, digits or hyphens. Avoid names and site addresses.',
+  pilot: 'Editorial pilot',
+  start: 'Start timing',
+  stop: 'Cancel timing',
+  saved: 'Page saved',
+  seconds: 'sec',
+  blocks: 'Blocks',
+  reused: 'From the library',
+  compare:
+    'In another tab, compare the preview and the published page at the same size and in the same language. Publish only if authorized.',
+  open: 'Open editor in a new tab',
+  comparison: 'Preview vs. publication',
+  unchecked: 'Not compared',
+  match: 'Match',
+  mismatch: 'Different',
+  imports:
+    'Record only completed site imports for this session. Leave both fields at zero if there were none.',
+  successes: 'Successful imports',
+  failures: 'Rejected or failed imports',
+  costs: 'Repeated work (optional)',
+  costHelp:
+    'Select the tasks you repeated. For each, enter the number of repetitions and the total seconds spent across those repetitions.',
+  count: 'Repetitions',
+  total: 'Total seconds',
+  layout: 'Arranging blocks',
+  media: 'Adding media',
+  text: 'Formatting text',
+  import: 'Importing data',
+  sync: 'Synchronizing systems',
+  preview: 'Checking the preview',
+  publish: 'Publishing',
+  translation: 'Translating',
+  download: 'Download JSON',
+  back: 'Return to pages',
+  leave:
+    'Leaving this page clears the measurements. Download the JSON first if you want to keep it.',
+  expired: 'This session exceeded 24 hours. The page is saved, but the timing is invalid.',
+};
+
+const ru: typeof en = {
+  title: 'По желанию · Замер создания второй страницы',
+  privacy:
+    'Запустите таймер до ввода данных. Он остановится при сохранении страницы. В JSON попадут только случайный номер сеанса, выбранные варианты, время и счётчики. До скачивания данные остаются в этой вкладке.',
+  late: 'Для замера откройте пустую страницу.',
+  unavailable: 'Для замера нужен HTTPS или localhost.',
+  site: 'Редакция',
+  source: 'Тип сеанса',
+  synthetic: 'Демонстрация',
+  control: 'Редактор на контрольном наборе',
+  other: 'Другая редакция',
+  code: 'Анонимный код',
+  codeHelp:
+    'Укажите только согласованный код исследования. Начните со строчной латинской буквы, затем используйте строчные латинские буквы, цифры и дефис. Исключите имена и адрес сайта.',
+  pilot: 'Пилот с редакцией',
+  start: 'Начать замер',
+  stop: 'Отменить замер',
+  saved: 'Страница сохранена',
+  seconds: 'с',
+  blocks: 'Блоков',
+  reused: 'Из библиотеки',
+  compare:
+    'В другой вкладке сравните предпросмотр и опубликованную страницу при одинаковом размере окна и на одном языке. Публикуйте только с разрешения редакции.',
+  open: 'Открыть редактор в новой вкладке',
+  comparison: 'Предпросмотр и публикация',
+  unchecked: 'Не сравнивали',
+  match: 'Совпадают',
+  mismatch: 'Есть расхождения',
+  imports:
+    'Укажите только завершённые попытки импорта сайта за этот сеанс. Если попыток не было, оставьте оба нуля.',
+  successes: 'Успешных импортов',
+  failures: 'Отказов и ошибок импорта',
+  costs: 'Повторяющиеся операции (по желанию)',
+  costHelp:
+    'Отметьте повторявшиеся задачи. Для каждой укажите число повторов и общее время всех повторов в секундах.',
+  count: 'Повторов',
+  total: 'Всего секунд',
+  layout: 'Расстановка блоков',
+  media: 'Добавление медиа',
+  text: 'Оформление текста',
+  import: 'Импорт данных',
+  sync: 'Синхронизация систем',
+  preview: 'Проверка предпросмотра',
+  publish: 'Публикация',
+  translation: 'Перевод',
+  download: 'Скачать JSON',
+  back: 'Вернуться к страницам',
+  leave: 'При выходе со страницы замеры исчезнут. Чтобы сохранить их, сначала скачайте JSON.',
+  expired: 'Замер длился больше суток. Страница сохранена, но использовать такой замер нельзя.',
+};
+
+export function builderPilotLabels(locale: string) {
+  return locale === 'ru' ? ru : en;
+}

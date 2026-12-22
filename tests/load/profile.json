@@ -1,0 +1,28 @@
+{
+  "seed": 20261216,
+  "concurrency": 32,
+  "timeout_seconds": 10,
+  "editors": 3,
+  "edit_interval_seconds": 3,
+  "articles": [30, 20, 12, 10, 8, 6, 4, 3, 3, 2, 1, 1],
+  "routes": {
+    "home": 12,
+    "blog": 14,
+    "article": 26,
+    "page": 8,
+    "content": 12,
+    "search": 18,
+    "media": 10
+  },
+  "locales": { "ru": 55, "en": 45 },
+  "queries": {
+    "ru": { "поиск": 40, "страницы": 30, "редактор": 20, "медиа": 10 },
+    "en": { "search": 40, "pages": 30, "editor": 20, "media": 10 }
+  },
+  "media_kib": { "32": 65, "256": 25, "1024": 10 },
+  "phases": [
+    { "name": "warmup", "rps": 5, "seconds": 10 },
+    { "name": "steady", "rps": 10, "seconds": 180 },
+    { "name": "peak", "rps": 30, "seconds": 30 }
+  ]
+}

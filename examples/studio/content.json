@@ -1,0 +1,75 @@
+[
+  {
+    "content_type_id": "specialist",
+    "slug": "vera",
+    "fields": {
+      "title": "Вера Ланская",
+      "role": "Ведущий архитектор",
+      "summary": "С 2013 года проектирует частные дома на Карельском перешейке. Учитывает рельеф, движение солнца и виды из будущих окон."
+    },
+    "status": "published"
+  },
+  {
+    "content_type_id": "specialist",
+    "slug": "ilya",
+    "fields": {
+      "title": "Илья Сомов",
+      "role": "Архитектор интерьера",
+      "summary": "Проектирует квартиры в историческом центре Петербурга. Сохраняет старый паркет и лепнину, подбирает освещение, мебель и отделку."
+    },
+    "status": "published"
+  },
+  {
+    "content_type_id": "service",
+    "slug": "house",
+    "fields": {
+      "title": "Загородный дом",
+      "duration": "от 12 недель",
+      "summary": "Изучим участок, предложим две планировки и подготовим чертежи для строительства.",
+      "specialist": "vera"
+    },
+    "status": "published"
+  },
+  {
+    "content_type_id": "service",
+    "slug": "interior",
+    "fields": {
+      "title": "Интерьер",
+      "duration": "от 8 недель",
+      "summary": "Подготовим обмерный план, визуализации комнат и ведомость материалов с ценами.",
+      "specialist": "ilya"
+    },
+    "status": "published"
+  },
+  {
+    "content_type_id": "service",
+    "slug": "site",
+    "fields": {
+      "title": "Авторский надзор",
+      "duration": "весь срок стройки",
+      "summary": "Посетим объект каждую неделю, проверим работы по чертежам и согласуем замены с подрядчиком.",
+      "specialist": "vera"
+    },
+    "status": "published"
+  },
+  {
+    "content_type_id": "page",
+    "slug": "home",
+    "fields": {
+      "title": "Архитектурное бюро",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Пространство для жизни",
+          "text": "Проектируем дома и интерьеры от первого эскиза до авторского надзора. Работаем в Петербурге и Ленинградской области."
+        },
+        {
+          "type": "service_grid",
+          "title": "Услуги",
+          "services": ["house", "interior", "site"]
+        }
+      ]
+    },
+    "status": "published"
+  }
+]

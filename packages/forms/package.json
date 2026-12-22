@@ -1,0 +1,11 @@
+{
+  "name": "@mdhaps/forms",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  }
+}

@@ -1,0 +1,371 @@
+{
+  "en": {
+    "vera": {
+      "title": "Vera Lanskaya",
+      "role": "Lead architect",
+      "summary": "Vera has been designing private homes on the Karelian Isthmus since 2013. The terrain, the path of the sun and the views from each window inform her designs."
+    },
+    "ilya": {
+      "title": "Ilya Somov",
+      "role": "Interior architect",
+      "summary": "Ilya designs apartments in the historic centre of St Petersburg. He preserves original parquet floors and mouldings and selects lighting, furniture and finishes."
+    },
+    "house": {
+      "title": "Country house",
+      "duration": "From 12 weeks",
+      "summary": "We study your site, propose two layouts and prepare the construction drawings.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "Interior design",
+      "duration": "From 8 weeks",
+      "summary": "We provide a measured floor plan, room renderings and a priced list of materials.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "Site supervision",
+      "duration": "Throughout construction",
+      "summary": "We visit the site weekly, check the work against the drawings and agree on substitutions with the contractor.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "Architecture studio",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Space to live",
+          "text": "We design homes and interiors in St Petersburg and the Leningrad Region, from the first sketch through construction supervision."
+        },
+        { "type": "service_grid", "title": "Services", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "zh": {
+    "vera": {
+      "title": "薇拉·兰斯卡娅",
+      "role": "首席建筑师",
+      "summary": "自2013年起，薇拉一直在卡累利阿地峡设计私人住宅。她根据地形、日照轨迹和每扇窗外的景致来构思设计。"
+    },
+    "ilya": {
+      "title": "伊利亚·索莫夫",
+      "role": "室内建筑师",
+      "summary": "伊利亚为圣彼得堡历史城区的公寓做设计。他保留原有的拼花木地板和石膏饰线，并精心挑选灯具、家具和饰面材料。"
+    },
+    "house": {
+      "title": "乡间住宅",
+      "duration": "12周起",
+      "summary": "我们将勘察地块，提供两套平面布局方案，并绘制施工图。",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "室内设计",
+      "duration": "8周起",
+      "summary": "我们将提供实测平面图、各房间的效果图和附有价格的材料清单。",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "施工现场设计指导",
+      "duration": "贯穿整个施工期",
+      "summary": "我们每周到访工地，对照图纸检查施工情况，并与承包商商定材料替换方案。",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "建筑设计工作室",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "为生活而设计的空间",
+          "text": "我们在圣彼得堡和列宁格勒州提供住宅与室内设计服务，从最初的草图到现场施工指导，全程参与。"
+        },
+        { "type": "service_grid", "title": "服务", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "es": {
+    "vera": {
+      "title": "Vera Lánskaya",
+      "role": "Arquitecta principal",
+      "summary": "Desde 2013, Vera diseña viviendas particulares en el istmo de Carelia. Tiene en cuenta el relieve, el recorrido del sol y las vistas desde cada ventana."
+    },
+    "ilya": {
+      "title": "Iliá Sómov",
+      "role": "Arquitecto de interiores",
+      "summary": "Iliá diseña apartamentos en el centro histórico de San Petersburgo. Conserva el parqué y las molduras originales y elige la iluminación, el mobiliario y los acabados."
+    },
+    "house": {
+      "title": "Casa de campo",
+      "duration": "A partir de 12 semanas",
+      "summary": "Estudiamos el terreno, proponemos dos distribuciones y preparamos los planos de obra.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "Diseño de interiores",
+      "duration": "A partir de 8 semanas",
+      "summary": "Preparamos un plano con las medidas reales, imágenes de cada estancia y una lista de materiales con precios.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "Supervisión de obra",
+      "duration": "Durante toda la obra",
+      "summary": "Visitamos la obra cada semana, comprobamos que se ajuste a los planos y acordamos las sustituciones con el contratista.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "Estudio de arquitectura",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Espacios para vivir",
+          "text": "Diseñamos viviendas e interiores en San Petersburgo y la región de Leningrado. Acompañamos cada proyecto desde el primer boceto hasta la supervisión de la obra."
+        },
+        { "type": "service_grid", "title": "Servicios", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "fr": {
+    "vera": {
+      "title": "Véra Lanskaïa",
+      "role": "Architecte en chef",
+      "summary": "Depuis 2013, Véra conçoit des maisons individuelles sur l’isthme de Carélie. Elle tient compte du relief, de la course du soleil et de la vue depuis chaque fenêtre."
+    },
+    "ilya": {
+      "title": "Ilia Somov",
+      "role": "Architecte d’intérieur",
+      "summary": "Ilia aménage des appartements dans le centre historique de Saint-Pétersbourg. Il préserve les parquets et les moulures d’origine et choisit les luminaires, le mobilier et les finitions."
+    },
+    "house": {
+      "title": "Maison de campagne",
+      "duration": "À partir de 12 semaines",
+      "summary": "Nous étudions le terrain, proposons deux agencements et préparons les plans d’exécution.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "Aménagement intérieur",
+      "duration": "À partir de 8 semaines",
+      "summary": "Nous réalisons un plan coté de l’existant, des visuels de chaque pièce et une liste chiffrée des matériaux.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "Suivi de chantier",
+      "duration": "Pendant toute la durée des travaux",
+      "summary": "Chaque semaine, nous visitons le chantier, vérifions la conformité des travaux aux plans et convenons des substitutions avec l’entreprise.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "Agence d’architecture",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Des espaces à vivre",
+          "text": "Nous concevons des maisons et des intérieurs à Saint-Pétersbourg et dans la région de Léningrad, de la première esquisse au suivi de chantier."
+        },
+        { "type": "service_grid", "title": "Services", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "de": {
+    "vera": {
+      "title": "Vera Lanskaja",
+      "role": "Leitende Architektin",
+      "summary": "Vera entwirft seit 2013 private Wohnhäuser auf der Karelischen Landenge. Sie berücksichtigt das Gelände, den Sonnenverlauf und den Ausblick aus jedem künftigen Fenster."
+    },
+    "ilya": {
+      "title": "Ilja Somow",
+      "role": "Innenarchitekt",
+      "summary": "Ilja gestaltet Wohnungen im historischen Zentrum von Sankt Petersburg. Er erhält altes Parkett und Stuck und wählt Leuchten, Möbel und Oberflächen aus."
+    },
+    "house": {
+      "title": "Landhaus",
+      "duration": "Ab 12 Wochen",
+      "summary": "Wir untersuchen das Grundstück, schlagen zwei Grundrisse vor und erstellen die Ausführungspläne.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "Innenarchitektur",
+      "duration": "Ab 8 Wochen",
+      "summary": "Wir erstellen einen Aufmaßplan, visualisieren die Räume und liefern eine Materialliste mit Preisen.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "Baubegleitung",
+      "duration": "Während der gesamten Bauzeit",
+      "summary": "Wir besuchen die Baustelle wöchentlich, prüfen die Ausführung anhand der Pläne und stimmen Änderungen mit der Baufirma ab.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "Architekturbüro",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Raum zum Leben",
+          "text": "Wir gestalten Häuser und Innenräume in Sankt Petersburg und im Gebiet Leningrad. Wir begleiten Ihr Projekt von der ersten Skizze bis zur Bauausführung."
+        },
+        { "type": "service_grid", "title": "Leistungen", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "pt": {
+    "vera": {
+      "title": "Vera Lanskaia",
+      "role": "Arquiteta principal",
+      "summary": "Desde 2013, Vera projeta residências no istmo da Carélia. Leva em conta o relevo, a trajetória do sol e a vista de cada janela."
+    },
+    "ilya": {
+      "title": "Ilia Somov",
+      "role": "Arquiteto de interiores",
+      "summary": "Ilia projeta apartamentos no centro histórico de São Petersburgo. Preserva o piso de madeira e as molduras de gesso originais e escolhe a iluminação, os móveis e os acabamentos."
+    },
+    "house": {
+      "title": "Casa de campo",
+      "duration": "A partir de 12 semanas",
+      "summary": "Estudamos o terreno, propomos duas opções de planta e preparamos os desenhos para a construção.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "Design de interiores",
+      "duration": "A partir de 8 semanas",
+      "summary": "Preparamos uma planta com as medidas do imóvel, imagens de cada ambiente e uma lista de materiais com preços.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "Acompanhamento de obra",
+      "duration": "Durante toda a obra",
+      "summary": "Visitamos a obra toda semana, conferimos a execução com base nos desenhos e combinamos as substituições com a construtora.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "Atelier de arquitetura",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "Espaços para viver",
+          "text": "Projetamos casas e interiores em São Petersburgo e na região de Leningrado. Acompanhamos cada projeto desde o primeiro esboço até a execução da obra."
+        },
+        { "type": "service_grid", "title": "Serviços", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "ja": {
+    "vera": {
+      "title": "ヴェラ・ランスカヤ",
+      "role": "主任建築家",
+      "summary": "2013年からカレリア地峡で個人住宅を設計。敷地の起伏や太陽の動き、完成後にそれぞれの窓から見える景色を考慮してプランを練ります。"
+    },
+    "ilya": {
+      "title": "イリヤ・ソモフ",
+      "role": "インテリア設計士",
+      "summary": "サンクトペテルブルクの歴史地区で集合住宅の内装を設計。既存の寄木張りの床や装飾モールを生かし、照明や家具、仕上げ材を選びます。"
+    },
+    "house": {
+      "title": "郊外の住宅",
+      "duration": "12週間から",
+      "summary": "敷地を調査し、2通りの間取りをご提案したうえで、工事に必要な図面を作成します。",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "インテリア設計",
+      "duration": "8週間から",
+      "summary": "実測に基づく平面図、各部屋の完成予想図、価格を記載した材料一覧を作成します。",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "工事監理",
+      "duration": "工事期間を通して",
+      "summary": "毎週現場を訪れ、図面どおりに施工されているかを確認し、代替品の採用について施工業者と協議します。",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "建築設計事務所",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "暮らしのための空間",
+          "text": "サンクトペテルブルクとレニングラード州で住宅とインテリアを設計しています。最初のスケッチから工事監理まで、一貫してお手伝いします。"
+        },
+        { "type": "service_grid", "title": "サービス", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "ar": {
+    "vera": {
+      "title": "فيرا لانسكايا",
+      "role": "رئيسة فريق التصميم المعماري",
+      "summary": "تصمّم فيرا منازل خاصة في برزخ كاريليا منذ عام 2013. وتراعي في تصاميمها تضاريس الأرض ومسار الشمس والإطلالة من كل نافذة."
+    },
+    "ilya": {
+      "title": "إيليا سوموف",
+      "role": "مهندس عمارة داخلية",
+      "summary": "يصمّم إيليا شققًا في المركز التاريخي لمدينة سانت بطرسبرغ. يحافظ على أرضيات الباركيه والزخارف الجصية الأصلية، ويختار الإضاءة والأثاث ومواد التشطيب."
+    },
+    "house": {
+      "title": "منزل ريفي",
+      "duration": "من 12 أسبوعًا",
+      "summary": "ندرس قطعة الأرض ونقترح مخططين لتوزيع المساحات ونعدّ الرسومات التنفيذية للبناء.",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "التصميم الداخلي",
+      "duration": "من 8 أسابيع",
+      "summary": "نعدّ مخططًا بالأبعاد الفعلية وصورًا توضح شكل الغرف بعد التنفيذ وقائمة بالمواد وأسعارها.",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "الإشراف المعماري",
+      "duration": "طوال فترة البناء",
+      "summary": "نزور الموقع أسبوعيًا للتحقق من مطابقة الأعمال للرسومات ونتفق مع المقاول على البدائل المناسبة.",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "مكتب هندسة معمارية",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "مساحات للحياة",
+          "text": "نصمّم المنازل والمساحات الداخلية في سانت بطرسبرغ ومقاطعة لينينغراد، من الرسم الأولي إلى الإشراف على التنفيذ."
+        },
+        { "type": "service_grid", "title": "الخدمات", "services": ["house", "interior", "site"] }
+      ]
+    }
+  },
+  "hi": {
+    "vera": {
+      "title": "वेरा लान्स्काया",
+      "role": "प्रमुख वास्तुकार",
+      "summary": "वेरा 2013 से करेलियाई भूडमरूमध्य में निजी घरों की रूपरेखा बना रही हैं। वे ज़मीन की बनावट, सूरज की दिशा और हर खिड़की से दिखने वाले नज़ारे को ध्यान में रखती हैं।"
+    },
+    "ilya": {
+      "title": "इल्या सोमोव",
+      "role": "आंतरिक वास्तुकार",
+      "summary": "इल्या सेंट पीटर्सबर्ग के ऐतिहासिक केंद्र में अपार्टमेंट डिज़ाइन करते हैं। वे लकड़ी के मूल फ़र्श और प्लास्टर की सजावट को सहेजते हुए रोशनी, फ़र्नीचर और फ़िनिश का चुनाव करते हैं।"
+    },
+    "house": {
+      "title": "शहर से बाहर का घर",
+      "duration": "कम से कम 12 सप्ताह",
+      "summary": "हम भूखंड का सर्वेक्षण करेंगे, कमरों के लेआउट के दो विकल्प देंगे और निर्माण के लिए नक्शे तैयार करेंगे।",
+      "specialist": "vera"
+    },
+    "interior": {
+      "title": "इंटीरियर डिज़ाइन",
+      "duration": "कम से कम 8 सप्ताह",
+      "summary": "हम सटीक माप के साथ फ़्लोर प्लान, हर कमरे की प्रस्तावित तस्वीर और कीमतों सहित सामग्री की सूची तैयार करेंगे।",
+      "specialist": "ilya"
+    },
+    "site": {
+      "title": "निर्माण की निगरानी",
+      "duration": "पूरे निर्माण के दौरान",
+      "summary": "हम हर सप्ताह निर्माण स्थल पर जाकर नक्शों के अनुसार काम की जाँच करेंगे और ठेकेदार के साथ मिलकर वैकल्पिक सामग्री तय करेंगे।",
+      "specialist": "vera"
+    },
+    "home": {
+      "title": "वास्तुकला स्टूडियो",
+      "blocks": [
+        {
+          "type": "hero",
+          "title": "जीने की जगह",
+          "text": "हम सेंट पीटर्सबर्ग और लेनिनग्राद क्षेत्र में घरों और उनके अंदरूनी हिस्सों का डिज़ाइन बनाते हैं। पहले स्केच से लेकर निर्माण की निगरानी तक हम आपके साथ रहते हैं।"
+        },
+        { "type": "service_grid", "title": "सेवाएँ", "services": ["house", "interior", "site"] }
+      ]
+    }
+  }
+}

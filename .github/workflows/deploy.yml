@@ -1,0 +1,118 @@
+name: Deploy MDHAPS
+
+# Deployment is always an explicit choice. A push to master only runs CI.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Run checks only or update an installed Linux site'
+        type: choice
+        options:
+          - checks
+          - staging
+          - production
+        default: checks
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  # Reuse the tested service definitions, DB setup and Playwright configuration.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  profile:
+    uses: ./.github/workflows/profile.yml
+
+  smoke-tests:
+    name: Smoke test the production admin base path and public site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: sqlite+aiosqlite:///${{ github.workspace }}/smoke.db
+      NEXT_TELEMETRY_DISABLED: '1'
+      ADMIN_BASE_PATH: /admin
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8020
+      MDHAPS_API_URL: http://127.0.0.1:8020/api
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3010
+      NEXT_PUBLIC_ADMIN_URL: http://127.0.0.1:3011/admin
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: core/api/requirements.txt
+
+      - name: Generate disposable test credentials
+        run: python "$GITHUB_WORKSPACE/tools/ci/ephemeral.py"
+
+      - name: Install dependencies and build
+        run: |
+          pip install -r core/api/requirements.txt
+          pnpm install --frozen-lockfile
+          pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default
+
+      - name: Start and check the three apps
+        run: |
+          set -euo pipefail
+          (cd core/api && python app/db/init_db.py)
+          (cd core/api && exec python -m uvicorn app.main:app --host 127.0.0.1 --port 8020) &
+          api=$!
+          (cd themes/default && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3010) &
+          site=$!
+          (cd core/admin && exec node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3011) &
+          admin=$!
+          trap 'kill "$api" "$site" "$admin" 2>/dev/null || true' EXIT
+          check() {
+            curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 5 "$1" -o "$2"
+          }
+          check http://127.0.0.1:8020/api/health/ready /dev/null
+          check "$NEXT_PUBLIC_SITE_URL/" "$RUNNER_TEMP/home.html"
+          check "$NEXT_PUBLIC_ADMIN_URL/login" "$RUNNER_TEMP/login.html"
+          grep -Fq "rel=\"canonical\" href=\"$NEXT_PUBLIC_SITE_URL\"" "$RUNNER_TEMP/home.html"
+          grep -Fq "href=\"$NEXT_PUBLIC_ADMIN_URL\"" "$RUNNER_TEMP/home.html"
+          grep -Fq 'src="/admin/_next/' "$RUNNER_TEMP/login.html"
+
+  deploy:
+    name: Update ${{ inputs.target }}
+    needs: [ci, profile, smoke-tests]
+    if: >-
+      (inputs.target == 'staging' && github.ref == 'refs/heads/master') ||
+      (inputs.target == 'production' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/production'))
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target }}
+    env:
+      SSH_PREFIX: ${{ inputs.target == 'production' && 'PRODUCTION' || 'STAGING' }}
+    steps:
+      - name: Set up SSH
+        uses: webfactory/ssh-agent@v0.8.0
+        with:
+          ssh-private-key: ${{ secrets[format('{0}_SSH_KEY', env.SSH_PREFIX)] }}
+
+      - name: Back up and update the installed site at the tested commit
+        env:
+          DEPLOY_HOST: ${{ secrets[format('{0}_HOST', env.SSH_PREFIX)] }}
+          DEPLOY_USER: ${{ secrets[format('{0}_USER', env.SSH_PREFIX)] }}
+          KNOWN_HOSTS: ${{ secrets[format('{0}_KNOWN_HOSTS', env.SSH_PREFIX)] }}
+          INSTALL_DIR: ${{ vars.MDHAPS_INSTALL_DIR || '/var/www/mdhaps' }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Missing SSH host}" "${DEPLOY_USER:?Missing SSH user}" "${KNOWN_HOSTS:?Missing pinned host key}"
+          [[ "$INSTALL_DIR" =~ ^/[A-Za-z0-9_./-]+$ ]] || { echo "Invalid installation path"; exit 1; }
+          printf '%s\n' "$KNOWN_HOSTS" > "$RUNNER_TEMP/mdhaps_known_hosts"
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/mdhaps_known_hosts" \
+            -- "$DEPLOY_USER@$DEPLOY_HOST" \
+            "sudo -n bash '$INSTALL_DIR/deploy/installers/update.sh' --ref '$GITHUB_SHA'"

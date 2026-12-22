@@ -1,0 +1,64 @@
+name: Source distribution
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    uses: ./.github/workflows/ci.yml
+    with:
+      release_tag: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+
+  upgrade:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    uses: ./.github/workflows/profile.yml
+
+  draft:
+    name: Create an unpublished release for the tested tag
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    needs: [checks, upgrade]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    # No checkout, build or execution of repository code in the write-enabled job.
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: mdhaps-*
+          path: downloads
+      - name: Compare both manifests and verify the exact downloads
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cmp mdhaps-source-Linux/manifest.json mdhaps-source-Windows/manifest.json
+          jq -e --arg sha "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" \
+            '.commit == $sha and ("v" + .version) == $tag' mdhaps-source-Linux/manifest.json
+          (cd mdhaps-source-Linux && sha256sum --strict --check SHA256SUMS)
+          (cd mdhaps-source-Windows && sha256sum --strict --check SHA256SUMS)
+          (cd mdhaps-offline-manual && sha256sum --strict --check "mdhaps-${GITHUB_REF_NAME#v}-docs.zip.sha256")
+      - name: Attach sources, manifests, checksums and offline manual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: downloads
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          name="mdhaps-${tag#v}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.sha')" = "$GITHUB_SHA"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "MDHAPS $tag" --generate-notes \
+            "mdhaps-source-Linux/$name.tar.gz" "mdhaps-source-Linux/$name.zip" \
+            mdhaps-source-Linux/manifest.json mdhaps-source-Linux/SHA256SUMS \
+            "mdhaps-offline-manual/$name-docs.zip" "mdhaps-offline-manual/$name-docs.zip.sha256"

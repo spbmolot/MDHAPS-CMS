@@ -1,0 +1,331 @@
+'use client';
+
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+
+import { Control, fileIsAllowed } from './Control';
+import { analyticsHeaders, recordFocus } from './analytics';
+import { copy } from './copy';
+import {
+  choose,
+  initialChoices,
+  localized,
+  visibleFields,
+  type Locale,
+  type Definition,
+  type Prefill,
+} from './schema';
+
+type Props = { form: Definition; locale: Locale; prefill?: Prefill };
+type Challenge = { token: string } | { error: 'slowDown' | 'unavailable' | 'changed' | 'expired' };
+
+export function PublicForm({ form, locale, prefill = {} }: Props) {
+  const labels = copy[locale];
+  const endpoint = '/api/public/forms/' + encodeURIComponent(form.slug);
+  const id = useId();
+  const [choices, setChoices] = useState(() => initialChoices(form.fields, prefill));
+  const fields = visibleFields(form.fields, choices);
+  const paired = new Set<string>();
+  let unpaired: string | undefined;
+  for (const field of fields) {
+    if (['file', 'textarea', 'checkbox'].includes(field.type)) unpaired = undefined;
+    else if (unpaired) {
+      paired.add(unpaired);
+      paired.add(field.key);
+      unpaired = undefined;
+    } else unpaired = field.key;
+  }
+  const [attempt, setAttempt] = useState(0);
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<{ text: string; id?: string }>();
+  const notice = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    // Next link prefetch and server renders must never count as views.
+    // Defer one tick so Strict Mode can cancel its first mount as well.
+    const ctrl = new AbortController();
+    const start = async () => {
+      try {
+        const response = await fetch(endpoint + '/view', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...analyticsHeaders(true) },
+          referrerPolicy: 'no-referrer',
+          body: JSON.stringify({ locale, version: form.version }),
+          credentials: 'omit',
+          cache: 'no-store',
+          redirect: 'error',
+          signal: ctrl.signal,
+        });
+        if (!response.ok) {
+          setChallenge({
+            error:
+              response.status === 409
+                ? 'changed'
+                : response.status === 429
+                  ? 'slowDown'
+                  : 'unavailable',
+          });
+          return;
+        }
+        const data = await response.json();
+        if (typeof data?.token !== 'string' || !data.token) throw new Error();
+        if (!ctrl.signal.aborted) setChallenge({ token: data.token });
+      } catch {
+        if (!ctrl.signal.aborted) setChallenge({ error: 'unavailable' });
+      }
+    };
+    const timer = setTimeout(start, 0);
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [endpoint, locale, form.version, attempt]);
+
+  useEffect(() => {
+    if (error?.id) document.getElementById(error.id)?.focus();
+    else if (sent || error || (challenge && 'error' in challenge)) notice.current?.focus();
+  }, [error, sent, challenge]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending || sent || !challenge || !('token' in challenge)) return;
+    const inputs = new FormData(event.currentTarget);
+    const body = new FormData();
+    const values: Record<string, string> = {};
+    for (const field of fields) {
+      const key = id + '-' + field.key;
+      const raw = inputs.get(key);
+      if (field.type === 'file') {
+        if (raw instanceof File && raw.name) {
+          if (!fileIsAllowed(raw)) return setError({ id: key, text: labels.invalidFile });
+          body.set('file_' + field.key, raw);
+        } else if (field.required) return setError({ id: key, text: labels.missing });
+        continue;
+      }
+      const value = field.type === 'checkbox' ? String(raw !== null) : String(raw ?? '').trim();
+      if (field.required && (!value || (field.type === 'checkbox' && value !== 'true')))
+        return setError({ id: key, text: labels.missing });
+      if (!value) continue;
+      if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+        return setError({ id: key, text: labels.email });
+      if (
+        field.type === 'tel' &&
+        (!/^[0-9 ()+.-]{6,40}$/.test(value) || value.replace(/\D/g, '').length < 6)
+      )
+        return setError({ id: key, text: labels.phone });
+      values[field.key] = value;
+    }
+    if (!inputs.has('consent'))
+      return setError({ id: id + '-consent-check', text: labels.needsConsent });
+    body.set(
+      'payload',
+      JSON.stringify({
+        locale,
+        version: form.version,
+        token: challenge.token,
+        consent: true,
+        website: inputs.get('website') ?? '',
+        values,
+      })
+    );
+    setSending(true);
+    setError(undefined);
+    try {
+      const response = await fetch(endpoint + '/submit', {
+        method: 'POST',
+        headers: analyticsHeaders(),
+        referrerPolicy: 'no-referrer',
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        body,
+      });
+      if (response.ok) {
+        setSent(true);
+        return;
+      }
+      const { detail } = (await response.json().catch(() => null)) || {};
+      if (response.status === 409) {
+        setChallenge({ error: detail?.code === 'token_expired' ? 'expired' : 'changed' });
+      } else if (response.status === 422 && fields.some((field) => field.key === detail?.field)) {
+        setError({ id: id + '-' + detail.field, text: labels.invalid });
+      } else {
+        const text =
+          response.status === 429
+            ? labels.slowDown
+            : response.status === 413
+              ? labels.invalidFile
+              : response.status === 422
+                ? labels.review
+                : labels.failed;
+        setError({ text });
+      }
+    } catch {
+      setError({ text: labels.failed });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (sent)
+    return (
+      <div
+        ref={notice}
+        className="mf-panel mf-success"
+        tabIndex={-1}
+        role="status"
+        data-testid="public-success"
+      >
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 48 48"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.3"
+        >
+          <circle cx="24" cy="24" r="22" />
+          <path d="m13 24 8 8 15-17" />
+        </svg>
+        <strong>{labels.success}</strong>
+      </div>
+    );
+  const consent = id + '-consent-check';
+  const problem = challenge && 'error' in challenge ? challenge.error : null;
+  return (
+    <form
+      method="post"
+      encType="multipart/form-data"
+      noValidate
+      className="mf-panel"
+      aria-label={localized(form.title, locale)}
+      onSubmit={submit}
+      onChange={(event) => {
+        if (error && (!error.id || (event.target as HTMLElement).id === error.id))
+          setError(undefined);
+      }}
+      data-testid="public-form"
+    >
+      <fieldset
+        disabled={sending || !challenge}
+        className="mf-fields"
+        onFocus={(event) => {
+          if (
+            !event.isTrusted ||
+            !challenge ||
+            !('token' in challenge) ||
+            error?.id === event.target.id
+          )
+            return;
+          const field = fields.find((item) => id + '-' + item.key === event.target.id);
+          if (field) recordFocus(endpoint, challenge.token, field.key);
+        }}
+      >
+        <input
+          name="website"
+          type="text"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="mf-trap"
+          autoComplete="off"
+        />
+        {fields.map((field) => {
+          const key = id + '-' + field.key;
+          return (
+            <Control
+              key={field.key}
+              id={key}
+              paired={paired.has(field.key)}
+              field={field}
+              locale={locale}
+              choice={Object.hasOwn(choices, field.key) ? choices[field.key] : ''}
+              error={error?.id === key ? error.text : undefined}
+              onChoose={(value) => {
+                setChoices(choose(form.fields, choices, field, value));
+                setError(undefined);
+              }}
+            />
+          );
+        })}
+      </fieldset>
+      <div className="mf-footer">
+        <span className="mf-hint">
+          <span className="mf-star">*</span> {labels.required}
+        </span>
+        <label className="mf-check">
+          <input
+            id={consent}
+            type="checkbox"
+            name="consent"
+            required
+            data-testid="public-consent"
+            aria-invalid={error?.id === consent}
+            aria-describedby={error?.id === consent ? id + '-error' : undefined}
+            disabled={sending || !challenge}
+          />
+          <span>
+            {labels.consent}
+            <span className="mf-star" aria-hidden="true">
+              {' '}
+              *
+            </span>
+          </span>
+        </label>
+        {(problem || error) && (
+          <div
+            ref={notice}
+            id={id + '-error'}
+            tabIndex={-1}
+            className="mf-error"
+            data-testid="public-error"
+            role="alert"
+          >
+            {problem
+              ? labels[problem]
+              : error?.id && error.id !== consent
+                ? labels.review
+                : error?.text}
+          </div>
+        )}
+        <noscript>{labels.unavailable}</noscript>
+        {problem ? (
+          <button
+            className="mf-action"
+            type="button"
+            onClick={() => {
+              if (problem === 'changed') location.reload();
+              else {
+                setChallenge(undefined);
+                setAttempt((value) => value + 1);
+              }
+            }}
+          >
+            {problem === 'changed' ? labels.reload : labels.retry}
+          </button>
+        ) : (
+          <button
+            type="submit"
+            className="mf-action"
+            disabled={sending || !challenge}
+            data-testid="public-submit"
+          >
+            {sending ? labels.sending : localized(form.submit_label, locale) || labels.send}
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <path d="M3 12h17m-7-7 7 7-7 7" />
+            </svg>
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}

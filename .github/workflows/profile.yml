@@ -1,0 +1,133 @@
+name: Upgrade and rollback through nginx
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - '.github/workflows/profile.yml'
+      - 'tests/compatibility/**'
+      - 'deploy/**'
+      - 'core/admin/**'
+      - 'core/api/app/**'
+      - 'core/api/alembic/**'
+      - 'core/api/scripts/**'
+      - 'core/api/requirements*.txt'
+      - 'core/api/pyproject.toml'
+      - 'core/plugin-host/**'
+      - 'packages/**'
+      - 'themes/default/**'
+      - '.node-version'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - 'tsconfig.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: profile-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Database upgrade and rollback through HTTPS (Ubuntu, PostgreSQL, nginx)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: profile-only-postgres
+        ports:
+          - '127.0.0.1:65432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 5s --health-retries 15
+      redis:
+        image: redis:7-alpine
+        ports:
+          - '127.0.0.1:63790:6379'
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 5s --health-retries 15
+      meilisearch:
+        image: getmeili/meilisearch:v1.13.3
+        env:
+          MEILI_MASTER_KEY: profile-only-meili-master-key
+          MEILI_NO_ANALYTICS: 'true'
+        ports:
+          - '127.0.0.1:63770:7700'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # pnpm/action-setup reads packageManager from package.json.
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: core/api/requirements.txt
+
+      - name: Prepare TLS proxy and matching PostgreSQL tools
+        run: |
+          set -euo pipefail
+          test "$(pnpm --version)" = 8.15.0
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends nginx openssl postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          bash tests/compatibility/nginx.sh --check
+
+      - name: Export clean releases and build both admin and theme bundles
+        env:
+          HUSKY: '0'
+          NEXT_TELEMETRY_DISABLED: '1'
+          ADMIN_BASE_PATH: /admin
+          NEXT_PUBLIC_API_URL: /
+          NEXT_PUBLIC_SITE_URL: https://127.0.0.1:63610
+          NEXT_PUBLIC_ADMIN_URL: https://127.0.0.1:63610/admin
+          MDHAPS_API_URL: http://127.0.0.1:63611/api
+        run: |
+          set -euo pipefail
+          releases=$(mktemp -d "$RUNNER_TEMP/mdhaps-releases.XXXXXXXX")
+          echo "RELEASES=$releases" >> "$GITHUB_ENV"
+          mkdir "$releases/candidate"
+          python3 deploy/installers/recovery_baseline.py "$releases/previous"
+          git archive HEAD | tar -x -C "$releases/candidate"
+          python3 -m pip install -r "$releases/candidate/core/api/requirements.txt"
+          for release in previous candidate; do
+            (
+              cd "$releases/$release"
+              pnpm install --frozen-lockfile
+              pnpm turbo run build --concurrency=1 --filter=@mdhaps/admin --filter=@mdhaps/theme-default
+            )
+          done
+
+      - name: Verify installation, update, peak and restore through HTTPS
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '65432'
+          PGUSER: postgres
+          PGPASSWORD: profile-only-postgres
+          REDIS_TEST_URL: redis://127.0.0.1:63790/0
+          MEILISEARCH_TEST_URL: http://127.0.0.1:63770
+          MEILISEARCH_TEST_KEY: profile-only-meili-master-key
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: |
+          set -euo pipefail
+          pg_dump --version
+          pg_restore --version
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused "$MEILISEARCH_TEST_URL/health"
+          cd "$RELEASES/candidate"
+          bash tests/compatibility/nginx.sh "$RELEASES/previous" "$RELEASES/candidate" \
+            --seconds 20 --rps 5 --p95-ms 1000

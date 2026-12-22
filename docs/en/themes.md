@@ -1,0 +1,66 @@
+# Building and switching themes
+
+## Choose the frontend
+
+A theme is a Next.js application plus a `theme.json` manifest. The site process serves the pages. The API reads the active manifest to validate features. Selecting a theme in the admin panel changes the configuration. Deploy the matching frontend and route traffic to it separately. The standard installer starts the default theme.
+
+| Theme   | Location         | Local port | Page blocks                                  |
+| ------- | ---------------- | ---------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+
+Default includes a blog, content pages and search. Studio is a service catalog with specialist profiles and consultations. Both have ten interface languages. The dictionaries supply UI labels and the CMS supplies translated material. Check the [translation workflow](translations.md) when the interface switches language but an article stays in its original language.
+
+## Run Default locally
+
+Start with an initialized API on `8020`. Run these commands at the repository root after installing dependencies. Use an uppercase Windows drive letter. The package scripts choose webpack.
+
+```bash
+pnpm --filter @mdhaps/sdk build
+pnpm --filter @mdhaps/theme-default dev
+```
+
+Publish a standard page, open its localized URL and check its title, links and media. Request `/api/theme-runtime` from the theme process. Its `theme`, `version`, `locales`, `reservedSlugs` and `pageBlocks` describe the actual build.
+
+- Before building, set `NEXT_PUBLIC_API_URL` to the browser-facing origin without `/api`. The compiled browser code retains this value. After a change, rebuild the theme.
+- At startup, set `MDHAPS_API_URL` to the server-side address including `/api`. Keep private addresses and credentials out of browser settings.
+- For immediate updates in Default, set `THEME_REVALIDATE_URL` in the API to the theme’s `/api/revalidate` endpoint. Set the same private `REVALIDATE_SECRET` on both services. The API checks the neighboring runtime endpoint when publishing. See [configuration](configuration.md).
+
+## Try Studio in isolation
+
+The fastest repeatable demonstration uses disposable API installations. Activate the Python environment, install project dependencies and run these commands from the root. The test imports the example, runs a built theme and checks real pages in Chromium. It simulates profile responses.
+
+```bash
+pnpm --filter @mdhaps/codegen build
+node examples/studio/types.mjs --check
+pnpm --filter @mdhaps/theme-studio build
+pnpm exec playwright install chromium
+python examples/studio/smoke.py
+```
+
+For a persistent demo use an empty API installation on `8021` with its own database, configuration, uploads and secrets. Allow the browser origin in the API settings. Start Studio from the repository root in a separate terminal.
+
+```powershell
+$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8021'
+pnpm --filter @mdhaps/theme-studio build
+$env:MDHAPS_API_URL = 'http://127.0.0.1:8021/api'
+pnpm --filter @mdhaps/theme-studio start
+```
+
+Studio fetches content for each request. Point `THEME_RUNTIME_URL` on the API at `http://127.0.0.1:3012/api/theme-runtime`. Leave `THEME_REVALIDATE_URL` unset for this installation. Confirm the runtime response identifies Studio. Use the target administrator’s access token in `MDHAPS_TOKEN`. From `core/api`, run each preview command, inspect the plan and only then run its counterpart with `--apply`. This publishes six example records and 54 translations on a clean target.
+
+```bash
+python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
+python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+```
+
+Check `/services/house` and `/specialists/vera`, switch to Arabic and test the consultation form in an isolated delivery environment. Omit `--content` on subsequent profile imports to avoid collisions with existing addresses.
+
+## Develop and deploy a variant
+
+1. Copy an existing theme into a new directory under `themes/`, excluding builds, dependencies and environment files. Use a unique package name and directory identifier. Update the manifest, runtime endpoint, scripts and port. Ensure the API can see the directory through `THEMES_DIR`.
+2. Implement each declared block in the renderer, reserve the application’s fixed routes and update the dictionaries. Compare the result with the [visual editor](visual-editor.md). Generate types using the [API guide](api.md). Test a long translation on mobile, a missing translation and an unpublished linked record.
+3. Verify a missing slug returns HTTP 404. Avoid `loading.tsx` above routes that call `notFound()` because streaming may already have sent HTTP 200. Keep draft preview responses out of public caches.
+4. Back up the site. Deploy the new renderer on a spare port first, verify its capabilities, then switch settings and proxy routing together. Keep the prior build and configuration for rollback. A rejected publication can signal that the deployed renderer does not support a requested page block.

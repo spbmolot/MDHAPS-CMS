@@ -1,0 +1,94 @@
+name: Load and recovery
+
+on:
+  push:
+    branches: [master]
+    paths: ['tests/load/**', '.github/workflows/load.yml']
+  workflow_dispatch:
+    inputs:
+      extended:
+        type: boolean
+        default: true
+        description: Include ten minutes of steady traffic and a recovery phase
+  pull_request:
+    paths:
+      - 'tests/load/**'
+      - '.github/workflows/load.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  generator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r core/api/requirements-dev.txt -r tests/load/requirements.txt
+      - run: python -m ruff check tests/load
+      - name: Generate disposable test credentials
+        run: python "$GITHUB_WORKSPACE/tools/ci/ephemeral.py"
+
+      - run: python -m pytest tests/load -q
+        env:
+          PYTHONPATH: core/api
+          ENVIRONMENT: development
+
+  benchmark:
+    if: github.event_name == 'workflow_dispatch'
+    needs: generator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: load-test-only
+        ports:
+          - '127.0.0.1:65432:5432'
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 5s --health-retries 15
+    env:
+      PGPORT: '65432'
+      PGUSER: postgres
+      PGPASSWORD: load-test-only
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:63611
+      MDHAPS_API_URL: http://127.0.0.1:63611/api
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:63613
+      HUSKY: '0'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tests/load/requirements.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=@mdhaps/theme-default
+      - name: Run against disposable services
+        env:
+          EXTENDED: ${{ inputs.extended }}
+        run: |
+          args=()
+          if [ "$EXTENDED" = "true" ]; then args+=(--profile tests/load/extended.json); fi
+          python tests/load/run.py --output measurements.json "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: measurements
+          path: measurements.json
+          if-no-files-found: ignore
+          retention-days: 14

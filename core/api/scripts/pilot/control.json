@@ -1,0 +1,379 @@
+{
+  "source": "control",
+  "documents": [
+    {
+      "slug": "headless",
+      "en": {
+        "title": "Getting started with a headless CMS",
+        "body": "A separate API delivers articles to a website and a mobile application."
+      },
+      "ru": {
+        "title": "Знакомство с headless CMS",
+        "body": "Через единый API статьи попадают на сайт и в мобильное приложение."
+      }
+    },
+    {
+      "slug": "modeling",
+      "en": {
+        "title": "Content modeling",
+        "body": "Define reusable fields and relations before creating a new content type."
+      },
+      "ru": {
+        "title": "Моделирование контента",
+        "body": "Сначала определите поля и связи, затем создайте новый тип материала."
+      }
+    },
+    {
+      "slug": "tokens",
+      "en": {
+        "title": "Design tokens",
+        "body": "Manage brand colors for light and dark themes with a shared palette."
+      },
+      "ru": {
+        "title": "Дизайн-токены",
+        "body": "Единая палитра управляет цветами светлой и тёмной тем."
+      }
+    },
+    {
+      "slug": "search",
+      "en": {
+        "title": "Search experience",
+        "body": "Show suggestions when a query returns no results."
+      },
+      "ru": {
+        "title": "Поиск на сайте",
+        "body": "Предлагайте подсказки, если по запросу ничего не найдено."
+      }
+    },
+    {
+      "slug": "access",
+      "en": {
+        "title": "Accessibility checklist",
+        "body": "Use keyboard navigation and text alternatives for images."
+      },
+      "ru": {
+        "title": "Доступность сайта",
+        "body": "Проверьте управление с клавиатуры и текстовые описания изображений."
+      }
+    },
+    {
+      "slug": "speed",
+      "en": {
+        "title": "Performance budget",
+        "body": "Reduce the size of photos to make pages load faster."
+      },
+      "ru": {
+        "title": "Скорость загрузки",
+        "body": "Уменьшите размер фотографий, чтобы ускорить открытие страниц."
+      }
+    },
+    {
+      "slug": "excerpt",
+      "en": {
+        "title": "Writing article excerpts",
+        "body": "A short introduction tells readers what to expect in the full story."
+      },
+      "ru": {
+        "title": "Как писать анонсы",
+        "body": "Короткое вступление объясняет читателям, о чём пойдёт речь в статье."
+      }
+    },
+    {
+      "slug": "tags",
+      "en": {
+        "title": "Tags and categories",
+        "body": "Group related articles under one topic and add labels for details."
+      },
+      "ru": {
+        "title": "Метки и рубрики",
+        "body": "Объединяйте статьи по темам и отмечайте детали тегами."
+      }
+    },
+    {
+      "slug": "house",
+      "en": {
+        "title": "Country house",
+        "body": "The architect studies the plot and prepares plans for construction."
+      },
+      "ru": {
+        "title": "Загородный дом",
+        "body": "Архитектор изучит участок и подготовит чертежи для строительства."
+      }
+    },
+    {
+      "slug": "interior",
+      "en": {
+        "title": "Interior design",
+        "body": "We choose furniture and lighting for a city apartment."
+      },
+      "ru": {
+        "title": "Дизайн интерьера",
+        "body": "Подберём мебель и освещение для городской квартиры."
+      }
+    },
+    {
+      "slug": "supervision",
+      "en": {
+        "title": "Site supervision",
+        "body": "Weekly visits help check the contractor's work against the drawings."
+      },
+      "ru": {
+        "title": "Авторский надзор",
+        "body": "Каждую неделю сверяем работу подрядчика с проектом."
+      }
+    },
+    {
+      "slug": "publication",
+      "en": {
+        "title": "Publication schedule",
+        "body": "Save a draft and choose when the article should go live."
+      },
+      "ru": {
+        "title": "Расписание публикаций",
+        "body": "Сохраните черновик и выберите дату выхода статьи."
+      }
+    }
+  ],
+  "queries": [
+    {
+      "locale": "en",
+      "q": "headless CMS",
+      "relevant": ["headless"]
+    },
+    {
+      "locale": "en",
+      "q": "share stories between web and phone",
+      "relevant": ["headless"]
+    },
+    {
+      "locale": "ru",
+      "q": "headless CMS",
+      "relevant": ["headless"]
+    },
+    {
+      "locale": "ru",
+      "q": "общий контент для разных устройств",
+      "relevant": ["headless"]
+    },
+    {
+      "locale": "en",
+      "q": "reusable fields",
+      "relevant": ["modeling"]
+    },
+    {
+      "locale": "en",
+      "q": "design an article schema",
+      "relevant": ["modeling"]
+    },
+    {
+      "locale": "ru",
+      "q": "связи",
+      "relevant": ["modeling"]
+    },
+    {
+      "locale": "ru",
+      "q": "как спроектировать структуру записи",
+      "relevant": ["modeling"]
+    },
+    {
+      "locale": "en",
+      "q": "dark themes",
+      "relevant": ["tokens"]
+    },
+    {
+      "locale": "en",
+      "q": "night mode color scheme",
+      "relevant": ["tokens"]
+    },
+    {
+      "locale": "ru",
+      "q": "палитра",
+      "relevant": ["tokens"]
+    },
+    {
+      "locale": "ru",
+      "q": "переключение на ночной режим",
+      "relevant": ["tokens"]
+    },
+    {
+      "locale": "en",
+      "q": "suggestions",
+      "relevant": ["search"]
+    },
+    {
+      "locale": "en",
+      "q": "empty search page",
+      "relevant": ["search"]
+    },
+    {
+      "locale": "ru",
+      "q": "подсказки",
+      "relevant": ["search"]
+    },
+    {
+      "locale": "ru",
+      "q": "нулевая выдача",
+      "relevant": ["search"]
+    },
+    {
+      "locale": "en",
+      "q": "keyboard navigation",
+      "relevant": ["access"]
+    },
+    {
+      "locale": "en",
+      "q": "users who cannot use a mouse",
+      "relevant": ["access"]
+    },
+    {
+      "locale": "ru",
+      "q": "клавиатуры",
+      "relevant": ["access"]
+    },
+    {
+      "locale": "ru",
+      "q": "как пользоваться сайтом без мыши",
+      "relevant": ["access"]
+    },
+    {
+      "locale": "en",
+      "q": "performance budget",
+      "relevant": ["speed"]
+    },
+    {
+      "locale": "en",
+      "q": "slow website on mobile data",
+      "relevant": ["speed"]
+    },
+    {
+      "locale": "ru",
+      "q": "размер фотографий",
+      "relevant": ["speed"]
+    },
+    {
+      "locale": "ru",
+      "q": "страница долго открывается",
+      "relevant": ["speed"]
+    },
+    {
+      "locale": "en",
+      "q": "excerpts",
+      "relevant": ["excerpt"]
+    },
+    {
+      "locale": "en",
+      "q": "summary for the blog feed",
+      "relevant": ["excerpt"]
+    },
+    {
+      "locale": "ru",
+      "q": "анонсы",
+      "relevant": ["excerpt"]
+    },
+    {
+      "locale": "ru",
+      "q": "краткое содержание публикации",
+      "relevant": ["excerpt"]
+    },
+    {
+      "locale": "en",
+      "q": "categories",
+      "relevant": ["tags"]
+    },
+    {
+      "locale": "en",
+      "q": "classify blog posts",
+      "relevant": ["tags"]
+    },
+    {
+      "locale": "ru",
+      "q": "рубрики",
+      "relevant": ["tags"]
+    },
+    {
+      "locale": "ru",
+      "q": "как сгруппировать публикации",
+      "relevant": ["tags"]
+    },
+    {
+      "locale": "en",
+      "q": "architect",
+      "relevant": ["house"]
+    },
+    {
+      "locale": "en",
+      "q": "new cottage project",
+      "relevant": ["house"]
+    },
+    {
+      "locale": "ru",
+      "q": "чертежи",
+      "relevant": ["house"]
+    },
+    {
+      "locale": "ru",
+      "q": "проект коттеджа",
+      "relevant": ["house"]
+    },
+    {
+      "locale": "en",
+      "q": "furniture",
+      "relevant": ["interior"]
+    },
+    {
+      "locale": "en",
+      "q": "renovating a flat",
+      "relevant": ["interior"]
+    },
+    {
+      "locale": "ru",
+      "q": "освещение",
+      "relevant": ["interior"]
+    },
+    {
+      "locale": "ru",
+      "q": "обустройство жилья",
+      "relevant": ["interior"]
+    },
+    {
+      "locale": "en",
+      "q": "supervision",
+      "relevant": ["supervision"]
+    },
+    {
+      "locale": "en",
+      "q": "who monitors builders",
+      "relevant": ["supervision"]
+    },
+    {
+      "locale": "ru",
+      "q": "надзор",
+      "relevant": ["supervision"]
+    },
+    {
+      "locale": "ru",
+      "q": "контроль строителей",
+      "relevant": ["supervision"]
+    },
+    {
+      "locale": "en",
+      "q": "draft",
+      "relevant": ["publication"]
+    },
+    {
+      "locale": "en",
+      "q": "release a post tomorrow",
+      "relevant": ["publication"]
+    },
+    {
+      "locale": "ru",
+      "q": "черновик",
+      "relevant": ["publication"]
+    },
+    {
+      "locale": "ru",
+      "q": "отложенный выпуск",
+      "relevant": ["publication"]
+    }
+  ]
+}

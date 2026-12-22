@@ -1,0 +1,25 @@
+{
+  "slug": "reading-time",
+  "name": "Reading time",
+  "runtime": "python",
+  "version": "1.0.0",
+  "description": "Estimate reading time for posts and optionally enforce a word limit.",
+  "author": "MDHAPS",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "wordsPerMinute": {
+        "type": "number",
+        "title": "Words per minute",
+        "default": 200,
+        "minimum": 1
+      },
+      "maxWords": {
+        "type": "number",
+        "title": "Maximum words (0 disables the limit)",
+        "default": 0,
+        "minimum": 0
+      }
+    }
+  }
+}

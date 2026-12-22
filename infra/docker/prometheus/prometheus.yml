@@ -1,0 +1,95 @@
+# Prometheus Configuration для MDHAPS
+
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'mdhaps'
+    environment: 'development'
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+# Rules files
+rule_files:
+  # - "alerts/*.yml"
+
+# Scrape configurations
+scrape_configs:
+  # OpenTelemetry Collector
+  - job_name: 'otel-collector'
+    scrape_interval: 10s
+    static_configs:
+      - targets: ['otel-collector:8888']
+        labels:
+          service: 'otel-collector'
+
+  # OpenTelemetry Collector Prometheus Exporter
+  - job_name: 'otel-metrics'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['otel-collector:8889']
+        labels:
+          service: 'mdhaps'
+
+  # FastAPI Backend
+  - job_name: 'fastapi-backend'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['host.docker.internal:8000']
+        labels:
+          service: 'mdhaps-api'
+    metrics_path: '/metrics'
+
+  # Next.js Frontend
+  - job_name: 'nextjs-frontend'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['host.docker.internal:3001']
+        labels:
+          service: 'mdhaps-site'
+    metrics_path: '/api/metrics'
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+        labels:
+          service: 'postgres'
+
+  # Redis Exporter
+  - job_name: 'redis'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['redis-exporter:9121']
+        labels:
+          service: 'redis'
+
+  # ClickHouse Exporter
+  - job_name: 'clickhouse'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['clickhouse-exporter:9116']
+        labels:
+          service: 'clickhouse'
+
+  # Nginx Exporter
+  - job_name: 'nginx'
+    scrape_interval: 15s
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+        labels:
+          service: 'nginx'
+
+  # Node Exporter (system metrics)
+  - job_name: 'node'
+    scrape_interval: 30s
+    static_configs:
+      - targets: ['node-exporter:9100']
+        labels:
+          service: 'node'

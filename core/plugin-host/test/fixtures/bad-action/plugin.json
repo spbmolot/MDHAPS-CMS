@@ -1,0 +1,8 @@
+{
+  "slug": "bad-action",
+  "name": "Bad action",
+  "version": "1.0.0",
+  "adminActions": [
+    { "id": "X", "label": "x", "placement": "everywhere", "route": "no-slash", "auth": "editor" }
+  ]
+}

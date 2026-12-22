@@ -1,0 +1,46 @@
+# Alembic Migrations
+
+Генерация и применение миграций базы данных.
+
+## Создание миграции
+
+```bash
+# Автоматическая генерация (на основе моделей)
+alembic revision --autogenerate -m "Add users table"
+
+# Ручная миграция (пустой шаблон)
+alembic revision -m "Custom migration"
+```
+
+## Применение миграций
+
+```bash
+# Применить все миграции
+alembic upgrade head
+
+# Откатить одну миграцию
+alembic downgrade -1
+
+# Откатить к конкретной ревизии
+alembic downgrade <revision_id>
+```
+
+## История
+
+```bash
+# Показать текущую ревизию
+alembic current
+
+# Показать историю миграций
+alembic history --verbose
+```
+
+## Полезные команды
+
+```bash
+# Проверить SQL без применения
+alembic upgrade head --sql
+
+# Показать разницу между моделями и БД
+alembic check
+```

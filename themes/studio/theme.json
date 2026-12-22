@@ -1,0 +1,16 @@
+{
+  "name": "Бюро «Форма»",
+  "version": "1.0.0",
+  "description": "Каталог услуг со страницами специалистов",
+  "reservedSlugs": ["admin", "api", "uploads", "services", "specialists"],
+  "locales": ["ru", "en", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],
+  "pageBlocks": ["hero", "service_grid"],
+  "settings": {
+    "siteName": {
+      "default": "Форма"
+    },
+    "footerText": {
+      "default": "Санкт-Петербург"
+    }
+  }
+}

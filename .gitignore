@@ -1,0 +1,163 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+.nyc_output
+
+# Next.js
+.next/
+*.tsbuildinfo
+out/
+build/
+dist/
+
+# Production
+.vercel
+.turbo
+
+# Misc
+.DS_Store
+*.pem
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Local env files
+.env*.local
+.env.local
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.key
+*.pfx
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+/package-lock.json
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+.venv
+
+# IDEs
+.vscode/
+.idea/
+.claude/
+.windsurf/
+.devin/
+.codex/
+.cursor/
+AGENTS.md
+CLAUDE.md
+.cursorrules
+.windsurfrules
+.auth/
+blob-report/
+*.har
+*.p12
+*.p8
+*.jks
+*.ppk
+*.dump
+*.bak
+*.tar.gz.enc
+*.trace
+*.network
+*.db3
+.npmrc
+.pypirc
+.netrc
+.envrc
+.git-credentials
+credentials.json
+secrets.json
+storage-state.json
+storageState.json
+
+# Changesets config and release notes belong in the repository.
+/.changeset/*
+!/.changeset/config.json
+!/.changeset/*.md
+/.changeset/.*
+.husky/_/
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+nul
+
+# Testing artifacts
+test-results/
+playwright-report/
+coverage/
+
+# Local data (Meilisearch, etc)
+data.ms/
+dumps/
+
+# MDHAPS CMS - User data (don't commit)
+core/api/.env
+config/config.json
+# Runtime content type registry, created by the API on first use
+config/content-types.json
+config/theme-settings.json
+config/.theme-settings-*
+config/site-settings.json
+config/.site-settings-*
+config/.last-backup.json
+config/.last-offsite-backup.json
+config/.last-offsite-backup-*
+config/.last-backup-*
+data/*.db
+data/*.sqlite
+data/users.json
+content/uploads/*
+!content/uploads/.gitkeep
+content/cache/*
+!content/cache/.gitkeep
+content/mdhaps.db
+core/api/content/
+# Old upload location (before UPLOADS_DIR was unified)
+core/content/
+*.db
+*.sqlite
+*.log
+*.err
+
+# Dev tool session data
+.playwright-mcp/
+
+# Created by the Windows installer (IIS site root, service logs)
+/public/
+/logs/
+
+# Backups made by core/api/scripts/backup.py (hold secrets)
+/backups/
+
+# e2e test data (CI)
+/e2e-data/
+
+# Installed plugins (see plugins/README.md)
+/plugins/*
+!/plugins/README.md

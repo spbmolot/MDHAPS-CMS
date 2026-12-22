@@ -1,0 +1,5 @@
+numpy==2.2.6
+onnxruntime==1.32.0
+sentencepiece==0.2.3
+tokenizers==0.21.4
+protobuf>=5.29,<6

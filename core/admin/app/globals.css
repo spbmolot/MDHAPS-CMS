@@ -1,0 +1,341 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  font-family: 'Inter Variable', system-ui, sans-serif;
+}
+
+@media print {
+  body:has(.analytics-report) {
+    color-scheme: light;
+    --fg-rgb: 15 23 28;
+    --fg-muted-rgb: 65 80 88;
+    --primary-rgb: var(--brand-text-rgb);
+    --danger-rgb: 180 25 55;
+    --success-rgb: 8 105 75;
+    --surface-rgb: 255 255 255;
+    --surface-muted-rgb: 239 244 245;
+    --bg-rgb: 255 255 255;
+    --border-rgb: 210 218 220;
+    print-color-adjust: exact;
+  }
+  body:has(.analytics-report) #workspace-sidebar,
+  body:has(.analytics-report) #workspace-sidebar ~ div > header {
+    display: none;
+  }
+  body:has(.analytics-report) #workspace-sidebar ~ div,
+  body:has(.analytics-report) main {
+    padding: 0;
+    display: block;
+  }
+  .analytics-report section,
+  .analytics-report li {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+  .analytics-report > .grid {
+    display: block;
+  }
+  .analytics-report section {
+    margin-block: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Design tokens. Light theme is the default (:root), dark is `.dark` on <html>.
+ * Every color exists twice: as a hex (for var() consumers: gradients, rings,
+ * color inputs) and as an RGB triplet (for Tailwind opacity modifiers).
+ * ------------------------------------------------------------------------- */
+
+:root {
+  --brand: #19bdd0;
+  --brand-on: #000;
+  --brand-ink: #094249;
+  --brand-mid: #128a98;
+  --brand-light: #8edfe8;
+  --brand-pale: #dff6f8;
+  --brand-text: #0b6973;
+  --brand-rgb: 25 189 208;
+  --brand-text-rgb: 11 105 115;
+  --brand-dark-rgb: 77 215 232;
+  --brand-hover-rgb: 9 87 95;
+  --brand-dark-hover-rgb: 128 225 237;
+  --bg: #f5f7f8;
+  --surface: #ffffff;
+  --surface-muted: #eff4f5;
+  --border: #dce4e6;
+  --border-strong: #c0d0d4;
+  --fg: #132630;
+  --fg-muted: #52636a;
+  --primary: rgb(var(--primary-rgb));
+  --primary-hover: rgb(var(--primary-hover-rgb));
+  --primary-fg: rgb(var(--primary-fg-rgb));
+  --accent: rgb(var(--accent-rgb));
+  --success: #087255;
+  --warning: #985007;
+  --danger: #c02946;
+  --ring: rgb(var(--primary-rgb) / 0.32);
+
+  --bg-rgb: 245 247 248;
+  --surface-rgb: 255 255 255;
+  --surface-muted-rgb: 239 244 245;
+  --border-rgb: 220 228 230;
+  --border-strong-rgb: 192 208 212;
+  --fg-rgb: 19 38 48;
+  --fg-muted-rgb: 82 99 106;
+  --primary-rgb: var(--brand-text-rgb);
+  --primary-hover-rgb: var(--brand-hover-rgb);
+  --primary-fg-rgb: 255 255 255;
+  --accent-rgb: var(--primary-rgb);
+  --success-rgb: 8 114 85;
+  --warning-rgb: 152 80 7;
+  --danger-rgb: 192 41 70;
+
+  --shadow-card: 0 2px 5px rgb(21 43 50 / 0.025), 0 1px 1px rgb(21 43 50 / 0.015);
+  --shadow-pop: 0 4px 12px rgb(21 43 50 / 0.05), 0 18px 46px rgb(21 43 50 / 0.1);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0f171c;
+  --surface: #162127;
+  --surface-muted: #202f36;
+  --border: #303e46;
+  --border-strong: #54646e;
+  --fg: #f2f6f8;
+  --fg-muted: #b2c2c9;
+  --primary: rgb(var(--primary-rgb));
+  --primary-hover: rgb(var(--primary-hover-rgb));
+  --primary-fg: rgb(var(--primary-fg-rgb));
+  --accent: rgb(var(--accent-rgb));
+  --success: #69d9ba;
+  --warning: #ffc883;
+  --danger: #ff97a9;
+  --ring: rgb(var(--primary-rgb) / 0.32);
+
+  --bg-rgb: 15 23 28;
+  --surface-rgb: 22 33 39;
+  --surface-muted-rgb: 32 47 54;
+  --border-rgb: 48 62 70;
+  --border-strong-rgb: 84 100 110;
+  --fg-rgb: 242 246 248;
+  --fg-muted-rgb: 178 194 201;
+  --primary-rgb: var(--brand-dark-rgb);
+  --primary-hover-rgb: var(--brand-dark-hover-rgb);
+  --primary-fg-rgb: 13 22 25;
+  --accent-rgb: var(--primary-rgb);
+  --success-rgb: 105 217 186;
+  --warning-rgb: 255 200 131;
+  --danger-rgb: 255 151 169;
+
+  --shadow-card: 0 2px 6px rgb(0 0 0 / 0.1);
+  --shadow-pop: 0 12px 40px rgb(0 0 0 / 0.36);
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+  font-feature-settings: 'cv05', 'cv11';
+}
+
+::selection {
+  background: rgb(var(--primary-rgb) / 0.2);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+button,
+a,
+input,
+textarea,
+select,
+[tabindex] {
+  scroll-margin-block-start: 6rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+main :where(h1, h2, h3, p, label, dd) {
+  overflow-wrap: anywhere;
+}
+
+@layer base {
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  tbody tr {
+    transition: background-color 120ms;
+  }
+
+  @media (max-width: 767px) {
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select {
+      font-size: 1rem !important;
+    }
+  }
+}
+
+/* Subtle themed scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--border-strong-rgb) / 0.6) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--border-strong-rgb) / 0.6);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+ * TipTap rich text editor. The typography plugin is intentionally not used;
+ * instead .ProseMirror is styled directly with design tokens.
+ * ------------------------------------------------------------------------- */
+
+.ProseMirror {
+  @apply text-foreground;
+  min-height: 300px;
+  padding: 1rem;
+  outline: none;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+}
+
+[data-field-path*='.'] .ProseMirror {
+  min-height: 9rem;
+}
+
+[data-field-path] [aria-invalid='true'] {
+  @apply border-danger;
+}
+
+.ProseMirror p {
+  margin: 0 0 0.75em;
+}
+.ProseMirror p:last-child {
+  margin-bottom: 0;
+}
+
+.ProseMirror h1,
+.ProseMirror h2,
+.ProseMirror h3,
+.ProseMirror h4 {
+  @apply text-foreground font-semibold;
+  line-height: 1.3;
+  margin: 1.4em 0 0.5em;
+}
+.ProseMirror h1:first-child,
+.ProseMirror h2:first-child,
+.ProseMirror h3:first-child,
+.ProseMirror h4:first-child {
+  margin-top: 0;
+}
+.ProseMirror h1 {
+  font-size: 1.6em;
+}
+.ProseMirror h2 {
+  font-size: 1.35em;
+}
+.ProseMirror h3 {
+  font-size: 1.15em;
+}
+.ProseMirror h4 {
+  font-size: 1em;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  margin: 0 0 0.75em;
+  padding-inline-start: 1.5em;
+}
+.ProseMirror ul {
+  list-style: disc;
+}
+.ProseMirror ol {
+  list-style: decimal;
+}
+.ProseMirror li {
+  margin: 0.25em 0;
+}
+.ProseMirror li p {
+  margin: 0;
+}
+
+.ProseMirror a {
+  @apply text-primary underline underline-offset-2;
+}
+
+.ProseMirror blockquote {
+  margin: 1em 0;
+  padding-block: 0.25em;
+  padding-inline-start: 1em;
+  border-inline-start: 3px solid rgb(var(--primary-rgb) / 0.5);
+  color: rgb(var(--fg-muted-rgb));
+}
+
+.ProseMirror code {
+  @apply rounded;
+  background: rgb(var(--surface-muted-rgb));
+  border: 1px solid rgb(var(--border-rgb));
+  padding: 0.1em 0.35em;
+  font-size: 0.875em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.ProseMirror pre {
+  @apply rounded-lg;
+  background: rgb(var(--surface-muted-rgb));
+  border: 1px solid rgb(var(--border-rgb));
+  padding: 0.75em 1em;
+  margin: 1em 0;
+  overflow-x: auto;
+}
+.ProseMirror pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 0.875em;
+}
+
+.ProseMirror hr {
+  margin: 1.5em 0;
+  border: none;
+  border-top: 1px solid rgb(var(--border-rgb));
+}
+
+.ProseMirror img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+
+.ProseMirror u {
+  text-underline-offset: 2px;
+}
+
+/* Placeholder of @tiptap/extension-placeholder */
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: rgb(var(--fg-muted-rgb) / 0.6);
+}

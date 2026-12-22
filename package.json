@@ -1,0 +1,101 @@
+{
+  "name": "mdhaps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MDHAPS CMS - Modern Headless CMS with Analytics, Plugins and Search",
+  "keywords": [
+    "cms",
+    "headless-cms",
+    "mdhaps",
+    "content-management"
+  ],
+  "author": "MDHAPS Team",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spbmolot/MDHAPS-CMS.git"
+  },
+  "bugs": "https://github.com/spbmolot/MDHAPS-CMS/issues",
+  "homepage": "https://github.com/spbmolot/MDHAPS-CMS#readme",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.24.0 <25",
+    "pnpm": "8.15.0"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "bin": {
+    "mdhaps": "./start.js"
+  },
+  "scripts": {
+    "install:cms": "node install.js",
+    "doctor": "node start.js --check",
+    "docs:check": "python tools/docs.py check",
+    "docs:build": "python tools/docs.py build",
+    "docs:reference": "python tools/reference.py",
+    "credits:check": "python tools/credits/generate.py --check",
+    "release:build": "python tools/release/source.py build",
+    "release:verify": "python tools/release/source.py verify",
+    "test:release": "python -m unittest discover -s tools/release",
+    "test:docs": "python -m unittest discover -s tools/docs_tests",
+    "test:manual": "node tools/docs_tests/offline.cjs",
+    "test:installer": "node --test tests/installer/*.test.cjs",
+    "start": "node start.js",
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "test": "turbo run test",
+    "test:watch": "turbo run test:watch",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:debug": "playwright test --debug",
+    "test:e2e:report": "playwright show-report",
+    "lint": "turbo run lint",
+    "lint:fix": "turbo run lint:fix",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "type-check": "turbo run type-check",
+    "clean": "turbo run clean && rm -rf node_modules",
+    "preview": "turbo run preview",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "pnpm build && changeset publish",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.27.1",
+    "@commitlint/cli": "^18.6.0",
+    "@commitlint/config-conventional": "^18.6.0",
+    "@playwright/test": "^1.40.1",
+    "@types/node": "^20.11.0",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0",
+    "eslint": "^8.56.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-import": "^2.29.1",
+    "husky": "^9.0.10",
+    "lint-staged": "^15.2.0",
+    "markdown-it": "14.1.0",
+    "prettier": "^3.2.4",
+    "turbo": "^1.12.0",
+    "typescript": "^5.3.3",
+    "@next/eslint-plugin-next": "16.5.3",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "5.2.0",
+    "eslint-plugin-jsx-a11y": "6.10.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "next": "16.5.3",
+      "react": "19.3.1",
+      "react-dom": "19.3.1"
+    }
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,jsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
+  }
+}

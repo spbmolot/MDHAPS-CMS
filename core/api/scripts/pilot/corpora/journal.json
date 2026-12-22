@@ -1,0 +1,300 @@
+{
+  "source": "control",
+  "site": "journal",
+  "documents": [
+    {
+      "slug": "launch",
+      "en": {
+        "title": "Scheduled publication",
+        "body": "An editor can release an article at a chosen hour."
+      },
+      "ru": {
+        "title": "Публикация по расписанию",
+        "body": "Редактор может выпустить статью в выбранный час."
+      }
+    },
+    {
+      "slug": "restore",
+      "en": {
+        "title": "Revision history",
+        "body": "Restore an earlier version if the latest edit removed an important paragraph."
+      },
+      "ru": {
+        "title": "История версий",
+        "body": "Верните предыдущую версию, если при последней правке пропал важный абзац."
+      }
+    },
+    {
+      "slug": "approval",
+      "en": {
+        "title": "Editorial review",
+        "body": "A reviewer checks the facts before approving the draft."
+      },
+      "ru": {
+        "title": "Редакторская проверка",
+        "body": "Рецензент проверяет факты перед согласованием черновика."
+      }
+    },
+    {
+      "slug": "access",
+      "en": {
+        "title": "Author permissions",
+        "body": "Authors can write their own stories without access to site settings."
+      },
+      "ru": {
+        "title": "Права авторов",
+        "body": "Авторы могут писать свои материалы без доступа к настройкам сайта."
+      }
+    },
+    {
+      "slug": "locale",
+      "en": {
+        "title": "Translation workflow",
+        "body": "Publish separate English and Russian editions of a story."
+      },
+      "ru": {
+        "title": "Перевод статей",
+        "body": "Выпускайте отдельные версии материала на английском и русском языках."
+      }
+    },
+    {
+      "slug": "thumbnail",
+      "en": {
+        "title": "Cover image",
+        "body": "Choose a focal point to keep the face visible in a square crop."
+      },
+      "ru": {
+        "title": "Изображение для обложки",
+        "body": "Выберите точку фокуса, чтобы при квадратной обрезке лицо осталось в кадре."
+      }
+    },
+    {
+      "slug": "discussion",
+      "en": {
+        "title": "Comment moderation",
+        "body": "Visitors can read a reply once a moderator accepts it."
+      },
+      "ru": {
+        "title": "Модерация комментариев",
+        "body": "Посетители увидят ответ после одобрения модератором."
+      }
+    },
+    {
+      "slug": "traffic",
+      "en": {
+        "title": "Page views",
+        "body": "The analytics report shows which articles attract the most readers."
+      },
+      "ru": {
+        "title": "Просмотры страниц",
+        "body": "Отчёт аналитики показывает, какие статьи привлекают больше всего читателей."
+      }
+    }
+  ],
+  "queries": [
+    {
+      "locale": "en",
+      "q": "scheduled publication",
+      "relevant": ["launch"],
+      "weight": 18
+    },
+    {
+      "locale": "en",
+      "q": "delay a post until tomorrow",
+      "relevant": ["launch"],
+      "weight": 6
+    },
+    {
+      "locale": "en",
+      "q": "revision history",
+      "relevant": ["restore"],
+      "weight": 12
+    },
+    {
+      "locale": "en",
+      "q": "undo accidental changes",
+      "relevant": ["restore"],
+      "weight": 6
+    },
+    {
+      "locale": "en",
+      "q": "editorial review",
+      "relevant": ["approval"],
+      "weight": 8
+    },
+    {
+      "locale": "en",
+      "q": "who signs off on a text",
+      "relevant": ["approval"],
+      "weight": 5
+    },
+    {
+      "locale": "en",
+      "q": "author permissions",
+      "relevant": ["access"],
+      "weight": 6
+    },
+    {
+      "locale": "en",
+      "q": "restrict a writer account",
+      "relevant": ["access"],
+      "weight": 4
+    },
+    {
+      "locale": "en",
+      "q": "translation workflow",
+      "relevant": ["locale"],
+      "weight": 5
+    },
+    {
+      "locale": "en",
+      "q": "bilingual news",
+      "relevant": ["locale"],
+      "weight": 3
+    },
+    {
+      "locale": "en",
+      "q": "cover image",
+      "relevant": ["thumbnail"],
+      "weight": 4
+    },
+    {
+      "locale": "en",
+      "q": "photo cuts off a head",
+      "relevant": ["thumbnail"],
+      "weight": 3
+    },
+    {
+      "locale": "en",
+      "q": "comment moderation",
+      "relevant": ["discussion"],
+      "weight": 3
+    },
+    {
+      "locale": "en",
+      "q": "screen reader feedback",
+      "relevant": ["discussion"],
+      "weight": 2
+    },
+    {
+      "locale": "en",
+      "q": "page views",
+      "relevant": ["traffic"],
+      "weight": 2
+    },
+    {
+      "locale": "en",
+      "q": "popular posts",
+      "relevant": ["traffic"],
+      "weight": 1
+    },
+    {
+      "locale": "en",
+      "q": "concert tickets",
+      "relevant": [],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "публикация по расписанию",
+      "relevant": ["launch"],
+      "weight": 18
+    },
+    {
+      "locale": "ru",
+      "q": "отложить пост до завтра",
+      "relevant": ["launch"],
+      "weight": 6
+    },
+    {
+      "locale": "ru",
+      "q": "история версий",
+      "relevant": ["restore"],
+      "weight": 12
+    },
+    {
+      "locale": "ru",
+      "q": "отменить случайные изменения",
+      "relevant": ["restore"],
+      "weight": 6
+    },
+    {
+      "locale": "ru",
+      "q": "редакторская проверка",
+      "relevant": ["approval"],
+      "weight": 8
+    },
+    {
+      "locale": "ru",
+      "q": "кто одобряет материал",
+      "relevant": ["approval"],
+      "weight": 5
+    },
+    {
+      "locale": "ru",
+      "q": "права авторов",
+      "relevant": ["access"],
+      "weight": 6
+    },
+    {
+      "locale": "ru",
+      "q": "ограничить аккаунт журналиста",
+      "relevant": ["access"],
+      "weight": 4
+    },
+    {
+      "locale": "ru",
+      "q": "перевод статей",
+      "relevant": ["locale"],
+      "weight": 5
+    },
+    {
+      "locale": "ru",
+      "q": "двуязычные новости",
+      "relevant": ["locale"],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "изображение для обложки",
+      "relevant": ["thumbnail"],
+      "weight": 4
+    },
+    {
+      "locale": "ru",
+      "q": "на фото обрезало голову",
+      "relevant": ["thumbnail"],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "модерация комментариев",
+      "relevant": ["discussion"],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "фильтрация откликов аудитории",
+      "relevant": ["discussion"],
+      "weight": 2
+    },
+    {
+      "locale": "ru",
+      "q": "просмотры страниц",
+      "relevant": ["traffic"],
+      "weight": 2
+    },
+    {
+      "locale": "ru",
+      "q": "популярные публикации",
+      "relevant": ["traffic"],
+      "weight": 1
+    },
+    {
+      "locale": "ru",
+      "q": "билеты на концерт",
+      "relevant": [],
+      "weight": 3
+    }
+  ]
+}

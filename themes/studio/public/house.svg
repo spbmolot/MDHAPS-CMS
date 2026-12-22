@@ -1,0 +1,20 @@
+<svg viewBox="0 0 700 500" xmlns="http://www.w3.org/2000/svg">
+<defs>
+ <pattern id="plan" width="35" height="35" patternUnits="userSpaceOnUse"><path d="M35 0H0V35" stroke="#7e8d83" fill="none" opacity=".35"/></pattern>
+ <pattern id="slats" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 0V8" stroke="#344c42" stroke-width="3"/></pattern>
+</defs>
+<path fill="url(#plan)" d="M0 0h700v500H0z"/>
+<circle cx="499" cy="148" r="97" fill="#c84523"/>
+<g fill="none" stroke="#3d544a" stroke-width="1.2">
+ <path d="m0 340 682-197M0 414l700-202M0 209l684 230M0 134l700 235M141 84v320M562 81v340" stroke-dasharray="5 6"/>
+ <path fill="#a9b8aa" stroke="none" d="m75 335 311-93 295 83-317 108z"/>
+ <path fill="#f7f5ea" d="m83 325 244 81 290-93-239-72z"/>
+ <path fill="#33483d" d="M141 318V191l216 73v124z"/>
+ <path fill="#7e9488" d="m357 388 205-66V206l-205 58z"/>
+ <path fill="url(#slats)" d="m357 388 205-66V206l-205 58z"/>
+ <path fill="#ecedde" d="M141 318V191l90-76 126 149v124l-28-9V270l-157-51v109z"/>
+ <path fill="#b7c5b7" d="m231 115 206-55 125 146-205 58z"/>
+ <path d="m254 109 126 149m-100-156 125 149m-99-156 125 149m-99-156 125 149m-99-156 125 149m-99-156 125 149m-99-156 125 149"/>
+ <path stroke="#e6e9e0" stroke-width="4" d="M213 234v105m39-92v105m39-93v105"/>
+ <path d="M93 357l232 78M93 347v20m232 58v20M409 411l205-65m-205 55v20m205-85v20"/>
+</g></svg>

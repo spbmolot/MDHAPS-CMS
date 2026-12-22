@@ -1,0 +1,88 @@
+{
+  "slug": "ai-assistant",
+  "name": "AI Assistant",
+  "version": "1.1.0",
+  "description": "Translations, rewriting, SEO, Open Graph and image descriptions through Ollama or an OpenAI-compatible API",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "provider": {
+        "type": "string",
+        "title": "Provider",
+        "description": "ollama — a local Ollama server; openai-compatible — OpenAI or any API with the same /chat/completions endpoint",
+        "enum": ["ollama", "openai-compatible"],
+        "default": "ollama"
+      },
+      "baseUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Base URL",
+        "description": "OpenAI-compatible endpoint root, without /chat/completions. Ollama: http://localhost:11434/v1 (the /v1 matters). OpenAI: https://api.openai.com/v1",
+        "default": "http://localhost:11434/v1"
+      },
+      "apiKey": {
+        "type": "string",
+        "format": "password",
+        "title": "API key",
+        "description": "Sent as Authorization: Bearer. Not needed for a local Ollama — leave empty"
+      },
+      "model": {
+        "type": "string",
+        "title": "Model",
+        "description": "Chat model for translations and SEO texts, e.g. llama3.1 or gpt-4o-mini"
+      },
+      "temperature": {
+        "type": "number",
+        "title": "Temperature",
+        "description": "Lower is more deterministic; translations use the value as it is",
+        "default": 0.3,
+        "minimum": 0,
+        "maximum": 2
+      },
+      "visionModel": {
+        "type": "string",
+        "title": "Vision model",
+        "description": "Multimodal model for image alt texts, e.g. llava or gpt-4o-mini. Without it the alt-text button answers with an unsupported error"
+      },
+      "allowPrivateNetworks": {
+        "type": "boolean",
+        "title": "Allow private network URLs",
+        "description": "Let alt-text download images from internal addresses (localhost, 10.x, 192.168.x, link-local). Dangerous on a public site: editors could make the server probe the internal network. Keep off unless the CMS is internal.",
+        "default": false
+      }
+    },
+    "required": ["model"]
+  },
+  "adminActions": [
+    {
+      "id": "rewrite",
+      "label": "Rewrite",
+      "placement": "content-editor",
+      "route": "/rewrite",
+      "auth": "editor"
+    },
+    {
+      "id": "translate",
+      "label": "AI translate",
+      "placement": "translation-editor",
+      "route": "/translate",
+      "auth": "editor"
+    },
+    {
+      "id": "seo",
+      "label": "Generate SEO",
+      "placement": "content-editor",
+      "route": "/seo",
+      "auth": "editor"
+    },
+    {
+      "id": "alt-text",
+      "label": "Generate alt text",
+      "placement": "media-library",
+      "route": "/alt-text",
+      "auth": "editor"
+    }
+  ]
+}

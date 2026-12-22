@@ -1,0 +1,9 @@
+{
+  "MDHAPS_MONITOR_URL": "https://cms.example.org",
+  "MDHAPS_MONITOR_OWNER": "ops-on-call",
+  "MDHAPS_MONITOR_ALERT_URL": "https://alerts.example.org/incoming/replace-me",
+  "MDHAPS_MONITOR_API_KEY": "replace-with-operations-read-key",
+  "MDHAPS_MONITOR_DISK": "/var/www/mdhaps",
+  "MDHAPS_MONITOR_BACKUP_MARKER": "/var/www/mdhaps/config/.last-offsite-backup.json",
+  "MDHAPS_MONITOR_STATE": "/var/lib/mdhaps-monitor/incidents.json"
+}

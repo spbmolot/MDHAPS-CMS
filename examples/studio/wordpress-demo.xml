@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Архитектурное бюро</title>
+    <wp:wxr_version>1.2</wp:wxr_version>
+    <item>
+      <title>Первая встреча с архитектором</title>
+      <wp:post_type>post</wp:post_type>
+      <wp:status>publish</wp:status>
+      <wp:post_name>first-meeting</wp:post_name>
+      <content:encoded><![CDATA[<p>Начните с рассказа о том, как проходит ваш день дома. Это поможет архитектору предложить удобную планировку.</p><h2>Что взять с собой</h2><ul><li>План участка</li><li>Фотографии места</li><li>Примеры интерьеров</li></ul>]]></content:encoded>
+    </item>
+    <item>
+      <title>Как мы работаем с дневным светом</title>
+      <wp:post_type>post</wp:post_type>
+      <wp:status>draft</wp:status>
+      <wp:post_name>daylight-study</wp:post_name>
+      <content:encoded><![CDATA[<p>В мастерской окна выходят на север. Ровный свет позволяет сравнивать оттенки дерева и камня в течение всего дня.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

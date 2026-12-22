@@ -1,0 +1,40 @@
+name: Bug report / Ошибка
+description: Reproduce a defect without sharing sensitive information / Сообщите об ошибке без конфиденциальных данных
+title: '[Bug] '
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **For security reports see [SECURITY.md](https://github.com/spbmolot/MDHAPS-CMS/blob/master/SECURITY.md).**
+        **Об уязвимостях сообщайте [конфиденциально](https://github.com/spbmolot/MDHAPS-CMS/blob/master/SECURITY.ru.md).**
+        Remove tokens, passwords and customer data. Удалите токены, пароли и данные клиентов.
+  - type: input
+    id: version
+    attributes:
+      label: Release or Git commit / Выпуск или коммит
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment / Окружение
+      description: OS, installation method, browser, database, theme, language / ОС, способ установки, браузер, база, тема и язык
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / Как повторить
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results / Ожидаемый и фактический результат
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized logs or screenshots / Журналы или снимки без чувствительных данных

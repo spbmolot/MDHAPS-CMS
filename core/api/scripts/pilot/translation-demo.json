@@ -1,0 +1,438 @@
+{
+  "journal": [
+    {
+      "source": "synthetic",
+      "site": "journal",
+      "model": "opus-mt-en-ru",
+      "schema": 2,
+      "rubric": "en-ru-release-v1",
+      "group": "A",
+      "pair_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "trial": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "task_count": 8,
+      "results": [
+        {
+          "id": 1,
+          "mode": "model",
+          "editor_ms": 22900,
+          "model_ms": 1260,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 2,
+          "mode": "manual",
+          "editor_ms": 55800,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 3,
+          "mode": "model",
+          "editor_ms": 42800,
+          "model_ms": 1430,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": false,
+            "style": true
+          }
+        },
+        {
+          "id": 4,
+          "mode": "manual",
+          "editor_ms": 29000,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 5,
+          "mode": "model",
+          "editor_ms": 26300,
+          "model_ms": 890,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 6,
+          "mode": "manual",
+          "editor_ms": 49600,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 7,
+          "mode": "model",
+          "editor_ms": 21200,
+          "model_ms": 1220,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 8,
+          "mode": "manual",
+          "editor_ms": 30200,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "synthetic",
+      "site": "journal",
+      "model": "opus-mt-en-ru",
+      "schema": 2,
+      "rubric": "en-ru-release-v1",
+      "group": "B",
+      "pair_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "trial": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "task_count": 8,
+      "results": [
+        {
+          "id": 1,
+          "mode": "manual",
+          "editor_ms": 48300,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 2,
+          "mode": "model",
+          "editor_ms": 35200,
+          "model_ms": 1190,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 3,
+          "mode": "manual",
+          "editor_ms": 32800,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 4,
+          "mode": "model",
+          "editor_ms": 18300,
+          "model_ms": 1010,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 5,
+          "mode": "manual",
+          "editor_ms": 39500,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 6,
+          "mode": "model",
+          "editor_ms": null,
+          "model_ms": 1470,
+          "skipped": true,
+          "quality": null
+        },
+        {
+          "id": 7,
+          "mode": "manual",
+          "editor_ms": 35900,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 8,
+          "mode": "model",
+          "editor_ms": 22000,
+          "model_ms": 1130,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        }
+      ]
+    }
+  ],
+  "studio": [
+    {
+      "source": "synthetic",
+      "site": "studio",
+      "model": "opus-mt-en-ru",
+      "schema": 2,
+      "rubric": "en-ru-release-v1",
+      "group": "A",
+      "pair_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "trial": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "task_count": 8,
+      "results": [
+        {
+          "id": 1,
+          "mode": "model",
+          "editor_ms": 27700,
+          "model_ms": 1190,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 2,
+          "mode": "manual",
+          "editor_ms": 26500,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 3,
+          "mode": "model",
+          "editor_ms": 36500,
+          "model_ms": 1660,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 4,
+          "mode": "manual",
+          "editor_ms": 47200,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 5,
+          "mode": "model",
+          "editor_ms": 36400,
+          "model_ms": 1040,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 6,
+          "mode": "manual",
+          "editor_ms": 28300,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 7,
+          "mode": "model",
+          "editor_ms": 32400,
+          "model_ms": 1500,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": false
+          }
+        },
+        {
+          "id": 8,
+          "mode": "manual",
+          "editor_ms": 32100,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        }
+      ]
+    },
+    {
+      "source": "synthetic",
+      "site": "studio",
+      "model": "opus-mt-en-ru",
+      "schema": 2,
+      "rubric": "en-ru-release-v1",
+      "group": "B",
+      "pair_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "trial": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "task_count": 8,
+      "results": [
+        {
+          "id": 1,
+          "mode": "manual",
+          "editor_ms": 28900,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 2,
+          "mode": "model",
+          "editor_ms": 28100,
+          "model_ms": 1340,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 3,
+          "mode": "manual",
+          "editor_ms": 43000,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 4,
+          "mode": "model",
+          "editor_ms": 46500,
+          "model_ms": 1510,
+          "skipped": false,
+          "quality": {
+            "meaning": false,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 5,
+          "mode": "manual",
+          "editor_ms": 31800,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 6,
+          "mode": "model",
+          "editor_ms": 31100,
+          "model_ms": 1250,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 7,
+          "mode": "manual",
+          "editor_ms": 45100,
+          "model_ms": 0,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        },
+        {
+          "id": 8,
+          "mode": "model",
+          "editor_ms": 30200,
+          "model_ms": 880,
+          "skipped": false,
+          "quality": {
+            "meaning": true,
+            "facts": true,
+            "style": true
+          }
+        }
+      ]
+    }
+  ]
+}

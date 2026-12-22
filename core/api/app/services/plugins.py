@@ -1,0 +1,363 @@
+"""Plugins: the API side of the plugin host (core/plugin-host).
+
+Plugins are Node.js packages in plugins/<slug> on the server, run by the plugin
+host in its own process. The API
+- keeps a registry (the plugins table) synced from the host: what is
+  installed, which hooks and routes each plugin has, enabled flag, settings;
+- calls before-hooks inside content requests (a plugin can change fields or
+  refuse the save) and after-hooks from the event side effects;
+- proxies /api/ext/<slug>/... to plugin routes after checking auth itself.
+
+Before-hooks fail closed: if an enabled plugin subscribed to the hook cannot be
+reached, the save is refused (503) rather than silently skipping its checks.
+"""
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+from fastapi import HTTPException, status
+from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.core.logging import get_logger
+from app.db.models.plugin import Plugin
+from app.security.auth import TokenData
+from app.services.content_types import ContentTypeUpdate
+
+logger = get_logger(__name__)
+
+BEFORE_HOOKS = ("content.beforeSave", "content.beforeDelete")
+AFTER_HOOKS = (
+    "content.created",
+    "content.updated",
+    "content.published",
+    "content.unpublished",
+    "content.deleted",
+    "media.uploaded",
+    "media.updated",
+    "media.deleted",
+)
+
+
+class PluginHostUnavailable(Exception):
+    """The host is not configured, not running or answered nonsense."""
+
+
+@dataclass
+class Caller:
+    """Who the plugin acts for; token lets ctx.api call the API as that user."""
+    user: TokenData | None = None
+    token: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.user is not None and self.user.auth_type == "api_key":
+            self.token = None
+
+    def as_json(self) -> dict[str, Any]:
+        user = None
+        if self.user:
+            user = {"id": self.user.user_id, "email": self.user.email, "role": self.user.role}
+        return {"user": user, "token": self.token}
+
+
+class PluginHost:
+    def __init__(self, url: str, secret: str, timeout: float, route_timeout: float | None = None) -> None:
+        self.url = url.rstrip("/")
+        self.headers = {"X-Plugin-Host-Secret": secret}
+        self.timeout = timeout
+        # Routes can be long-running (an LLM call); hooks cannot, they run inside a transaction
+        self.route_timeout = route_timeout or timeout
+
+    async def _request(self, method: str, path: str, json: dict | None = None, timeout: float | None = None) -> Any:
+        try:
+            async with httpx.AsyncClient(timeout=timeout or self.timeout) as client:
+                response = await client.request(method, f"{self.url}{path}", json=json, headers=self.headers)
+        except httpx.HTTPError as e:
+            raise PluginHostUnavailable(f"plugin host unreachable: {e}") from e
+        if response.status_code != 200:
+            raise PluginHostUnavailable(f"plugin host answered {response.status_code}: {response.text[:200]}")
+        return response.json()
+
+    async def list_plugins(self) -> list[dict[str, Any]]:
+        return await self._request("GET", "/plugins")
+
+    async def run_hook(self, hook: str, calls: list[dict], payload: dict, caller: Caller) -> dict:
+        return await self._request(
+            "POST", f"/hooks/{hook}", {"plugins": calls, "payload": payload, **caller.as_json()}
+        )
+
+    async def run_route(self, slug: str, settings: dict, request: dict, caller: Caller) -> dict:
+        return await self._request(
+            "POST", f"/routes/{slug}", {"settings": settings, "request": request, **caller.as_json()},
+            timeout=self.route_timeout,
+        )
+
+
+def get_plugin_host() -> PluginHost | None:
+    """None when PLUGIN_HOST_URL is not set: plugins are off."""
+    settings = get_settings()
+    if not settings.plugin_host_url or not settings.plugin_host_secret:
+        return None
+    return PluginHost(
+        settings.plugin_host_url,
+        settings.plugin_host_secret,
+        settings.plugin_host_timeout,
+        route_timeout=settings.plugin_route_timeout,
+    )
+
+
+# --- registry ------------------------------------------------------------------
+
+# Where the admin may render a plugin action button; extending the list is a conscious API change
+ADMIN_ACTION_PLACEMENTS = ("translation-editor", "content-editor", "media-library")
+ADMIN_ACTION_AUTH = ("public", "user", "editor", "admin")
+ADMIN_ACTION_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+
+# Shown instead of a password-format setting value; sending it back keeps the stored secret
+MASKED_SECRET = "********"
+
+
+# Strength order of the auth levels; a weaker button than its route is always an author's mistake
+AUTH_STRENGTH = {"public": 0, "user": 1, "editor": 2, "admin": 3}
+
+
+def _admin_action_error(actions: Any, routes: list[dict]) -> str | None:
+    """adminActions declare buttons the admin shows for a plugin; every field is required,
+    and the button's route must be one of the plugin's declared routes."""
+    if actions is None:
+        return None
+    if not isinstance(actions, list):
+        return "invalid adminActions in plugin.json: must be a list"
+    paths = {}
+    for route in routes:
+        path = route.get("path", "")
+        paths.setdefault(path.rstrip("/") or "/", []).append(route.get("auth"))
+    for index, action in enumerate(actions):
+        where = f"adminActions[{index}]"
+        if not isinstance(action, dict):
+            return f"invalid {where} in plugin.json: must be an object"
+        for key in ("id", "label", "placement", "route", "auth"):
+            if not isinstance(action.get(key), str) or not action[key]:
+                return f"invalid {where} in plugin.json: {key} is required"
+        if not ADMIN_ACTION_ID.match(action["id"]):
+            return f'invalid {where} in plugin.json: id must be slug-like ("translate")'
+        if action["placement"] not in ADMIN_ACTION_PLACEMENTS:
+            return f"invalid {where} in plugin.json: placement must be one of {', '.join(ADMIN_ACTION_PLACEMENTS)}"
+        if action["auth"] not in ADMIN_ACTION_AUTH:
+            return f"invalid {where} in plugin.json: auth must be one of {', '.join(ADMIN_ACTION_AUTH)}"
+        if not action["route"].startswith("/"):
+            return f'invalid {where} in plugin.json: route must start with "/"'
+        target = action["route"].rstrip("/") or "/"
+        if target not in paths:
+            return f"invalid {where} in plugin.json: no route with path {action['route']} declared in routes"
+        # The button may hide the route from low roles (stronger), but showing it to users the
+        # route itself rejects (weaker) is a dead button, so it is an error either way
+        route_auth = min(paths[target], key=lambda a: AUTH_STRENGTH[a])
+        if AUTH_STRENGTH[action["auth"]] < AUTH_STRENGTH[route_auth]:
+            return (
+                f"invalid {where} in plugin.json: auth '{action['auth']}' is weaker than "
+                f"the route's auth '{route_auth}'"
+            )
+    return None
+
+
+def _manifest_error(info: dict[str, Any]) -> str | None:
+    """Content types, fields and admin actions must be valid for the admin forms."""
+    try:
+        for content_type in info.get("contentTypes") or []:
+            ContentTypeUpdate(fields=content_type.get("fields", []))
+        for fields in (info.get("fields") or {}).values():
+            ContentTypeUpdate(fields=fields)
+    except ValidationError as e:
+        first = e.errors()[0]
+        return f"invalid field in plugin.json: {'.'.join(map(str, first['loc']))}: {first['msg']}"
+    return _admin_action_error(info.get("adminActions"), info.get("routes") or [])
+
+
+async def sync_registry(session: AsyncSession, host: PluginHost) -> list[Plugin]:
+    """Add plugins the host reports, refresh known ones, mark vanished ones unavailable."""
+    reported = {info["slug"]: info for info in await host.list_plugins()}
+    existing = {p.slug: p for p in (await session.execute(select(Plugin))).scalars()}
+
+    for slug, info in reported.items():
+        plugin = existing.get(slug)
+        if plugin is None:
+            plugin = Plugin(slug=slug, name=info["name"], settings={}, hooks=[], permissions=[])
+            session.add(plugin)
+            existing[slug] = plugin
+        plugin.name = info["name"]
+        plugin.version = info["version"]
+        plugin.description = info.get("description")
+        plugin.author = info.get("author")
+        plugin.homepage = info.get("homepage")
+        plugin.settings_schema = info.get("settings")
+        plugin.hooks = info.get("hooks") or []
+        plugin.manifest = {
+            "routes": info.get("routes") or [],
+            "contentTypes": info.get("contentTypes") or [],
+            "fields": info.get("fields") or {},
+            "adminActions": info.get("adminActions") or [],
+        }
+        plugin.load_error = info.get("error") or _manifest_error(info)
+        plugin.is_available = True
+        if plugin.load_error and plugin.is_enabled:
+            plugin.is_enabled = False
+            logger.warning("Plugin disabled: failed to load", plugin=slug, error=plugin.load_error)
+
+    for slug, plugin in existing.items():
+        if slug not in reported:
+            plugin.is_available = False
+
+    await session.flush()
+    return sorted(existing.values(), key=lambda p: p.slug)
+
+
+async def active_plugins(session: AsyncSession) -> list[Plugin]:
+    """Enabled plugins that the host has loaded, in the order hooks run (by slug)."""
+    result = await session.execute(
+        select(Plugin)
+        .where(Plugin.is_enabled.is_(True), Plugin.is_available.is_(True), Plugin.load_error.is_(None))
+        .order_by(Plugin.slug)
+    )
+    return list(result.scalars())
+
+
+def _calls(plugins: list[Plugin], hook: str) -> list[dict[str, Any]]:
+    return [{"slug": p.slug, "settings": p.settings or {}} for p in plugins if hook in (p.hooks or [])]
+
+
+# --- hooks -----------------------------------------------------------------------
+
+async def run_before_hook(session: AsyncSession, hook: str, payload: dict, caller: Caller) -> dict:
+    """Run a before-hook; returns the (possibly changed) payload or raises HTTPException."""
+    calls = _calls(await active_plugins(session), hook)
+    if not calls:
+        return payload
+
+    host = get_plugin_host()
+    try:
+        if host is None:
+            raise PluginHostUnavailable("PLUGIN_HOST_URL is not set")
+        result = await host.run_hook(hook, calls, payload, caller)
+    except PluginHostUnavailable as e:
+        logger.error("Plugin host unavailable for a before-hook", hook=hook, error=str(e))
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Plugins are unavailable, the change was not saved. Try again later.",
+        ) from e
+
+    if result.get("ok"):
+        return result["payload"]
+    plugin, message = result.get("plugin"), result.get("message", "")
+    if result.get("kind") == "rejected":
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=message)
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY,
+        detail=f"Plugin '{plugin}' failed, the change was not saved: {message}",
+    )
+
+
+async def run_after_hook(hook: str, payload: dict) -> None:
+    """Background: notify subscribed plugins; failures are only logged."""
+    from app.db.session import get_session_context  # noqa: PLC0415 - avoids an import cycle
+
+    async with get_session_context() as session:
+        calls = _calls(await active_plugins(session), hook)
+    if not calls:
+        return
+    host = get_plugin_host()
+    if host is None:
+        logger.warning("Plugin after-hook skipped: PLUGIN_HOST_URL is not set", hook=hook)
+        return
+    result = await host.run_hook(hook, calls, payload, Caller())
+    for item in result.get("results", []):
+        if not item.get("ok"):
+            logger.error("Plugin after-hook failed", hook=hook, plugin=item.get("slug"), error=item.get("error"))
+
+
+# --- routes ----------------------------------------------------------------------
+
+def match_route(routes: list[dict], method: str, path: str) -> dict | None:
+    """Same matching as the host: "/items/:id" matches "/items/42"."""
+    parts = [p for p in path.split("/") if p]
+    for route in routes:
+        if route["method"] != method.upper():
+            continue
+        segments = [s for s in route["path"].split("/") if s]
+        if len(segments) == len(parts) and all(
+            s.startswith(":") or s == p for s, p in zip(segments, parts)
+        ):
+            return route
+    return None
+
+
+# --- settings --------------------------------------------------------------------
+
+def _password_keys(schema: dict | None) -> set[str]:
+    """Settings keys declared with {"format": "password"}; their values never leave the API."""
+    properties = (schema or {}).get("properties", {})
+    return {k for k, p in properties.items() if isinstance(p, dict) and p.get("format") == "password"}
+
+
+def mask_secrets(schema: dict | None, values: dict[str, Any]) -> dict[str, Any]:
+    """Replace non-empty password-format values with the mask for the settings form."""
+    keys = _password_keys(schema)
+    return {k: (MASKED_SECRET if k in keys and v else v) for k, v in values.items()}
+
+
+def resolve_secret_sentinels(schema: dict | None, values: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+    """Interpret the mask in values the admin sends back:
+    the mask keeps the stored secret, an empty string clears it, anything else is a new secret."""
+    keys = _password_keys(schema)
+    resolved = dict(values)
+    for key in keys & set(resolved):
+        if resolved[key] == MASKED_SECRET:
+            if current.get(key):
+                resolved[key] = current[key]
+            else:
+                del resolved[key]
+        elif resolved[key] == "":
+            del resolved[key]
+    return resolved
+
+
+def effective_settings(plugin: Plugin) -> dict[str, Any]:
+    """Saved values over the schema defaults (what the plugin sees as ctx.settings)."""
+    properties = (plugin.settings_schema or {}).get("properties", {})
+    values = {k: p["default"] for k, p in properties.items() if "default" in p}
+    return {**values, **(plugin.settings or {})}
+
+
+def validate_settings(schema: dict | None, values: dict[str, Any]) -> list[str]:
+    """Check values against the settings schema subset plugins can declare."""
+    properties = (schema or {}).get("properties", {})
+    errors = []
+    for key in values:
+        if key not in properties:
+            errors.append(f"{key}: unknown setting")
+    types = {"string": str, "boolean": bool, "integer": int, "number": (int, float)}
+    for key, prop in properties.items():
+        if key not in values or values[key] is None:
+            if key in (schema or {}).get("required", []):
+                errors.append(f"{key}: required")
+            continue
+        value = values[key]
+        expected = types.get(prop.get("type"), object)
+        # bool is an int in Python, but not a number here
+        if not isinstance(value, expected) or (isinstance(value, bool) and prop.get("type") != "boolean"):
+            errors.append(f"{key}: must be {prop.get('type')}")
+            continue
+        if "enum" in prop and value not in prop["enum"]:
+            errors.append(f"{key}: must be one of {prop['enum']}")
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if "minimum" in prop and value < prop["minimum"]:
+                errors.append(f"{key}: must be >= {prop['minimum']}")
+            if "maximum" in prop and value > prop["maximum"]:
+                errors.append(f"{key}: must be <= {prop['maximum']}")
+        if isinstance(value, str) and "maxLength" in prop and len(value) > prop["maxLength"]:
+            errors.append(f"{key}: at most {prop['maxLength']} characters")
+    return errors

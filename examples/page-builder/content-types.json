@@ -1,0 +1,214 @@
+{
+  "page": {
+    "label": "Page",
+    "description": "Static pages",
+    "icon": "📄",
+    "fields": [
+      {
+        "name": "title",
+        "type": "text",
+        "label": "Title",
+        "required": true
+      },
+      {
+        "name": "body",
+        "type": "richtext",
+        "label": "Content"
+      },
+      {
+        "name": "meta_description",
+        "type": "textarea",
+        "label": "Meta Description"
+      },
+      {
+        "name": "blocks",
+        "type": "blocks",
+        "label": "Page blocks",
+        "maxItems": 40,
+        "block_types": [
+          {
+            "name": "hero",
+            "label": "Hero",
+            "children": [
+              {
+                "name": "eyebrow",
+                "type": "text",
+                "label": "Eyebrow"
+              },
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "text",
+                "type": "textarea",
+                "label": "Description"
+              },
+              {
+                "name": "button",
+                "type": "object",
+                "label": "Button",
+                "children": [
+                  {
+                    "name": "label",
+                    "type": "text",
+                    "label": "Button label",
+                    "required": true
+                  },
+                  {
+                    "name": "url",
+                    "type": "text",
+                    "label": "Link URL",
+                    "required": true,
+                    "placeholder": "/blog"
+                  }
+                ]
+              },
+              {
+                "name": "image",
+                "type": "image",
+                "label": "Image"
+              },
+              {
+                "name": "alt",
+                "type": "text",
+                "label": "Alternative text"
+              }
+            ]
+          },
+          {
+            "name": "features",
+            "label": "Features",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title"
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Features",
+                "required": true,
+                "maxItems": 12,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "title",
+                      "type": "text",
+                      "label": "Title",
+                      "required": true
+                    },
+                    {
+                      "name": "text",
+                      "type": "textarea",
+                      "label": "Description"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "text",
+            "label": "Rich text",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title"
+              },
+              {
+                "name": "body",
+                "type": "richtext",
+                "label": "Content",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "gallery",
+            "label": "Gallery",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title"
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Images",
+                "required": true,
+                "maxItems": 12,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "image",
+                      "type": "image",
+                      "label": "Image",
+                      "required": true
+                    },
+                    {
+                      "name": "alt",
+                      "type": "text",
+                      "label": "Alternative text",
+                      "required": true
+                    },
+                    {
+                      "name": "caption",
+                      "type": "text",
+                      "label": "Caption"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "cta",
+            "label": "Call to action",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "text",
+                "type": "textarea",
+                "label": "Description"
+              },
+              {
+                "name": "button",
+                "type": "object",
+                "label": "Button",
+                "required": true,
+                "children": [
+                  {
+                    "name": "label",
+                    "type": "text",
+                    "label": "Button label",
+                    "required": true
+                  },
+                  {
+                    "name": "url",
+                    "type": "text",
+                    "label": "Link URL",
+                    "required": true,
+                    "placeholder": "/blog"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

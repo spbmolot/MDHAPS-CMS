@@ -1,0 +1,300 @@
+{
+  "source": "control",
+  "site": "studio",
+  "documents": [
+    {
+      "slug": "booking",
+      "en": {
+        "title": "Studio booking",
+        "body": "Reserve a room online by selecting a date and a time slot."
+      },
+      "ru": {
+        "title": "Бронирование студии",
+        "body": "Выберите дату и время, чтобы забронировать зал онлайн."
+      }
+    },
+    {
+      "slug": "rates",
+      "en": {
+        "title": "Rental rates",
+        "body": "An extra hour costs less on weekdays than on weekends."
+      },
+      "ru": {
+        "title": "Стоимость аренды",
+        "body": "В будни дополнительный час стоит дешевле, чем в выходные."
+      }
+    },
+    {
+      "slug": "kit",
+      "en": {
+        "title": "Lighting equipment",
+        "body": "Each photographer can use two softboxes and a reflector at no extra charge."
+      },
+      "ru": {
+        "title": "Осветительное оборудование",
+        "body": "Каждый фотограф может бесплатно пользоваться двумя софтбоксами и отражателем."
+      }
+    },
+    {
+      "slug": "backdrops",
+      "en": {
+        "title": "Paper backgrounds",
+        "body": "Choose white, grey or blue paper for your product photos."
+      },
+      "ru": {
+        "title": "Бумажные фоны",
+        "body": "Для предметной съёмки можно выбрать белую, серую или синюю бумагу."
+      }
+    },
+    {
+      "slug": "makeup",
+      "en": {
+        "title": "Dressing room",
+        "body": "A mirror and a clothes rack are available before your session."
+      },
+      "ru": {
+        "title": "Гримёрная",
+        "body": "До начала съёмки можно воспользоваться зеркалом и вешалкой для одежды."
+      }
+    },
+    {
+      "slug": "travel",
+      "en": {
+        "title": "Parking",
+        "body": "There are three spaces for cars near the main entrance."
+      },
+      "ru": {
+        "title": "Парковка",
+        "body": "У главного входа есть три места для автомобилей."
+      }
+    },
+    {
+      "slug": "delivery",
+      "en": {
+        "title": "Photo delivery",
+        "body": "Customers receive a private download link within seven days."
+      },
+      "ru": {
+        "title": "Передача фотографий",
+        "body": "В течение семи дней клиенты получают персональную ссылку для скачивания."
+      }
+    },
+    {
+      "slug": "cancel",
+      "en": {
+        "title": "Cancellation policy",
+        "body": "We refund the deposit if you cancel at least two days in advance."
+      },
+      "ru": {
+        "title": "Правила отмены",
+        "body": "Мы вернём предоплату, если вы предупредите об отмене минимум за два дня."
+      }
+    }
+  ],
+  "queries": [
+    {
+      "locale": "en",
+      "q": "studio booking",
+      "relevant": ["booking"],
+      "weight": 16
+    },
+    {
+      "locale": "en",
+      "q": "when is the space available",
+      "relevant": ["booking"],
+      "weight": 7
+    },
+    {
+      "locale": "en",
+      "q": "rental rates",
+      "relevant": ["rates"],
+      "weight": 12
+    },
+    {
+      "locale": "en",
+      "q": "how much to pay on Sunday",
+      "relevant": ["rates"],
+      "weight": 7
+    },
+    {
+      "locale": "en",
+      "q": "lighting equipment",
+      "relevant": ["kit"],
+      "weight": 8
+    },
+    {
+      "locale": "en",
+      "q": "what lights are included",
+      "relevant": ["kit"],
+      "weight": 5
+    },
+    {
+      "locale": "en",
+      "q": "paper backgrounds",
+      "relevant": ["backdrops"],
+      "weight": 6
+    },
+    {
+      "locale": "en",
+      "q": "available backdrop colours",
+      "relevant": ["backdrops"],
+      "weight": 4
+    },
+    {
+      "locale": "en",
+      "q": "dressing room",
+      "relevant": ["makeup"],
+      "weight": 6
+    },
+    {
+      "locale": "en",
+      "q": "place to change outfits",
+      "relevant": ["makeup"],
+      "weight": 4
+    },
+    {
+      "locale": "en",
+      "q": "parking",
+      "relevant": ["travel"],
+      "weight": 4
+    },
+    {
+      "locale": "en",
+      "q": "where can I leave my vehicle",
+      "relevant": ["travel"],
+      "weight": 3
+    },
+    {
+      "locale": "en",
+      "q": "photo delivery",
+      "relevant": ["delivery"],
+      "weight": 3
+    },
+    {
+      "locale": "en",
+      "q": "when will my pictures be ready",
+      "relevant": ["delivery"],
+      "weight": 2
+    },
+    {
+      "locale": "en",
+      "q": "cancellation policy",
+      "relevant": ["cancel"],
+      "weight": 2
+    },
+    {
+      "locale": "en",
+      "q": "can I get my money back",
+      "relevant": ["cancel"],
+      "weight": 1
+    },
+    {
+      "locale": "en",
+      "q": "wedding catering",
+      "relevant": [],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "бронирование студии",
+      "relevant": ["booking"],
+      "weight": 16
+    },
+    {
+      "locale": "ru",
+      "q": "свободные часы для съёмки",
+      "relevant": ["booking"],
+      "weight": 7
+    },
+    {
+      "locale": "ru",
+      "q": "стоимость аренды",
+      "relevant": ["rates"],
+      "weight": 12
+    },
+    {
+      "locale": "ru",
+      "q": "цена в воскресенье",
+      "relevant": ["rates"],
+      "weight": 7
+    },
+    {
+      "locale": "ru",
+      "q": "осветительное оборудование",
+      "relevant": ["kit"],
+      "weight": 8
+    },
+    {
+      "locale": "ru",
+      "q": "какой свет входит в комплект",
+      "relevant": ["kit"],
+      "weight": 5
+    },
+    {
+      "locale": "ru",
+      "q": "бумажные фоны",
+      "relevant": ["backdrops"],
+      "weight": 6
+    },
+    {
+      "locale": "ru",
+      "q": "варианты расцветок задника",
+      "relevant": ["backdrops"],
+      "weight": 4
+    },
+    {
+      "locale": "ru",
+      "q": "гримёрная",
+      "relevant": ["makeup"],
+      "weight": 6
+    },
+    {
+      "locale": "ru",
+      "q": "где переодеться",
+      "relevant": ["makeup"],
+      "weight": 4
+    },
+    {
+      "locale": "ru",
+      "q": "парковка",
+      "relevant": ["travel"],
+      "weight": 4
+    },
+    {
+      "locale": "ru",
+      "q": "куда поставить машину",
+      "relevant": ["travel"],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "передача фотографий",
+      "relevant": ["delivery"],
+      "weight": 3
+    },
+    {
+      "locale": "ru",
+      "q": "когда будут готовы снимки",
+      "relevant": ["delivery"],
+      "weight": 2
+    },
+    {
+      "locale": "ru",
+      "q": "правила отмены",
+      "relevant": ["cancel"],
+      "weight": 2
+    },
+    {
+      "locale": "ru",
+      "q": "можно вернуть деньги",
+      "relevant": ["cancel"],
+      "weight": 1
+    },
+    {
+      "locale": "ru",
+      "q": "свадебный банкет",
+      "relevant": [],
+      "weight": 3
+    }
+  ]
+}

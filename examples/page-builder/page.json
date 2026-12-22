@@ -1,0 +1,51 @@
+{
+  "slug": "open-studio",
+  "status": "draft",
+  "fields": {
+    "title": "Open studio",
+    "meta_description": "Visit a working letterpress studio, set type and print your own postcard.",
+    "blocks": [
+      {
+        "type": "hero",
+        "eyebrow": "Saturday workshops",
+        "title": "Pull your first print",
+        "text": "Join a small group at the press. Choose the type, mix a colour and take home a stack of postcards.",
+        "button": {
+          "label": "Explore the journal",
+          "url": "/blog"
+        }
+      },
+      {
+        "type": "features",
+        "title": "At the workbench",
+        "items": [
+          {
+            "title": "Set the type",
+            "text": "Choose letters from the case and lock your message into a frame."
+          },
+          {
+            "title": "Mix the ink",
+            "text": "Work with two pigments and compare the colour on different papers."
+          },
+          {
+            "title": "Print by hand",
+            "text": "Roll the bed through the press and inspect the impression."
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "title": "Before you arrive",
+        "body": "<p>Doors open at <strong>10 am</strong>. Wear clothes you can get ink on. Paper and tools are included.</p>"
+      },
+      {
+        "type": "cta",
+        "title": "More from the print room",
+        "button": {
+          "label": "Read the journal",
+          "url": "/blog"
+        }
+      }
+    ]
+  }
+}

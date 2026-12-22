@@ -1,0 +1,68 @@
+{
+  "name": "MDHAPS Default Theme",
+  "version": "1.0.0",
+  "description": "Стандартная тема MDHAPS CMS с блогом и страницами",
+  "author": "MDHAPS Team",
+  "license": "MIT",
+  "screenshot": "screenshot.png",
+  "requires": {
+    "mdhaps": ">=1.0.0"
+  },
+  "reservedSlugs": ["about", "blog", "search", "admin", "api", "uploads"],
+  "locales": ["en", "ru", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],
+  "pageBlocks": ["hero", "features", "text", "gallery", "cta"],
+  "contentTypes": [
+    {
+      "id": "page",
+      "name": "Страница",
+      "icon": "📄",
+      "fields": ["title", "slug", "content", "meta"]
+    },
+    {
+      "id": "post",
+      "name": "Статья",
+      "icon": "📝",
+      "fields": ["title", "slug", "excerpt", "content", "author", "publishedAt", "meta"]
+    }
+  ],
+  "pages": {
+    "home": "/",
+    "blog": "/blog",
+    "blogPost": "/blog/[slug]",
+    "page": "/[slug]"
+  },
+  "settings": {
+    "primaryColor": {
+      "type": "color",
+      "label": "Основной цвет",
+      "default": "#19bdd0"
+    },
+    "logo": {
+      "type": "image",
+      "label": "Логотип",
+      "default": null
+    },
+    "footerText": {
+      "type": "text",
+      "label": "Текст в футере",
+      "default": "© 2025 MDHAPS CMS"
+    },
+    "socialLinks": {
+      "type": "array",
+      "label": "Социальные сети",
+      "default": []
+    }
+  },
+  "menus": [
+    {
+      "id": "main",
+      "name": "Главное меню",
+      "location": "header"
+    },
+    {
+      "id": "footer",
+      "name": "Меню в футере",
+      "location": "footer"
+    }
+  ]
+}

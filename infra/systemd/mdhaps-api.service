@@ -1,0 +1,56 @@
+[Unit]
+Description=MDHAPS API Service
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
+
+[Service]
+Type=notify
+User=mdhaps
+Group=mdhaps
+WorkingDirectory=/opt/mdhaps/api
+Environment="PATH=/opt/mdhaps/api/venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="MDHAPS_ENV=production"
+EnvironmentFile=/etc/mdhaps/api.env
+
+# Gunicorn configuration
+ExecStart=/opt/mdhaps/api/venv/bin/gunicorn \
+    --config /opt/mdhaps/api/gunicorn_config.py \
+    --bind 0.0.0.0:8000 \
+    --workers 8 \
+    --worker-class uvicorn.workers.UvicornWorker \
+    --log-level info \
+    --access-logfile - \
+    --error-logfile - \
+    app.main:app
+
+# Graceful reload
+ExecReload=/bin/kill -s HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Restart policy
+Restart=always
+RestartSec=5
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/mdhaps/api/logs
+ReadWritePaths=/opt/mdhaps/api/media
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=mdhaps-api
+
+[Install]
+WantedBy=multi-user.target

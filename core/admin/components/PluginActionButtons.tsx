@@ -1,0 +1,95 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { useAccess } from '@/lib/access';
+import { btnSmSecondary } from '@/components/ui';
+import { callPluginAction, fetchPluginActions, type PluginAction } from '@/lib/pluginActions';
+
+export const isRewrite = (action: PluginAction) =>
+  action.plugin === 'ai-assistant' &&
+  action.id === 'rewrite' &&
+  action.placement === 'content-editor';
+
+export function usePluginActions(placement: PluginAction['placement']) {
+  const { account, can } = useAccess();
+  const audience = can('plugins:use') ? [account.id, ...account.permissions].join('|') : '';
+  const [actions, setActions] = useState<PluginAction[]>([]);
+  useEffect(() => {
+    if (!audience) return;
+    let cancelled = false;
+    fetchPluginActions(audience).then((all) => {
+      if (!cancelled) setActions(all.filter((a) => a.placement === placement));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [placement, audience]);
+  return audience ? actions : [];
+}
+
+interface PluginActionButtonsProps {
+  placement: PluginAction['placement'];
+  /** Builds the POST payload at click time, so it always uses current form state */
+  buildPayload: (action: PluginAction) => unknown;
+  /** Receives the successful response body; merging into the form is the caller's job */
+  onResult: (data: Record<string, unknown>, action: PluginAction) => void;
+  className?: string;
+}
+
+/**
+ * Buttons plugins declared for this placement (GET /api/plugins/capabilities).
+ * Renders nothing when no plugin provides an action here. Errors are shown
+ * inline as text — the form itself is never affected (fail-open).
+ */
+export default function PluginActionButtons({
+  placement,
+  buildPayload,
+  onResult,
+  className,
+}: PluginActionButtonsProps) {
+  const t = useT();
+  const actions = usePluginActions(placement).filter((action) => !isRewrite(action));
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  if (actions.length === 0) return null;
+
+  const run = async (action: PluginAction) => {
+    setBusyId(action.id);
+    setError(null);
+    try {
+      const result = await callPluginAction(action, buildPayload(action));
+      if (result.ok) onResult(result.data, action);
+      else setError(result.message ?? t('pluginActions.failed'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <span className={className}>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        {actions.map((action) => (
+          <button
+            key={`${action.plugin}:${action.id}`}
+            type="button"
+            onClick={() => run(action)}
+            disabled={busyId !== null}
+            title={action.plugin_label}
+            className={btnSmSecondary}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-accent" />
+            {busyId === action.id ? t('pluginActions.working') : action.label}
+          </button>
+        ))}
+        {error && (
+          <span role="alert" className="text-sm text-danger">
+            {error}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
