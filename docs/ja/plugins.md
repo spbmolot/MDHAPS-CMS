@@ -1,0 +1,103 @@
+# プラグインの開発とデプロイ
+
+## 2 つの例から始める
+
+独立した `core/plugin-host` プロセスが JavaScript と Python のモジュールを読み込み API からの要求を処理します。モジュールはサービスアカウントの権限で動きます。サービス起動前にソースと依存関係を確認します。標準の `post` タイプを持つテストサイトを使います。
+
+1. ルートで依存関係を導入し Python 環境を有効にします。非公開の端末で次の例などを使い、実験用にランダムな `PLUGIN_HOST_SECRET` を生成します。結果を両プロセスの環境から渡します。秘密値をコミットやログに残さないでください。
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+2. API の環境で `PLUGIN_HOST_URL=http://127.0.0.1:8030` を設定します。両方を設定したら API を再起動します。プラグインを使わない場合はどちらも未設定にします。[設定](configuration.md)を参照します。
+3. 確認済みの 2 例には新規ディレクトリを使います。この端末で `PLUGIN_HOST_SECRET` を設定後、ルートから次の PowerShell コマンドを実行します。再実行時も未使用のディレクトリを選びます。
+
+```powershell
+pnpm turbo run build --filter=@mdhaps/plugin-host
+$lab = New-Item -ItemType Directory -Path ./plugin-lab
+Copy-Item -Recurse examples/plugins/seo,examples/plugins/reading-time -Destination $lab.FullName
+$env:PLUGINS_DIR = $lab.FullName
+$env:PLUGIN_PYTHON = (Get-Command python).Source
+$env:MDHAPS_API_URL = 'http://127.0.0.1:8020/api'
+$env:NODE_ENV = 'development'
+node core/plugin-host/dist/index.js
+```
+
+4. 別端末で `GET http://127.0.0.1:8030/health` を確認します。管理者としてプラグイン画面でサーバーとの同期を選び、`seo` と `reading-time` を有効にします。管理画面を再読み込みして機能一覧を更新します。ファイル変更のたびにサービスの再起動と同期を行います。
+
+## 結果を確認する
+
+- タイトルと `body` に 1 段落の文章を入れ、`meta_title` と `meta_description` を空にして下書きを保存します。SEO プラグインは空欄を埋め、手入力の文章は維持します。`siteUrl` を設定後、CMS API から `GET /api/ext/seo/sitemap.xml` を要求して下書きのアドレスがないことを確認します。
+- Python の例は `meta.reading_minutes` に書き込みます。`maxWords` を小さな正の値にして長い記事を保存します。検証エラーが出て旧版が変わらないことを確認し、制限をゼロに戻します。
+- 見積もりエンドポイントには編集者のセッションが必要です。Bash で `MDHAPS_TOKEN` に [API ガイド](api.md)の手順で取得したユーザーのアクセストークンを設定します。既定速度では 3 語、1 分になります。
+
+```bash
+curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
+  -H "Authorization: Bearer $MDHAPS_TOKEN" \
+  -H "Content-Type: application/json" -d '{"text":"One two three"}'
+```
+
+## プラグインを書く
+
+JavaScript のひな型には対話型ジェネレーターを使います。現在の作業ディレクトリに新しいディレクトリを作成します。確認後 `PLUGINS_DIR` にコピーします。型は `packages/plugin-api`、実装は `examples/plugins/seo` を参照します。
+
+```bash
+pnpm --filter create-cms-plugin build
+node packages/create-cms-plugin/dist/index.js
+```
+
+Python では `title-check` フォルダーに次の 2 ファイルを置きます。フォルダー名は `slug` と一致させます。依存関係が導入済みのインタープリターを選びます。
+
+`plugin.json`
+
+```json
+{
+  "name": "Title check",
+  "slug": "title-check",
+  "version": "1.0.0",
+  "runtime": "python",
+  "main": "index.py"
+}
+```
+
+`index.py`
+
+```python
+def check(draft, ctx):
+    title = draft["fields"].get("title") or ""
+    if draft["contentType"] == "post" and len(title.strip()) < 3:
+        ctx.reject("A longer title is required.")
+
+hooks = {"content.beforeSave": check}
+```
+
+2 文字のタイトルと長いタイトルを試します。最初の保存は `422` で失敗するはずです。保存前フックは `fields` と `meta` の置換値を返せます。無関係な値は維持します。`slug` と `status` は API が管理します。保存トランザクション内で動くので短時間で終えます。コミット後の独立した連携には [Webhook](api.md) を使います。
+
+## パッケージ化とバージョンの承認
+
+1. 検証時にモジュールが実行されるのでパッケージ化前にソースを確認します。既定では `examples/plugins` を使い、別の親ディレクトリは `--source` で指定します。追加スクリプトやデータは `releaseFiles` に明記します。認証情報はアーカイブに含めません。
+
+```bash
+python core/plugin-host/package_plugin.py plugin-reading-time-v1.0.0
+python core/plugin-host/test_package.py
+```
+
+2. 署名済み GitHub リリースは展開前にチェックサム、発行者、ワークフローの識別情報を検証します。信頼するリポジトリとバージョンに置き換え、取得した 3 ファイルのある場所で実行します。
+
+```bash
+repo=spbmolot/MDHAPS-CMS
+tag=plugin-reading-time-v1.0.0
+sha256sum -c "$tag.zip.sha256"
+cosign verify-blob --bundle "$tag.zip.bundle" \
+  --certificate-identity "https://github.com/$repo/.github/workflows/plugin-release.yml@refs/tags/$tag" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tag.zip"
+```
+
+3. サービスを停止し検証済みのフォルダーをコピーします。`NODE_ENV=production` の場合は `PLUGINS_DIR/approved.json` に承認したバージョンを厳密に列挙します。確認済みのものだけにします。空配列で全プラグインが無効になります。識別子とバージョンを照合するので書き込みはデプロイ用アカウントに限定します。
+
+```json
+[{ "slug": "reading-time", "version": "1.0.0" }]
+```
+
+4. 再起動、同期、有効化の後、公開前に下書きで試します。必須チェックが実行できないと保存時に `503` が返る場合があります。サービスログ、承認版、共有シークレット、インタープリターを確認します。切り戻す際は旧ディレクトリと承認一覧を一緒に復元し、再起動と同期をやり直します。

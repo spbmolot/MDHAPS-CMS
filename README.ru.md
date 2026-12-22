@@ -4,6 +4,8 @@
 
 **Molotilo Digital Headless CMS** объединяет API контента на FastAPI, редакционную панель на Next.js и две темы, Default и Studio. Можно вести одно издание или управлять отдельными установками клиентов.
 
+**Руководство** · [English](docs/en/README.md) · [Русский](docs/ru/README.md) · [العربية](docs/ar/README.md) · [Deutsch](docs/de/README.md) · [Español](docs/es/README.md) · [Français](docs/fr/README.md) · [हिन्दी](docs/hi/README.md) · [日本語](docs/ja/README.md) · [Português](docs/pt/README.md) · [中文](docs/zh/README.md)
+
 [Руководство](docs/ru/README.md) · [Установка на сервер](docs/ru/production.md) · [Архивы выпусков](docs/ru/releases.md) · [Сторонние компоненты](THIRD_PARTY_NOTICES.md)
 
 ## Локальный запуск

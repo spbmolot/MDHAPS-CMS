@@ -1,0 +1,66 @@
+# Créer et changer de thème
+
+## Choisir l’interface
+
+Un thème réunit une application Next.js et un manifeste `theme.json`. Le processus du site sert les pages. L’API valide les fonctionnalités en lisant le manifeste actif. Sélectionner un thème dans l’administration modifie la configuration. Déployez séparément l’interface correspondante et dirigez le trafic vers elle. L’installateur standard lance le thème par défaut.
+
+| Thème | Emplacement | Port local | Blocs de page |
+| ------- | ---------------- | ---------- | -------------------------------------------- |
+| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
+| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+
+Default comprend un blog, des pages de contenu et la recherche. Studio propose un catalogue de services avec profils de spécialistes et consultations. Les deux interfaces existent en dix langues. Les dictionnaires fournissent les libellés et le CMS le contenu traduit. Consultez le [circuit de traduction](translations.md) si un article reste dans sa langue d’origine après changement de langue de l’interface.
+
+## Lancer Default en local
+
+Partez d’une API initialisée sur `8020`. Après installation des dépendances, exécutez ces commandes à la racine du dépôt. Sous Windows, utilisez une lettre de lecteur majuscule. Les scripts du paquet choisissent webpack.
+
+```bash
+pnpm --filter @mdhaps/sdk build
+pnpm --filter @mdhaps/theme-default dev
+```
+
+Publiez une page standard, ouvrez son URL localisée et vérifiez titre, liens et médias. Interrogez `/api/theme-runtime` sur le processus du thème. Les valeurs `theme`, `version`, `locales`, `reservedSlugs` et `pageBlocks` décrivent la version réellement compilée.
+
+- Avant compilation, définissez `NEXT_PUBLIC_API_URL` sur l’origine accessible au navigateur sans `/api`. Le code compilé du navigateur conserve cette valeur. Recompilez le thème après modification.
+- Au démarrage, définissez `MDHAPS_API_URL` sur l’adresse côté serveur incluant `/api`. Excluez les adresses privées et identifiants des paramètres du navigateur.
+- Pour actualiser immédiatement Default, faites pointer `THEME_REVALIDATE_URL` dans l’API vers le point de terminaison `/api/revalidate` du thème. Définissez le même secret privé `REVALIDATE_SECRET` dans les deux services. L’API vérifie le point de terminaison voisin d’exécution à la publication. Voir [Configuration](configuration.md).
+
+## Essayer Studio en environnement isolé
+
+La démonstration reproductible la plus rapide utilise des installations API jetables. Activez l’environnement Python, installez les dépendances du projet et exécutez ces commandes depuis la racine. Le test importe l’exemple, lance un thème compilé et vérifie de vraies pages dans Chromium. Il simule les réponses de profil.
+
+```bash
+pnpm --filter @mdhaps/codegen build
+node examples/studio/types.mjs --check
+pnpm --filter @mdhaps/theme-studio build
+pnpm exec playwright install chromium
+python examples/studio/smoke.py
+```
+
+Pour une démonstration persistante, utilisez une installation API vide sur `8021` avec sa propre base, sa configuration, ses fichiers téléversés et ses secrets. Autorisez l’origine du navigateur dans les paramètres de l’API. Lancez Studio depuis la racine du dépôt dans un terminal distinct.
+
+```powershell
+$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8021'
+pnpm --filter @mdhaps/theme-studio build
+$env:MDHAPS_API_URL = 'http://127.0.0.1:8021/api'
+pnpm --filter @mdhaps/theme-studio start
+```
+
+Studio récupère le contenu à chaque requête. Dans l’API, faites pointer `THEME_RUNTIME_URL` vers `http://127.0.0.1:3012/api/theme-runtime`. Laissez `THEME_REVALIDATE_URL` indéfini pour cette installation. Vérifiez que la réponse d’exécution identifie Studio. Indiquez le jeton d’accès de l’administrateur cible dans `MDHAPS_TOKEN`. Depuis `core/api`, lancez chaque commande d’aperçu, vérifiez le plan puis seulement exécutez son équivalent avec `--apply`. Sur une cible vierge, six fiches d’exemple et 54 traductions sont publiées.
+
+```bash
+python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json
+python -m scripts.site_bundle import ../../examples/studio/site.json --url http://127.0.0.1:8021 --content ../../examples/studio/content.json --apply
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021
+python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
+```
+
+Vérifiez `/services/house` et `/specialists/vera`, passez à l’arabe et testez le formulaire de consultation dans un environnement d’envoi isolé. Omettez `--content` lors des prochains imports de profils pour éviter les conflits d’adresses.
+
+## Développer et déployer une variante
+
+1. Copiez un thème existant dans un nouveau dossier sous `themes/`, sans builds, dépendances ni fichiers d’environnement. Choisissez un nom de paquet et un identifiant de répertoire uniques. Mettez à jour manifeste, point de terminaison d’exécution, scripts et port. Vérifiez que l’API voit le dossier via `THEMES_DIR`.
+2. Implémentez chaque bloc déclaré dans le moteur de rendu, réservez les routes fixes de l’application et actualisez les dictionnaires. Comparez le résultat à l’[éditeur visuel](visual-editor.md). Générez les types selon le [guide API](api.md). Testez une longue traduction sur mobile, une traduction manquante et une fiche liée non publiée.
+3. Vérifiez qu’un slug inexistant renvoie HTTP 404. Évitez `loading.tsx` au-dessus des routes appelant `notFound()` car la diffusion en continu pourrait déjà avoir envoyé HTTP 200. Excluez les aperçus de brouillons des caches publics.
+4. Sauvegardez le site. Déployez d’abord le nouveau moteur sur un port libre, vérifiez ses capacités puis basculez simultanément paramètres et routage du proxy. Gardez la compilation et la configuration précédentes pour revenir en arrière. Une publication refusée peut signaler que le moteur déployé ne prend pas en charge un bloc demandé.

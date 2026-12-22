@@ -54,7 +54,7 @@ Check the [admin](http://127.0.0.1:3011), [default theme](http://127.0.0.1:3010)
 1. Start with a test reproducing the issue. For API changes cover authorized and unauthorized access, bad input and retries. For the editor consider concurrent saves in two tabs and language switching.
 2. Register the FastAPI route with permission checks. In the admin use `apiFetch` from `core/admin/lib/api.ts`. This client sends cookies and refreshes the session. Enqueue synchronization jobs in the same transaction as content changes.
 3. For a shared model update the SDK, both themes and examples. Test a direct visit to a missing page and confirm the actual HTTP 404 status. Check long labels, mobile layout, keyboard navigation and Arabic text direction for new UI controls.
-4. Update the English and Russian manuals together. Run `pnpm docs:reference` after modifying API routes or settings. For new dependencies check permissions and credits against the [licensing guide](licensing.md). See [localization](localization.md) to add a language.
+4. Update all published languages of the manual together. Run `pnpm docs:reference` after modifying API routes or settings. For new dependencies check permissions and credits against the [licensing guide](licensing.md). See [localization](localization.md) to add a language.
 
 ## Migrations
 
@@ -114,4 +114,4 @@ pnpm test:e2e
 - If the build passes locally but fails in CI, check import path casing and install in a clean clone. Old package builds can mask missing dependencies.
 - If a browser test fails, use the file and line in the CI summary. Reproduce locally to inspect the first failing request. Keep Playwright traces, screenshots and session data private. For sign-in failures check Redis and the exact admin origins in API settings.
 - Before submitting, inspect `git diff --cached` and `git diff --cached --check`. Exclude secrets, backups, real logs, databases and client uploads. Use Conventional Commits, for example `fix(admin): keep the preview language`. Scope rules live in `.commitlintrc.json`.
-- Open a pull request against `master`. Explain the problem, result, checks and rollback steps. Attach screenshots without personal data for UI changes. For published packages include a change description using `pnpm changeset`. See [contribution guidelines](../../CONTRIBUTING.md) and [releases](releases.md).
+- Open a pull request against `master`. Explain the problem, result, checks and rollback steps. Attach screenshots without personal data for UI changes. For published packages include a change description using `pnpm changeset`. See [contribution guidelines](contributing.md) and [releases](releases.md).

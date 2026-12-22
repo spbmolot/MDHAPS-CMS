@@ -36,6 +36,22 @@ class ManualTests(unittest.TestCase):
             f"{sha256(path.read_bytes())}  {path.name}\n".encode(),
         )
 
+    def test_every_language_gets_its_own_pages_and_search_index(self):
+        self.files["docs/manual.json"] = (
+            b'{"published": ["en", "ru", "ar"], "pages": ["README", "forms"]}',
+            0o644,
+        )
+        for name in ["ar/index.html", "en/forms.html", "ru/forms.html", "ar/forms.html"]:
+            path = self.docs / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("content")
+        with self.assertRaisesRegex(ValueError, "ar/search.js"):
+            manual.manual(self.docs, self.output, "1.0.0", self.files)
+        (self.docs / "ar/search.js").write_text("index")
+        path = manual.manual(self.docs, self.output, "1.0.0", self.files)
+        with zipfile.ZipFile(path) as archive:
+            self.assertIn("mdhaps-1.0.0-docs/ar/forms.html", archive.namelist())
+
     def test_missing_language_or_runtime_file(self):
         (self.docs / "ru/index.html").unlink()
         with self.assertRaisesRegex(ValueError, "Missing"):

@@ -1,6 +1,6 @@
 # Security policy
 
-[English](SECURITY.md) · [Русский](SECURITY.ru.md)
+[English](docs/en/security.md) · [Русский](docs/ru/security.md) · [العربية](docs/ar/security.md) · [Deutsch](docs/de/security.md) · [Español](docs/es/security.md) · [Français](docs/fr/security.md) · [हिन्दी](docs/hi/security.md) · [日本語](docs/ja/security.md) · [Português](docs/pt/security.md) · [中文](docs/zh/security.md)
 
 ## Private reports
 

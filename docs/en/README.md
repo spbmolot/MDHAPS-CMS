@@ -4,6 +4,7 @@ Use this manual with the source revision or release archive it came with. Follow
 
 ## Start here
 
+- [MDHAPS at a glance](overview.md)
 - [Installation and unattended setup](installation.md)
 - [Publish your first page](first-site.md)
 
@@ -35,12 +36,15 @@ Use this manual with the source revision or release archive it came with. Follow
 
 - [Configuration](configuration.md)
 - [Server deployment and updates](production.md)
+- [Release checks and on-call operations](monitoring.md)
 - [Backup and recovery](recovery.md)
 - [Troubleshooting](troubleshooting.md)
 
 ## Project maintenance
 
 - [Development and tests](development.md)
+- [Contributing to MDHAPS](contributing.md)
+- [Security policy](security.md)
 - [Translate and publish the manual](localization.md)
 - [Builds and distribution](releases.md)
 - [License and attribution](licensing.md)

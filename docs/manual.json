@@ -11,7 +11,7 @@
     "pt": ["Português", "ltr"],
     "zh": ["中文", "ltr"]
   },
-  "published": ["en", "ru"],
+  "published": ["en", "ru", "ar", "de", "es", "fr", "hi", "ja", "pt", "zh"],
   "navigation": {
     "en": [
       "Search the manual",
@@ -89,6 +89,7 @@
   },
   "pages": [
     "README",
+    "overview",
     "installation",
     "first-site",
     "content",
@@ -108,9 +109,12 @@
     "search",
     "configuration",
     "production",
+    "monitoring",
     "recovery",
     "troubleshooting",
     "development",
+    "contributing",
+    "security",
     "localization",
     "releases",
     "licensing"

@@ -10,7 +10,7 @@ Choose one version on the [MDHAPS releases page](https://github.com/spbmolot/MDH
 | `mdhaps-1.0.0.zip`             | The same files in ZIP format for Windows                                        |
 | `manifest.json`                | Git revision, tool versions, paths, sizes, permissions and SHA-256 of each file |
 | `SHA256SUMS`                   | Checksums for both source archives and the manifest                             |
-| `mdhaps-1.0.0-docs.zip`        | Offline English and Russian manuals                                             |
+| `mdhaps-1.0.0-docs.zip`        | Offline manual in ten languages                                                 |
 | `mdhaps-1.0.0-docs.zip.sha256` | Manual checksum                                                                 |
 
 Use the project-named assets. GitHub’s automatic Source code archives may differ in content and checksums. Installation downloads dependencies over the network. To read the manual offline, extract the entire manual archive and open `index.html` in the resulting folder.

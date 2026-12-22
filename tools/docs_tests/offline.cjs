@@ -46,14 +46,88 @@ async function check() {
     );
     await input.press('Enter');
     await page.waitForURL('**/ru/routes.html');
+    await page.locator('summary').click();
     await page.locator('header a[lang=en]').click();
     await page.waitForURL('**/en/routes.html');
+    const queries = {
+      en: 'translation',
+      ru: 'перевод',
+      ar: 'التَّرْجَمَة',
+      de: 'Übersetzung',
+      es: 'traduccion',
+      fr: 'traduction',
+      hi: 'अनुवाद',
+      ja: '翻訳',
+      pt: 'traducao',
+      zh: '翻译',
+    };
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(address('index.html'));
+      assert.deepEqual(
+        await page.locator('nav a').evaluateAll((nodes) => nodes.map((a) => a.lang)),
+        published
+      );
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.locator('nav a[lang=en]').click();
+      for (const lang of published) {
+        const summary = page.locator('summary');
+        await summary.focus();
+        await summary.press('Enter');
+        const option = page.locator(`header a[lang="${lang}"]`);
+        assert.ok(await option.isVisible());
+        await option.press('Escape');
+        assert.ok(await summary.evaluate((node) => document.activeElement === node));
+        await summary.click();
+        await option.click();
+        await page.waitForURL(`**/${lang}/index.html`);
+        assert.equal(await summary.textContent(), locales[lang][0]);
+        await input.fill(queries[lang] || 'API');
+        assert.ok(await page.locator('#topics a[data-page="translations"]').isVisible(), lang);
+        await input.fill('no-such-chapter-918');
+        assert.ok(await page.locator('#empty').isVisible());
+        await input.fill('/api/admin/activity');
+        await input.press('Enter');
+        await page.waitForURL(`**/${lang}/routes.html`);
+        assert.equal(
+          await page
+            .locator('code')
+            .first()
+            .evaluate((node) => getComputedStyle(node).direction),
+          'ltr'
+        );
+        await page.locator('header .brand').click();
+        await page.waitForURL(`**/${lang}/index.html`);
+      }
+    }
     for (const lang of published) {
       for (const slug of pages) {
         const filename = lang + '/' + (slug === 'README' ? 'index' : slug) + '.html';
         await page.goto(address(filename));
         assert.equal(await page.locator('html').getAttribute('lang'), lang);
         assert.equal(await page.locator('html').getAttribute('dir'), locales[lang][1]);
+        const menuLinks = await page
+          .locator('header nav a')
+          .evaluateAll((nodes) =>
+            nodes.map((a) => [
+              a.lang,
+              a.hreflang,
+              a.dir,
+              a.getAttribute('href'),
+              a.getAttribute('aria-current'),
+            ])
+          );
+        assert.deepEqual(
+          menuLinks,
+          published.map((target) => [
+            target,
+            target,
+            locales[target][1],
+            '../' + target + '/' + path.basename(filename),
+            target === lang ? 'page' : null,
+          ]),
+          filename
+        );
         const links = await page
           .locator('a')
           .evaluateAll((nodes) => nodes.map((node) => node.href));
@@ -62,7 +136,7 @@ async function check() {
           if (!file.startsWith(base + path.sep) || !fs.existsSync(file))
             errors.push(filename + ' → ' + href);
         }
-        for (const width of [1280, 390]) {
+        for (const width of [1280, 390, 320]) {
           await page.setViewportSize({ width, height: 844 });
           if (
             await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)

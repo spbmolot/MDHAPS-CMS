@@ -1,5 +1,7 @@
 # Проверка выпуска и дежурство
 
+[English](en/monitoring.md) · [Русский](ru/monitoring.md) · [العربية](ar/monitoring.md) · [Deutsch](de/monitoring.md) · [Español](es/monitoring.md) · [Français](fr/monitoring.md) · [हिन्दी](hi/monitoring.md) · [日本語](ja/monitoring.md) · [Português](pt/monitoring.md) · [中文](zh/monitoring.md)
+
 `deploy/operations/monitor.py` запускается с Python 3.11+ и `httpx` из окружения API. Для проверки доступности используйте публичный адрес HTTPS с отдельной машины за пределами сети сайта. Все режимы проверяют сертификат и имя хоста. Для внутреннего удостоверяющего центра задайте `--ca-file /path/to/ca.pem`. Этот файл должен покрывать и получателя уведомлений. Явный флаг `--allow-loopback-http` разрешён для локального стенда на `127.0.0.1`, `::1` или `localhost`.
 
 ## Пул PostgreSQL

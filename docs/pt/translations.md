@@ -1,0 +1,24 @@
+# Central de traduções
+
+## Configure os idiomas
+
+Ative os idiomas e escolha o padrão em `/settings/locales`. A interface oferece inglês, russo, árabe, alemão, espanhol, francês, hindi, japonês, português e chinês. O idioma da interface é independente do idioma do conteúdo. O idioma solicitado pode não ter conteúdo publicado. Revise a navegação, os formulários e os metadados em cada idioma público.
+
+## Uma mudança de 12 para 16 semanas
+
+1. Publique um serviço com prazo de 12 semanas e prepare duas traduções. Salve o original novamente com 16 semanas. Abra `/translations`, filtre por tipo ou título e selecione as traduções desatualizadas.
+2. Abra uma célula. Compare o original anterior, o novo e o valor traduzido. Corrija o texto e os valores repetidos nos blocos. Confirme a tradução em relação ao original atual e envie ou publique conforme suas permissões.
+3. Volte ao mesmo filtro. O segundo idioma deve continuar pendente. Repita o processo nesse idioma e confira a página pública e o [relatório de SEO](seo.md).
+
+## Como ler a matriz
+
+| Estado | O que fazer |
+| ----------- | ------------------------------------------------------------- |
+| `missing` | Crie uma tradução para o idioma de destino. |
+| `unknown` | O histórico do original está incompleto. Compare o texto inteiro manualmente. |
+| `stale` | Confira as diferenças salvas e atualize a tradução. |
+| `draft` | Conclua a edição antes de solicitar revisão. |
+| `review` | Peça uma decisão ao revisor responsável. |
+| `published` | Confirme a URL pública e o original atual. |
+
+A matriz conta células de idioma. Cada página de resultados contém originais distintos. Em edições simultâneas, reabra a tradução mais recente e concilie as diferenças antes de salvar. O servidor usa a identidade e a versão da revisão para distinguir uma tradução substituída de uma edição. A primeira solicitação após reiniciar cria um índice de estados na memória.

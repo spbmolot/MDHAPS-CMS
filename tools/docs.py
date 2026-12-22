@@ -59,13 +59,21 @@ def links(root, path, text):
             raise ValueError(f"missing or external path {target}")
 
 
-def front_matter(root):
-    for name in ("README", "SECURITY", "CONTRIBUTING"):
+def front_matter(root, active):
+    for name, target in (
+        ("README", "README"),
+        ("SECURITY", "security"),
+        ("CONTRIBUTING", "contributing"),
+    ):
         versions = []
         for suffix in ("", ".ru"):
             path = root / (name + suffix + ".md")
             body = path.read_text(encoding="utf-8")
             links(root, path, body)
+            destinations = set(LINK.findall(body))
+            for lang in active:
+                if f"docs/{lang}/{target}.md" not in destinations:
+                    raise ValueError(f"missing {lang} link in {path.name}")
             versions.append(
                 structure(body.replace("docs/ru/", "docs/en/").replace(".ru.md", ".md"))
             )
@@ -103,7 +111,14 @@ def check(root=ROOT):
         raise ValueError("unregistered published language")
     problems, original = [], {}
     if root == ROOT:
-        front_matter(root)
+        front_matter(root, active)
+        index = docs / "README.md"
+        overview = index.read_text(encoding="utf-8")
+        links(root, index, overview)
+        destinations = set(LINK.findall(overview))
+        for lang in active:
+            if f"{lang}/README.md" not in destinations:
+                problems.append(f"missing {lang} handbook link in docs/README.md")
     for lang in sorted(active, key=lambda lang: lang != "en"):
         folder = docs / lang
         found = {path.stem for path in folder.glob("*.md")}
@@ -125,7 +140,7 @@ def check(root=ROOT):
                     original[page] = (detail, body)
                 elif page in original:
                     baseline, source = original[page]
-                    if source == body:
+                    if source.strip() == body.strip():
                         problems.append(f"{lang}/{page} untranslated")
                     for rule, want, got in zip(
                         ("structure", "examples", "inline code", "links"),

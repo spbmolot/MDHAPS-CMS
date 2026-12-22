@@ -1,0 +1,59 @@
+# MDHAPS 概览
+
+[MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
+
+**Molotilo Digital Headless CMS** 集成了基于 FastAPI 的内容 API、基于 Next.js 的编辑工作区以及 Default 和 Studio 两个主题。您可以运营单个出版站点，也可以管理多个客户的独立安装。
+
+[阅读手册](README.md) · [服务器安装](production.md) · [发行归档](releases.md) · [第三方声明](../../THIRD_PARTY_NOTICES.md)
+
+## 本地运行
+
+使用 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 以及带 Compose 的 Docker 来运行 Redis。在 Windows 上，请在盘符大写的路径中打开 PowerShell。若已有源码包，请先解压并跳过前两条命令。
+
+```sh
+git clone https://github.com/spbmolot/MDHAPS-CMS.git
+cd MDHAPS-CMS
+node install.js --check
+node install.js
+node start.js --check
+node start.js
+```
+
+按提示输入自己的管理员邮箱和密码。安装程序会创建 Python 环境，根据工作区锁文件安装软件包，设置本地配置并执行数据库迁移。使用 `node install.js --yes`、已有 Redis 或 PostgreSQL 时请参阅[自动化指南](installation.md)。不要将任何密钥放入 Git。
+
+| 服务 | 本地地址 |
+| ------------------------------ | ---------------------------------------------- |
+| 管理后台 | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
+| 默认主题 | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| API 健康状况 | [健康检查](http://127.0.0.1:8020/api/health) |
+| 开发环境中的交互式 API | [OpenAPI](http://127.0.0.1:8020/docs) |
+
+## 从哪里开始
+
+- [发布第一个页面](first-site.md)，在[可视化编辑器](visual-editor.md)中搭建布局并检查[译文](translations.md)。
+- 添加[表单](forms.md)、[搜索](search.md)和[数据分析](analytics.md)。搜索需要 Meilisearch，数据分析需要 ClickHouse。
+- 检查[链接和 SEO](seo.md)，[迁移内容](transfer.md)并管理[客户站点](fleet.md)。
+- 接入[无头 CMS 客户端](api.md)，创建[主题](themes.md)并添加[插件](plugins.md)。
+
+## 构建与验证
+
+在已安装依赖的代码检出目录中操作，确保 PATH 中有 Python 3.12。`pnpm docs:build` 在 `dist/docs/index.html` 生成可搜索的离线手册。源码包基于 `HEAD` 中已提交的文件构建。
+
+```sh
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+pnpm docs:build
+pnpm credits:check
+pnpm release:build
+pnpm release:verify
+```
+
+已有站点请在更新前[备份并演练恢复](recovery.md)。当前数据库结构修订号为 `026`。开发启动器不会配置公开 Web 服务器。
+
+## 社区与许可
+
+依据 [MIT 许可证](../../LICENSE)，MDHAPS 可以免费使用，包括商业使用。分发副本或实质性部分时保留版权及许可声明。依赖项各有其条款。参见[署名与源码仓库](../../THIRD_PARTY_NOTICES.md)。
+
+[参与贡献](contributing.md) · [私下报告安全问题](security.md) · [翻译手册](localization.md)

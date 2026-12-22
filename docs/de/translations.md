@@ -1,0 +1,24 @@
+# Übersetzungszentrum
+
+## Sprachen einrichten
+
+Aktivieren Sie unter `/settings/locales` Sprachen und wählen Sie die Standardsprache. Die Oberfläche unterstützt Englisch, Russisch, Arabisch, Deutsch, Spanisch, Französisch, Hindi, Japanisch, Portugiesisch und Chinesisch. Oberflächen- und Inhaltssprache sind unabhängig. Für eine angeforderte Sprache gibt es eventuell keine veröffentlichten Inhalte. Prüfen Sie Navigation, Formulare und Metadaten für jede öffentliche Sprache.
+
+## Änderung von 12 auf 16 Wochen
+
+1. Veröffentlichen Sie eine Leistung mit 12 Wochen Vorlauf und erstellen Sie zwei Übersetzungen. Speichern Sie das Original erneut mit 16 Wochen. Öffnen Sie `/translations`, filtern Sie nach Typ oder Titel und wählen Sie die veralteten Übersetzungen.
+2. Öffnen Sie eine Zelle. Vergleichen Sie altes und neues Original mit der Übersetzung. Korrigieren Sie den Text sowie wiederholte Werte in Blöcken. Bestätigen Sie die Übersetzung für den aktuellen Ausgangstext und reichen Sie sie je nach Berechtigung ein oder veröffentlichen Sie sie.
+3. Kehren Sie zum selben Filter zurück. Die zweite Sprache muss weiterhin Prüfbedarf anzeigen. Wiederholen Sie den Vorgang für diese Sprache und prüfen Sie die öffentliche Seite und den [SEO-Bericht](seo.md).
+
+## Matrix lesen
+
+| Status | Maßnahme |
+| ----------- | ------------------------------------------------------------- |
+| `missing` | Übersetzung für die Zielsprache erstellen. |
+| `unknown` | Verlauf des Originals unvollständig. Gesamten Text manuell vergleichen. |
+| `stale` | Gespeicherte Unterschiede prüfen und Übersetzung aktualisieren. |
+| `draft` | Bearbeitung vor der Prüfanforderung abschließen. |
+| `review` | Zuständige Person um Prüfentscheidung bitten. |
+| `published` | Öffentliche URL und aktuellen Ausgangstext bestätigen. |
+
+Die Matrix zählt Sprachzellen. Eine Ergebnisseite enthält unterschiedliche Originale. Bei paralleler Bearbeitung öffnen Sie die neueste Übersetzung erneut und gleichen Unterschiede vor dem Speichern ab. Der Server unterscheidet anhand von Revisionskennung und Version zwischen Ersetzung und Bearbeitung einer Übersetzung. Die erste Anfrage nach einem Neustart erstellt einen Statusindex im Arbeitsspeicher.

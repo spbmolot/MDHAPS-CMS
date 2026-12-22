@@ -1,0 +1,59 @@
+# MDHAPS im Überblick
+
+[MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
+
+**Molotilo Digital Headless CMS** verbindet eine Inhalts-API auf Basis von FastAPI mit einer Redaktionsoberfläche in Next.js und den beiden Themes Default und Studio. Betreiben Sie eine einzelne Publikation oder verwalten Sie getrennte Kundeninstallationen.
+
+[Handbuch lesen](README.md) · [Serverinstallation](production.md) · [Release-Archive](releases.md) · [Drittanbieterhinweise](../../THIRD_PARTY_NOTICES.md)
+
+## Lokal starten
+
+Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Falls Sie ein Quellarchiv haben, entpacken Sie es und überspringen Sie die ersten beiden Befehle.
+
+```sh
+git clone https://github.com/spbmolot/MDHAPS-CMS.git
+cd MDHAPS-CMS
+node install.js --check
+node install.js
+node start.js --check
+node start.js
+```
+
+Geben Sie auf Aufforderung Ihre eigene E-Mail-Adresse und Ihr Passwort für das Administratorkonto ein. Der Installer erstellt die Python-Umgebung, installiert Pakete gemäß dem Lockfile des Workspace, richtet die lokale Konfiguration ein und führt Datenbankmigrationen aus. Für `node install.js --yes`, ein bestehendes Redis oder PostgreSQL nutzen Sie die [Anleitung zur Automatisierung](installation.md). Halten Sie alle Geheimnisse aus Git heraus.
+
+| Dienst | Lokale Adresse |
+| ------------------------------ | ---------------------------------------------- |
+| Verwaltung | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
+| Standard-Theme | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| API-Zustand | [Statusprüfung](http://127.0.0.1:8020/api/health) |
+| Interaktive API in der Entwicklung | [OpenAPI](http://127.0.0.1:8020/docs) |
+
+## Erste Schritte
+
+- [Veröffentlichen Sie Ihre erste Seite](first-site.md), erstellen Sie Layouts im [visuellen Editor](visual-editor.md) und prüfen Sie [Übersetzungen](translations.md).
+- Ergänzen Sie [Formulare](forms.md), [Suche](search.md) und [Analysen](analytics.md). Die Suche benötigt Meilisearch, die Analyse ClickHouse.
+- Prüfen Sie [Links und SEO](seo.md), [übertragen Sie Inhalte](transfer.md) und verwalten Sie [Kundenwebsites](fleet.md).
+- Binden Sie einen [Headless-Client](api.md) an, erstellen Sie [Themes](themes.md) und ergänzen Sie [Plugins](plugins.md).
+
+## Build und Prüfung
+
+Arbeiten Sie in einer Arbeitskopie mit installierten Abhängigkeiten. Python 3.12 muss über PATH erreichbar sein. `pnpm docs:build` erstellt das durchsuchbare Offline-Handbuch unter `dist/docs/index.html`. Das Quellarchiv entsteht aus den in `HEAD` eingecheckten Dateien.
+
+```sh
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+pnpm docs:build
+pnpm credits:check
+pnpm release:build
+pnpm release:verify
+```
+
+Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Die aktuelle Schemarevision ist `026`. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
+
+## Community und Lizenzierung
+
+Unter der [MIT-Lizenz](../../LICENSE) ist MDHAPS auch kommerziell kostenlos nutzbar. Bewahren Sie bei Weitergabe von Kopien oder wesentlichen Teilen den Urheberrechts- und Lizenzvermerk. Für Abhängigkeiten gelten deren eigene Bedingungen. Siehe [Urhebernachweise und Quellrepositorys](../../THIRD_PARTY_NOTICES.md).
+
+[Mitwirken](contributing.md) · [Sicherheitsproblem vertraulich melden](security.md) · [Handbuch übersetzen](localization.md)

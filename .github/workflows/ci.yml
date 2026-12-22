@@ -149,7 +149,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Verify both manuals, notices and generated HTML
+      - name: Verify all manual languages, notices and generated HTML
         run: |
           python tools/docs.py check
           python -m unittest discover -s tools/docs_tests

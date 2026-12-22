@@ -76,11 +76,56 @@ footer small,
 label {
   display: block;
 }
+header {
+  position: relative;
+  z-index: 1;
+}
+summary {
+  cursor: pointer;
+  color: var(--teal);
+  font-weight: 650;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+summary:focus-visible {
+  outline: 3px solid var(--teal);
+}
 header nav,
 .landing nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+header nav {
+  position: absolute;
+  inset-inline-end: 4vw;
+  margin-top: 8px;
+  width: min(92vw, 24rem);
+  max-height: 75vh;
+  overflow: auto;
+  padding: 12px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 16px 32px #1425271a;
+}
+header nav a {
+  padding: 9px;
+  border-radius: 8px;
+  text-align: start;
+}
+header nav a:hover,
+header nav a[aria-current] {
+  background: var(--tint);
+}
+h1:lang(ar),
+h1:lang(hi),
+h2:lang(ar),
+h2:lang(hi),
+h3:lang(ar),
+h3:lang(hi) {
+  line-height: 1.5;
 }
 .grid {
   display: grid;
@@ -93,6 +138,13 @@ aside {
   max-height: 96vh;
   overflow: auto;
   padding: 10px 7px 20px;
+}
+input:placeholder-shown:lang(ar) {
+  direction: rtl;
+}
+input::placeholder {
+  color: var(--faded);
+  opacity: 1;
 }
 input {
   font: inherit;
@@ -125,7 +177,7 @@ h1,
 h2,
 h3 {
   line-height: 1.2;
-  letter-spacing: -0.028em;
+  letter-spacing: normal;
   text-wrap: balance;
 }
 h1 {
@@ -180,17 +232,36 @@ footer {
 }
 .landing {
   max-width: 770px;
-  margin: 12vh auto;
+  margin: 5vh auto;
   padding: 4vw;
 }
 .landing h1 {
   font-size: clamp(2.4rem, 8vw, 5rem);
 }
 .landing nav a {
-  padding: 12px 22px;
+  padding: 14px 18px;
+  font-size: 1.12rem;
+  text-align: start;
   border-radius: 10px;
   font-weight: 700;
   background: var(--tint);
+}
+.landing small {
+  display: block;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.landing h1 small {
+  display: inline;
+  font-size: 1rem;
+}
+.landing nav a:hover {
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+@media (max-width: 480px) {
+  .landing nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (max-width: 760px) {
   .grid {

@@ -1,0 +1,59 @@
+# MDHAPS de un vistazo
+
+[MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
+
+**Molotilo Digital Headless CMS** combina una API de contenido en FastAPI con un espacio de trabajo editorial en Next.js y dos temas, Default y Studio. Puedes gestionar una sola publicación o instalaciones independientes para distintos clientes.
+
+[Lee el manual](README.md) · [Instalación en el servidor](production.md) · [Archivos de distribución](releases.md) · [Avisos de terceros](../../THIRD_PARTY_NOTICES.md)
+
+## Ejecución local
+
+Usa Node.js 24.24.0, pnpm 8.15.0, Python 3.12 y Docker con Compose para Redis. En Windows abre PowerShell en una ruta con la letra de unidad en mayúscula. Si tienes un archivo de código fuente, descomprímelo y omite los dos primeros comandos.
+
+```sh
+git clone https://github.com/spbmolot/MDHAPS-CMS.git
+cd MDHAPS-CMS
+node install.js --check
+node install.js
+node start.js --check
+node start.js
+```
+
+Cuando se solicite, introduce tu propio correo y contraseña de administrador. El instalador crea el entorno Python, instala los paquetes del archivo de bloqueo del espacio de trabajo, prepara la configuración local y aplica las migraciones de la base de datos. Consulta la [guía de automatización](installation.md) para usar `node install.js --yes`, un Redis existente o PostgreSQL. Mantén todos los secretos fuera de Git.
+
+| Servicio | Dirección local |
+| ------------------------------ | ---------------------------------------------- |
+| Administración | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
+| Tema predeterminado | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| Estado de la API | [Estado](http://127.0.0.1:8020/api/health) |
+| API interactiva en desarrollo | [OpenAPI](http://127.0.0.1:8020/docs) |
+
+## Por dónde empezar
+
+- [Publica tu primera página](first-site.md), crea diseños con el [editor visual](visual-editor.md) y revisa las [traducciones](translations.md).
+- Añade [formularios](forms.md), [búsqueda](search.md) y [analítica](analytics.md). La búsqueda requiere Meilisearch y la analítica requiere ClickHouse.
+- Comprueba [enlaces y SEO](seo.md), [traslada contenido](transfer.md) y gestiona [sitios de clientes](fleet.md).
+- Conecta un [cliente headless](api.md), crea [temas](themes.md) y añade [plugins](plugins.md).
+
+## Compilación y verificación
+
+Usa una copia de trabajo con las dependencias instaladas y Python 3.12 en PATH. El comando `pnpm docs:build` crea el manual sin conexión con función de búsqueda en `dist/docs/index.html`. El paquete de código fuente se genera a partir de los archivos confirmados en `HEAD`.
+
+```sh
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+pnpm docs:build
+pnpm credits:check
+pnpm release:build
+pnpm release:verify
+```
+
+Antes de actualizar un sitio existente, [haz una copia de seguridad y ensaya la restauración](recovery.md). La revisión actual del esquema es `026`. El iniciador de desarrollo no configura un servidor web público.
+
+## Comunidad y licencias
+
+Puedes usar MDHAPS gratis bajo la [licencia MIT](../../LICENSE), incluso con fines comerciales. Conserva los avisos de derechos de autor y licencia cuando distribuyas copias o partes sustanciales. Las dependencias mantienen sus propias condiciones. Consulta [atribución y repositorios de origen](../../THIRD_PARTY_NOTICES.md).
+
+[Contribuye](contributing.md) · [Informa de un problema de seguridad en privado](security.md) · [Traduce el manual](localization.md)

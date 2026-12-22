@@ -1,0 +1,103 @@
+# Plugins entwickeln und bereitstellen
+
+## Zwei Einstiegsbeispiele
+
+Der separate Prozess `core/plugin-host` lädt JavaScript- und Python-Module und bedient API-Anfragen. Geladene Module laufen mit den Rechten des Dienstkontos. Prüfen Sie vor dem Dienststart Quellcode und Abhängigkeiten. Nutzen Sie eine Testwebsite mit Standardinhaltstyp `post`.
+
+1. Installieren Sie im Projektstamm die Abhängigkeiten und aktivieren Sie die Python-Umgebung. Erzeugen Sie im privaten Terminal für den Test ein zufälliges `PLUGIN_HOST_SECRET`, etwa mit folgendem Befehl. Übergeben Sie den Wert beiden Prozessen über deren Umgebung. Speichern Sie ihn weder in Git noch in Protokollen.
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+2. Setzen Sie `PLUGIN_HOST_URL=http://127.0.0.1:8030` in der API-Umgebung. Starten Sie nach Konfiguration beider Werte die API neu. Läuft die Website ohne Plugins, lassen Sie beide Plugin-Variablen ungesetzt. Siehe [Konfiguration](configuration.md).
+3. Nutzen Sie für die beiden geprüften Beispiele ein neues Verzeichnis. Führen Sie die folgenden PowerShell-Befehle im Projektstamm aus, nachdem Sie `PLUGIN_HOST_SECRET` in diesem Terminal gesetzt haben. Verwenden Sie bei jedem weiteren Lauf ein unbenutztes Verzeichnis.
+
+```powershell
+pnpm turbo run build --filter=@mdhaps/plugin-host
+$lab = New-Item -ItemType Directory -Path ./plugin-lab
+Copy-Item -Recurse examples/plugins/seo,examples/plugins/reading-time -Destination $lab.FullName
+$env:PLUGINS_DIR = $lab.FullName
+$env:PLUGIN_PYTHON = (Get-Command python).Source
+$env:MDHAPS_API_URL = 'http://127.0.0.1:8020/api'
+$env:NODE_ENV = 'development'
+node core/plugin-host/dist/index.js
+```
+
+4. Prüfen Sie in einem zweiten Terminal `GET http://127.0.0.1:8030/health`. Öffnen Sie als Administrator Plugins, wählen Sie Mit Server synchronisieren und aktivieren Sie `seo` und `reading-time`. Laden Sie den Adminbereich neu, um die Funktionen zu aktualisieren. Wiederholen Sie Dienstneustart und Synchronisierung bei jeder Plugin-Dateiänderung.
+
+## Ergebnis prüfen
+
+- Speichern Sie einen Entwurf mit Titel und einem Absatz in `body`. Lassen Sie `meta_title` und `meta_description` leer. Das SEO-Plugin füllt leere Felder und bewahrt manuelle Eingaben. Konfigurieren Sie `siteUrl` und rufen Sie über die CMS-API `GET /api/ext/seo/sitemap.xml` ab. Prüfen Sie, dass keine Entwurfsadresse erscheint.
+- Das Python-Beispiel schreibt `meta.reading_minutes`. Setzen Sie `maxWords` auf einen kleinen positiven Wert und versuchen Sie, einen längeren Beitrag zu speichern. Erwarten Sie einen Validierungsfehler und eine unveränderte Vorversion. Setzen Sie das Limit auf null zurück.
+- Der Schätz-Endpunkt benötigt eine Redaktionssitzung. Setzen Sie in Bash `MDHAPS_TOKEN` auf das gemäß [API-Leitfaden](api.md) erhaltene Benutzerzugriffstoken. Bei Standardgeschwindigkeit enthält das Ergebnis drei Wörter und eine Minute.
+
+```bash
+curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
+  -H "Authorization: Bearer $MDHAPS_TOKEN" \
+  -H "Content-Type: application/json" -d '{"text":"One two three"}'
+```
+
+## Plugin schreiben
+
+Starten Sie für ein JavaScript-Grundgerüst den interaktiven Generator. Er erstellt im Arbeitsverzeichnis ein neues Verzeichnis. Kopieren Sie das geprüfte Verzeichnis nach `PLUGINS_DIR`. Typen finden Sie in `packages/plugin-api`, eine Implementierung in `examples/plugins/seo`.
+
+```bash
+pnpm --filter create-cms-plugin build
+node packages/create-cms-plugin/dist/index.js
+```
+
+Für Python erstellen Sie einen Ordner `title-check` mit diesen beiden Dateien. Sein Name muss `slug` entsprechen. Wählen Sie einen Interpreter, in dem die Plugin-Abhängigkeiten bereits installiert sind.
+
+`plugin.json`
+
+```json
+{
+  "name": "Title check",
+  "slug": "title-check",
+  "version": "1.0.0",
+  "runtime": "python",
+  "main": "index.py"
+}
+```
+
+`index.py`
+
+```python
+def check(draft, ctx):
+    title = draft["fields"].get("title") or ""
+    if draft["contentType"] == "post" and len(title.strip()) < 3:
+        ctx.reject("A longer title is required.")
+
+hooks = {"content.beforeSave": check}
+```
+
+Testen Sie einen Titel mit zwei Buchstaben und einen längeren. Der erste Speicherversuch sollte mit `422` fehlschlagen. Ein Hook vor dem Speichern kann Ersatzwerte für `fields` und `meta` liefern. Erhalten Sie dabei alle nicht betroffenen Werte. Die API verwaltet `slug` und `status`. Halten Sie die Laufzeit des Hooks kurz, da er innerhalb der Speichertransaktion läuft. Nutzen Sie für unabhängige Integrationen nach dem Commit [Webhooks](api.md).
+
+## Version paketieren und freigeben
+
+1. Prüfen Sie den Quellcode vor dem Paketieren. Die Validierung führt das Modul aus. Standardmäßig nutzt das Werkzeug `examples/plugins`. Ein anderes übergeordnetes Verzeichnis geben Sie mit `--source` an. Führen Sie zusätzliche Skripte und Daten explizit in `releaseFiles` auf. Lassen Sie Zugangsdaten außerhalb des Archivs.
+
+```bash
+python core/plugin-host/package_plugin.py plugin-reading-time-v1.0.0
+python core/plugin-host/test_package.py
+```
+
+2. Prüfen Sie bei signierten GitHub-Releases vor dem Entpacken Prüfsumme, Aussteller und Workflow-Identität. Setzen Sie das vertrauenswürdige Repository und die Version ein. Arbeiten Sie im Verzeichnis der drei heruntergeladenen Dateien.
+
+```bash
+repo=spbmolot/MDHAPS-CMS
+tag=plugin-reading-time-v1.0.0
+sha256sum -c "$tag.zip.sha256"
+cosign verify-blob --bundle "$tag.zip.bundle" \
+  --certificate-identity "https://github.com/$repo/.github/workflows/plugin-release.yml@refs/tags/$tag" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com "$tag.zip"
+```
+
+3. Stoppen Sie den Dienst und kopieren Sie den geprüften Ordner. Bei `NODE_ENV=production` listen Sie die exakt freigegebenen Versionen in `PLUGINS_DIR/approved.json` auf. Nehmen Sie nur geprüfte Plugins auf. Ein leeres Array deaktiviert alle Plugins. Die Liste prüft Identität und Version. Beschränken Sie Schreibzugriffe auf das Bereitstellungskonto.
+
+```json
+[{ "slug": "reading-time", "version": "1.0.0" }]
+```
+
+4. Starten Sie neu, synchronisieren und aktivieren Sie das Plugin und testen Sie vor Veröffentlichung einen Entwurf. Ist eine konfigurierte Pflichtprüfung nicht ausführbar, kann das Speichern `503` liefern. Prüfen Sie Dienstprotokoll, freigegebene Version, gemeinsames Geheimnis und Interpreter. Stellen Sie für den Rollback das alte Plugin-Verzeichnis und die Freigaben gemeinsam wieder her, starten Sie neu und synchronisieren Sie erneut.

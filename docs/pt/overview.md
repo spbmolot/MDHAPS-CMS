@@ -1,0 +1,59 @@
+# Visão geral do MDHAPS
+
+[MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
+
+O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com um espaço de trabalho editorial em Next.js e dois temas, Default e Studio. Você pode gerenciar uma única publicação ou instalações separadas para diferentes clientes.
+
+[Leia o manual](README.md) · [Instalação no servidor](production.md) · [Pacotes de lançamento](releases.md) · [Avisos de terceiros](../../THIRD_PARTY_NOTICES.md)
+
+## Execução local
+
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Se tiver um pacote de código-fonte, extraia-o e pule os dois primeiros comandos.
+
+```sh
+git clone https://github.com/spbmolot/MDHAPS-CMS.git
+cd MDHAPS-CMS
+node install.js --check
+node install.js
+node start.js --check
+node start.js
+```
+
+Quando solicitado, informe seu próprio e-mail e senha de administrador. O instalador cria o ambiente Python, instala os pacotes do arquivo de bloqueio do espaço de trabalho, prepara a configuração local e aplica as migrações do banco de dados. Consulte o [guia de automação](installation.md) para usar `node install.js --yes`, um Redis existente ou PostgreSQL. Mantenha todos os segredos fora do Git.
+
+| Serviço | Endereço local |
+| ------------------------------ | ---------------------------------------------- |
+| Administração | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
+| Tema padrão | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| Integridade da API | [Integridade](http://127.0.0.1:8020/api/health) |
+| API interativa em desenvolvimento | [OpenAPI](http://127.0.0.1:8020/docs) |
+
+## Por onde começar
+
+- [Publique sua primeira página](first-site.md), crie layouts no [editor visual](visual-editor.md) e revise as [traduções](translations.md).
+- Adicione [formulários](forms.md), [busca](search.md) e [análise de dados](analytics.md). A busca exige Meilisearch e a análise de dados exige ClickHouse.
+- Confira [links e SEO](seo.md), [transfira conteúdo](transfer.md) e gerencie [sites de clientes](fleet.md).
+- Conecte um [cliente headless](api.md), crie [temas](themes.md) e adicione [plugins](plugins.md).
+
+## Compilação e verificação
+
+Use uma cópia de trabalho com as dependências instaladas e Python 3.12 no PATH. O comando `pnpm docs:build` cria o manual offline com busca em `dist/docs/index.html`. O pacote de código-fonte é gerado a partir dos arquivos registrados em `HEAD`.
+
+```sh
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+pnpm docs:build
+pnpm credits:check
+pnpm release:build
+pnpm release:verify
+```
+
+Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A revisão atual do esquema é `026`. O inicializador de desenvolvimento não configura um servidor web público.
+
+## Comunidade e licenças
+
+Você pode usar o MDHAPS gratuitamente sob a [licença MIT](../../LICENSE), inclusive para fins comerciais. Preserve os avisos de direitos autorais e de licença ao distribuir cópias ou partes substanciais. As dependências mantêm seus próprios termos. Consulte [atribuição e repositórios de origem](../../THIRD_PARTY_NOTICES.md).
+
+[Contribua](contributing.md) · [Relate um problema de segurança em particular](security.md) · [Traduza o manual](localization.md)

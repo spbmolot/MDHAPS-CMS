@@ -11,7 +11,7 @@
 <!-- Include data changes, service configuration and any downtime. Укажите изменения данных, настройки и перерывы в работе. -->
 
 - [ ] Relevant tests added or updated / Тесты добавлены или обновлены
-- [ ] English and Russian manuals agree / Руководства на обоих языках согласованы
+- [ ] All manual translations agree / Руководство согласовано на всех языках
 - [ ] Changes to dependencies and attribution reviewed / Зависимости и права проверены
 - [ ] No credentials, backups, customer data or generated builds / Нет секретов, резервных копий, данных клиентов и сборок
 
