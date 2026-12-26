@@ -15,7 +15,8 @@ VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link",
 def escape(text):
     text = re.sub(r"\s+", " ", text)
     text = re.sub(r"([\\`*_\[\]<>#~])", r"\\\1", text)
-    return re.sub(r"^( *(?:\d{1,9}(?=[.)]))?)([-+.)])(?= )", r"\1\\\2", text)
+    text = re.sub(r"^( *\d{1,9})([.)])(?= |$)", r"\1\\\2", text)
+    return re.sub(r"^( *)([-+])(?= |$|--+ *$)", r"\1\\\2", text)
 
 
 def destination(value):
