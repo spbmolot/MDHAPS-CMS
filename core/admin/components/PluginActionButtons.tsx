@@ -23,18 +23,25 @@ export const isRewrite = (action: PluginAction) =>
 export function usePluginActions(placement: PluginAction['placement']) {
   const { account, can } = useAccess();
   const audience = can('plugins:use') ? [account.id, ...account.permissions].join('|') : '';
-  const [actions, setActions] = useState<PluginAction[]>([]);
+  const [snapshot, setSnapshot] = useState<{
+    audience: string;
+    placement: PluginAction['placement'];
+    actions: PluginAction[];
+  } | null>(null);
   useEffect(() => {
     if (!audience) return;
     let cancelled = false;
     fetchPluginActions(audience).then((all) => {
-      if (!cancelled) setActions(all.filter((a) => a.placement === placement));
+      if (!cancelled)
+        setSnapshot({ audience, placement, actions: all.filter((a) => a.placement === placement) });
     });
     return () => {
       cancelled = true;
     };
   }, [placement, audience]);
-  return audience ? actions : [];
+  return snapshot?.audience === audience && snapshot.placement === placement
+    ? snapshot.actions
+    : [];
 }
 
 interface PluginActionButtonsProps {

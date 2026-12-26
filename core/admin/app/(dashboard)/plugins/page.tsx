@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
+import { invalidatePluginActions } from '@/lib/pluginActions';
 import { richText, useT } from '@/lib/i18n';
 import {
   alertError,
@@ -67,7 +68,8 @@ export default function PluginsPage() {
     setError(null);
     try {
       const response = await apiFetch(path, { method });
-      if (!response.ok) setError(await errorText(response, t('plugins.actionFailed')));
+      if (response.ok) invalidatePluginActions();
+      else setError(await errorText(response, t('plugins.actionFailed')));
       if (path === '/api/plugins/sync' && response.ok) setData(await response.json());
       else await load();
     } finally {
