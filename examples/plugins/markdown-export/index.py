@@ -86,7 +86,9 @@ class Markdown(HTMLParser):
                 lines.append(marker + indent(item.strip(), " " * len(marker)).lstrip())
                 number += 1
             if parent == "li" and output:
-                output[-1] = output[-1].rstrip() + "\n"
+                # Only a list starting at 1 can interrupt a Markdown paragraph.
+                separator = "\n\n" if tag == "ol" else "\n"
+                output[-1] = output[-1].rstrip() + separator
             text = "\n".join(lines) + "\n\n"
         elif tag == "li":
             text = content
