@@ -36,7 +36,7 @@ test('translation checks report omissions per field and retry without saving', a
       status: 'draft',
       fields: {
         title: 'Hello {name}, 12 of 12',
-        excerpt: 'Price: 5.50',
+        excerpt: 'Price: 5.50, 10-20',
         body: '<p>Order {<strong>order</strong>2}</p>',
       },
     },
@@ -52,7 +52,7 @@ test('translation checks report omissions per field and retry without saving', a
         status: 'draft',
         fields: {
           title: 'Привет, 12',
-          excerpt: 'Цена: ٥٫٥٠',
+          excerpt: 'Цена: ٥٫٥٠, 10–20',
           body: '<p>Заказ {name} 12</p>',
         },
       },

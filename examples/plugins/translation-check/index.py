@@ -4,7 +4,9 @@ import re
 import unicodedata
 from collections import Counter
 
-TOKEN = re.compile(r"\{\{[^\W\d][\w.-]*\}\}|\{[^\W\d][\w.-]*\}|[-−]?\d+(?:[.,٫]\d+)?")
+TOKEN = re.compile(
+    r"\{\{[^\W\d][\w.-]*\}\}|\{[^\W\d][\w.-]*\}|(?:(?<!\d)[-−])?\d+(?:[.,٫]\d+)?"
+)
 
 
 def tokens(text):
