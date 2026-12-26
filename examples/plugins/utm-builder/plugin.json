@@ -1,0 +1,17 @@
+{
+  "slug": "utm-builder",
+  "name": "UTM Builder",
+  "version": "1.0.0",
+  "description": "Build campaign links without changing the draft or visiting the destination.",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "adminActions": [
+    {
+      "id": "build",
+      "label": "UTM Builder",
+      "placement": "content-editor",
+      "route": "/build",
+      "auth": "editor"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import MarkdownExport from '@/components/MarkdownExport';
 import BrandDictionary from '@/components/BrandDictionary';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import RewriteField from '@/components/RewriteField';
+import UtmBuilder from '@/components/UtmBuilder';
 import { ArrowLeft, FileText, Eye, NotebookPen, Save, Search } from 'lucide-react';
 import ContentSettings, {
   editorGrid,
@@ -392,6 +393,7 @@ export default function EditContentPage() {
                     (field) => field.name === 'body' && field.type === 'richtext'
                   ) && <MarkdownExport values={values} slug={slug} />}
                   <BrandDictionary fields={schema.fields} values={values} />
+                  <UtmBuilder />
                   <RewriteField
                     fields={schema.fields}
                     values={values}
