@@ -30,14 +30,18 @@ async function histogram(url: string) {
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error();
   const counts = new Map<number, number>();
+  let overflow = false;
   function count(pixels: Uint8ClampedArray) {
     for (let i = 0; i < pixels.length; i += 4) {
       if (!pixels[i + 3]) continue;
       const rgb = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
-      counts.set(rgb, (counts.get(rgb) ?? 0) + 1);
-      if (counts.size > 4096) return false;
+      const previous = counts.get(rgb);
+      if (previous === undefined && counts.size === 4096) {
+        overflow = true;
+        continue;
+      }
+      counts.set(rgb, (previous ?? 0) + 1);
     }
-    return true;
   }
 
   // Scan flat artwork exactly, including one-pixel accents. Bound memory and
@@ -48,16 +52,16 @@ async function histogram(url: string) {
     const rows = Math.min(canvas.height, height - y);
     ctx.clearRect(0, 0, width, rows);
     ctx.drawImage(image, 0, y, width, rows, 0, 0, width, rows);
-    if (!count(ctx.getImageData(0, 0, width, rows).data)) {
-      const visible = Array.from(counts).slice(0, 4096);
-      counts.clear();
-      canvas.width = canvas.height = 64;
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(image, 0, 0, 64, 64);
-      count(ctx.getImageData(0, 0, 64, 64).data);
-      if (!counts.size) return visible;
-      break;
-    }
+    count(ctx.getImageData(0, 0, width, rows).data);
+  }
+  if (overflow) {
+    const visible = Array.from(counts);
+    counts.clear();
+    canvas.width = canvas.height = 64;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(image, 0, 0, 64, 64);
+    count(ctx.getImageData(0, 0, 64, 64).data);
+    if (!counts.size) return visible;
   }
   return Array.from(counts);
 }
