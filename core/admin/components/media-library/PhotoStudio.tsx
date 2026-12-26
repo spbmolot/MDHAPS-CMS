@@ -7,6 +7,7 @@ import { libraryLabels } from './labels';
 import { useI18n } from '@/lib/i18n';
 
 const outputs = ['cover.jpg', 'thumbnail.jpg', 'copy.webp'];
+const maxUploadBytes = 10 * 1024 * 1024; // media_library.MAX_FILE_SIZE
 
 async function renderCopies(url: string, filename: string, frames: unknown) {
   if (!Array.isArray(frames) || frames.length !== outputs.length) throw new Error();
@@ -27,17 +28,22 @@ async function renderCopies(url: string, filename: string, frames: unknown) {
       h <= 0
     )
       throw new Error();
-    canvas.width = width;
-    canvas.height = height;
     const type = suffix.endsWith('.jpg') ? 'image/jpeg' : 'image/webp';
-    if (type === 'image/jpeg') {
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, width, height);
+    let blob: Blob | null = null;
+    for (const scale of [1, 0.75, 0.5, 0.25]) {
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      if (type === 'image/jpeg') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, left, top, w, h, 0, 0, canvas.width, canvas.height);
+      blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.86));
+      if (blob?.type !== type) throw new Error();
+      if (blob.size <= maxUploadBytes) break;
     }
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(image, left, top, w, h, 0, 0, width, height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.86));
-    if (blob?.type !== type) throw new Error();
+    if (!blob || blob.size > maxUploadBytes) throw new Error();
     files.push(
       new File([blob], filename.replace(/\.[^.]+$/, '').slice(0, 200) + '-' + suffix, { type })
     );

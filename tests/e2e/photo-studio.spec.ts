@@ -73,9 +73,20 @@ test('photo studio retries only missing copies and leaves the source untouched',
       [stamp + '-thumbnail.jpg', 320, 320, 'image/jpeg'],
       [stamp + '-copy.webp', 800, 600, 'image/webp'],
     ]);
-    // A fresh click after completion starts a new set, not another retry.
+    // Simulate an oversized first encode without a large fixture.
+    await page.evaluate(() => {
+      const encode = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+        if (type === 'image/webp' && this.width === 800) {
+          callback(new Blob([new Uint8Array(10 * 1024 * 1024 + 1)], { type }));
+          return;
+        }
+        encode.call(this, callback, type, quality);
+      };
+    });
     await studio.click();
     await expect.poll(() => uploads.length).toBe(7);
+    expect(uploads[6]).toMatchObject({ width: 600, height: 450, mime_type: 'image/webp' });
     await expect(details).toContainText('3/3');
     expect(new Set(uploads.map((item) => item.url)).size).toBe(7);
     expect(await (await request.get(API_URL + uploads[0].url)).body()).toEqual(buffer);
