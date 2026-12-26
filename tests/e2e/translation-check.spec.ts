@@ -37,7 +37,7 @@ test('translation checks report omissions per field and retry without saving', a
       fields: {
         title: 'Hello {name}, 12 of 12',
         excerpt: 'Price: 5.50',
-        body: '<p>Order {order2}</p>',
+        body: '<p>Order {<strong>order</strong>2}</p>',
       },
     },
   });
