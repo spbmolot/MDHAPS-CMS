@@ -24,7 +24,8 @@ test('brand suggestions use saved rules, recover after an error and leave the dr
   await page.goto(`${ADMIN_URL}/content/new?type=post`);
   const check = page.getByRole('button', { name: 'Check brand terms' });
   await check.click();
-  await expect(page.getByRole('alert')).toContainText('Check 1–100000 characters');
+  const error = page.getByRole('alert').filter({ hasText: 'Check 1–100000 characters' });
+  await expect(error).toBeVisible();
 
   const title = page.locator('#field-title');
   const draft = 'Молот, молот, молот и молоток';
@@ -35,7 +36,7 @@ test('brand suggestions use saved rules, recover after an error and leave the dr
   const report = page.getByRole('status').filter({ hasText: 'C Plus Plus' });
   await expect(report).toContainText('молот → Молот (×2)');
   await expect(report.getByRole('listitem')).toHaveCount(2);
-  await expect(page.getByText(/Check 1–100000 characters/)).toHaveCount(0);
+  await expect(error).toHaveCount(0);
   await expect(title).toHaveValue(draft);
   await expect(page.locator('.ProseMirror')).toHaveText('C++');
 
@@ -48,7 +49,11 @@ test('brand suggestions use saved rules, recover after an error and leave the dr
   await page.goto(`${ADMIN_URL}/plugins`);
   await disable.click();
   await expect(enable).toBeVisible();
+  const capabilities = page.waitForResponse(
+    (res) => res.url().endsWith('/api/plugins/capabilities') && res.request().method() === 'GET'
+  );
   await page.goto(`${ADMIN_URL}/content/new?type=post`);
+  expect((await capabilities).ok()).toBeTruthy();
   await expect(title).toBeVisible();
   await expect(check).toHaveCount(0);
 });
