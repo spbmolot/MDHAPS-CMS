@@ -40,7 +40,7 @@ function check(req, ctx) {
     ) {
       return failure('settings', 'Invalid or duplicate brand rule on line ' + (index + 1) + '.');
     }
-    if (terms.size >= 100) return failure('settings', 'Use at most 100 brand rules.');
+    if (terms.length >= 100) return failure('settings', 'Use at most 100 brand rules.');
     const literal = term.replace(/[.*+?^$}{()|[\]\\]/g, '\\$&');
     terms.push({ literal, preferred, exact: new RegExp('^' + literal + '$', 'iu') });
   }
