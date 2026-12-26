@@ -132,9 +132,11 @@ export function originalText(fields: FieldDefinition[], values: FieldValues) {
     // Inline marks can split a placeholder or number; only block boundaries separate words.
     const text =
       field.type === 'richtext'
-        ? value
-            .replace(/<\/?(?:a|b|strong|em|i|span|u|s|del|mark|code|sub|sup)\b[^<>]*>/gi, '')
-            .replace(/<[^<>]*>/g, ' ')
+        ? value.replace(
+            /<\/?([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi,
+            (_, tag: string) =>
+              /^(?:a|b|strong|em|i|span|u|s|del|mark|code|sub|sup)$/i.test(tag) ? '' : ' '
+          )
         : value;
     if (text.trim()) entries.push({ path, label, text: text.trim() });
   });

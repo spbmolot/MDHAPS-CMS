@@ -12,6 +12,14 @@ import {
 
 // These form-state checks use the same TypeScript test runner as the browser suite.
 // The AI boundary is exercised locally, without calling an external translation service.
+test('translation text preserves inline tokens without quoted HTML attributes', () => {
+  const fields: FieldDefinition[] = [{ name: 'body', label: 'Body', type: 'richtext' }];
+  const body = '<p><span title="x < 5 and y > 2">{na</span>me}</p><p>1<b>2</b></p>';
+  expect(originalText(fields, { body })).toEqual([
+    { path: 'body', label: 'Body', text: '{name}  12' },
+  ]);
+});
+
 const blocks: FieldDefinition = {
   name: 'blocks',
   type: 'blocks',
