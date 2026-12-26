@@ -54,16 +54,32 @@ test('redaction saves opaque masks after retry without modifying the original', 
     const dialog = page.getByRole('dialog', { name: 'Hide details' });
     const save = dialog.getByRole('button', { name: /Save copy/ });
     await expect(save).toBeDisabled();
-    const box = (await dialog.locator('canvas').boundingBox())!;
     const drag = async (from: number, to: number) => {
+      const box = (await dialog.locator('canvas').boundingBox())!;
       await page.mouse.move(box.x + box.width * from, box.y + box.height * from);
       await page.mouse.down();
       await page.mouse.move(box.x + box.width * to, box.y + box.height * to, { steps: 4 });
       await page.mouse.up();
     };
+    const pixelAtCenter = () =>
+      dialog
+        .locator('canvas')
+        .evaluate((canvas: HTMLCanvasElement) =>
+          Array.from(canvas.getContext('2d')!.getImageData(400, 300, 1, 1).data)
+        );
     await drag(0.4, 0.6);
+    await expect(dialog.getByRole('status')).toHaveText('Covered areas · 1');
+    expect(await pixelAtCenter()).toEqual([0, 0, 0, 255]);
     await dialog.getByRole('button', { name: 'Undo' }).click();
     await expect(save).toBeDisabled();
+    expect(await pixelAtCenter()).toEqual([135, 60, 188, 255]);
+    await drag(0.4, 0.6);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await open.click();
+    await expect(save).toBeDisabled();
+    await expect(dialog.getByRole('status')).toHaveText('Covered areas · 0');
+    expect(await pixelAtCenter()).toEqual([135, 60, 188, 255]);
     await drag(0.01, 0.3);
     await drag(0.9, 0.7);
     await dialog.locator('summary').press('Enter');
@@ -79,6 +95,32 @@ test('redaction saves opaque masks after retry without modifying the original', 
     await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await dialog.locator('summary').press('Enter');
+    await expect(dialog.getByRole('status')).toHaveText('Covered areas · 3');
+    // An unexpected colour or opacity must never reach the upload endpoint.
+    const pluginUrl = '**/api/ext/photo-redaction/redact';
+    let plan: unknown;
+    await page.route(pluginUrl, (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      plan = route.request().postDataJSON();
+      return route.fulfill({
+        status: 200,
+        headers: browserResponseHeaders,
+        json: { approved: 3, fill: 'transparent' },
+      });
+    });
+    await save.click();
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    expect(plan).toEqual({
+      width: 800,
+      height: 600,
+      areas: [
+        expect.any(Object),
+        expect.any(Object),
+        { left: 560, top: 60, right: 720, bottom: 180 },
+      ],
+    });
+    expect(uploads).toHaveLength(1);
+    await page.unroute(pluginUrl);
     let failed = false;
     await page.route('**/api/media/upload', (route) => {
       if (!failed && route.request().method() === 'POST') {
@@ -92,7 +134,7 @@ test('redaction saves opaque masks after retry without modifying the original', 
       return route.continue();
     });
     await save.click();
-    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.getByRole('alert')).toHaveText('Failed to upload');
     expect(failed).toBe(true);
     await save.click();
     await expect(dialog).toBeHidden();
@@ -121,6 +163,10 @@ test('redaction saves opaque masks after retry without modifying the original', 
         [160, 120],
         [600, 450],
         [640, 120],
+        [560, 60],
+        [719, 179],
+        [720, 179],
+        [559, 120],
         [400, 300],
       ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data));
     }, API_URL + uploads[1].url);
@@ -129,6 +175,10 @@ test('redaction saves opaque masks after retry without modifying the original', 
       [0, 0, 0, 255],
       [0, 0, 0, 255],
       [0, 0, 0, 255],
+      [0, 0, 0, 255],
+      [0, 0, 0, 255],
+      [0, 0, 0, 0],
+      [135, 60, 188, 255],
       [135, 60, 188, 255],
     ]);
     await page.goto(ADMIN_URL + '/plugins');
