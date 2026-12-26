@@ -81,6 +81,9 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
     await expect.poll(() => uploads.length).toBe(1);
     await page.unroute(routeURL);
 
+    await text.fill('© مرحبا ABC');
+    await expect(text).toHaveCSS('direction', 'rtl');
+
     await page.route('**/api/media/upload', (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({
@@ -106,7 +109,7 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
     });
     expect(uploads[1].url).not.toBe(uploads[0].url);
     expect(await (await request.get(API_URL + uploads[0].url)).body()).toEqual(buffer);
-    const mark = await page.evaluate(async (url) => {
+    const mark = await text.evaluate(async (input: HTMLInputElement, url) => {
       const image = new Image();
       image.crossOrigin = 'anonymous';
       image.src = url;
@@ -123,8 +126,25 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
         if (pixels[i + 1] > 220) white++;
         if (pixels[i + 2] < 90) dark++;
       }
-      return { white, dark };
+      // Compare the decoded WebP glyphs with both possible paragraph directions.
+      const overlap = (direction: 'rtl' | 'ltr') => {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.direction = direction;
+        ctx.font = 'bold 30px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        // 15px outer margin and padding on a 600px-high photo.
+        ctx.fillText(input.value, canvas.width - 30, canvas.height - 45);
+        const reference = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let matches = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 1] > 220 && reference[i + 3] > 128) matches++;
+        }
+        return matches;
+      };
+      return { white, dark, rtl: overlap('rtl'), ltr: overlap('ltr') };
     }, API_URL + uploads[1].url);
+    expect(mark.rtl).toBeGreaterThan(mark.ltr);
     expect(mark.white).toBeGreaterThan(100);
     expect(mark.dark).toBeGreaterThan(1000);
 
