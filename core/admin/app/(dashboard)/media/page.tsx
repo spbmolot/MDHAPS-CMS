@@ -35,6 +35,7 @@ import { useAccess } from '@/lib/access';
 import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
+import ImagePalette from '@/components/media-library/ImagePalette';
 import PhotoStudio from '@/components/media-library/PhotoStudio';
 import {
   alertError,
@@ -764,6 +765,11 @@ export default function MediaPage() {
                       refresh={() => setGroupRevision((n) => n + 1)}
                     />
                   )}
+                  <ImagePalette
+                    key={'palette-' + selectedMedia.id}
+                    url={getMediaUrl(selectedMedia)}
+                    disabled={blocked}
+                  />
                   {/* Fills the input only — saving is the separate button above */}
                   <PluginActionButtons
                     key={selectedMedia.id}
