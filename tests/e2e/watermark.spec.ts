@@ -97,6 +97,26 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
     }, API_URL + uploads[1].url);
     expect(mark.white).toBeGreaterThan(100);
     expect(mark.dark).toBeGreaterThan(1000);
+
+    const wide = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 20000;
+        canvas.height = 100;
+        return canvas.toDataURL().split(',')[1];
+      }),
+      'base64'
+    );
+    const panorama = stamp + '-wide.png';
+    await page
+      .locator('input[type=file]')
+      .setInputFiles({ name: panorama, mimeType: 'image/png', buffer: wide });
+    await page.getByRole('button', { name: panorama, exact: true }).click();
+    await page.getByRole('textbox', { name: 'Водяной знак' }).fill('©');
+    await page.getByRole('button', { name: /Водяной знак/ }).click();
+    await expect.poll(() => uploads.length).toBe(4);
+    expect(uploads[3]).toMatchObject({ width: 16383, height: 82, mime_type: 'image/webp' });
+    expect(await (await request.get(API_URL + uploads[2].url)).body()).toEqual(wide);
     await page.goto(ADMIN_URL + '/plugins');
     await disable.click();
     await expect(enable).toBeVisible();

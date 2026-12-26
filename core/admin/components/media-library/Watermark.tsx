@@ -24,10 +24,13 @@ async function stamp(url: string, filename: string, plan: Record<string, unknown
   const { naturalWidth: width, naturalHeight: height } = image;
   if (width * height > 24000000) throw new Error();
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  const webpMaxSide = 16383;
+  const scale = Math.min(1, webpMaxSide / Math.max(width, height));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error();
+  ctx.scale(canvas.width / width, canvas.height / height);
   ctx.drawImage(image, 0, 0);
   ctx.font = 'bold ' + fontSize + 'px sans-serif';
   const available = width - 4 * padding;
