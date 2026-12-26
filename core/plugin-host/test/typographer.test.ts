@@ -28,6 +28,7 @@ it('previews only prose and rejects empty or oversized fields', async () => {
     '    "indent" - code',
     '    <strong>"a" - b</strong>',
     '    <p>"x" - y</p>',
+    '<div>\n    <pre>\n"x" - y\n    </pre>\n</div>',
     '  - nested item',
     '> - quoted item',
     '- - -',

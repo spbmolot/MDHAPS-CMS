@@ -67,11 +67,14 @@ def preview(request, ctx):
         return {"status": 400, "body": {"detail": "Expected 1–100000 characters of text"}}
 
     parser = Prose(text)
-    # Mark indented Markdown code before parsing any HTML examples it contains.
+    # Parse even indented tags: a <pre> may protect subsequent unindented lines.
+    start = 0
     for line in text.splitlines(keepends=True):
-        if not parser.in_paragraph and not parser.skip and line.startswith(("    ", "\t")):
-            line = mask(line)
+        indented = not parser.in_paragraph and line.startswith(("    ", "\t"))
         parser.feed(line)
+        if indented:
+            parser.visible[start:start + len(line)] = mask(line)
+        start += len(line)
     parser.close()
     prose = MARKDOWN.sub(lambda m: mask(m.group()), "".join(parser.visible))
     result = list(text)
