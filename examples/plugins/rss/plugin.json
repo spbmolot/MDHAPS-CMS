@@ -1,0 +1,25 @@
+{
+  "slug": "rss",
+  "name": "RSS 2.0",
+  "version": "1.0.0",
+  "description": "Latest 20 published posts at /api/ext/rss/feed.xml",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public site address, e.g. https://example.com"
+      },
+      "title": {
+        "type": "string",
+        "title": "Feed title",
+        "default": "Latest posts"
+      }
+    },
+    "required": ["siteUrl"]
+  }
+}
