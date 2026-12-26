@@ -552,6 +552,9 @@ export const ar: Dictionary = {
     disable: 'تعطيل',
   },
   pluginActions: {
+    brandCheck: 'تحقق من مصطلحات العلامة التجارية',
+    brandClean: 'لم يتم العثور على مصطلحات غير مرغوبة.',
+    brandLimit: 'يتم عرض أول 100 نتيجة.',
     working: 'جارٍ التنفيذ…',
     failed: 'فشل الإجراء — حاول مجددًا أو تحقق من إعدادات الإضافة',
   },

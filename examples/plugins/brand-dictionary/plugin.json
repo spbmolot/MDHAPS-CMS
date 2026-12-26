@@ -1,0 +1,28 @@
+{
+  "slug": "brand-dictionary",
+  "name": "Brand dictionary",
+  "version": "1.0.0",
+  "description": "Check editorial text against preferred brand terminology without changing the draft.",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "rules": {
+        "type": "string",
+        "format": "textarea",
+        "title": "Brand terms",
+        "description": "One rule per line: unwanted => preferred (e.g. mdhaps => MDHAPS). Up to 100 rules. Matches ignore case."
+      }
+    }
+  },
+  "adminActions": [
+    {
+      "id": "check",
+      "label": "Check brand terms",
+      "placement": "content-editor",
+      "route": "/check",
+      "auth": "editor"
+    }
+  ]
+}

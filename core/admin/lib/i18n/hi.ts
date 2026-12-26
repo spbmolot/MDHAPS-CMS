@@ -559,6 +559,9 @@ export const hi: Dictionary = {
     disable: 'अक्षम करें',
   },
   pluginActions: {
+    brandCheck: 'ब्रांड शब्द जाँचें',
+    brandClean: 'कोई अवांछित शब्द नहीं मिला।',
+    brandLimit: 'पहले 100 परिणाम दिखाए गए हैं।',
     working: 'प्रगति पर…',
     failed: 'कार्रवाई विफल — पुनः प्रयास करें या प्लगइन सेटिंग जांचें',
   },

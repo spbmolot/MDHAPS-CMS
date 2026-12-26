@@ -561,6 +561,9 @@ export const ru: Dictionary = {
     disable: 'Выключить',
   },
   pluginActions: {
+    brandCheck: 'Проверить термины',
+    brandClean: 'Нежелательных вариантов нет.',
+    brandLimit: 'Показаны первые 100 результатов.',
     working: 'Выполняется…',
     failed: 'Действие не удалось — повторите или проверьте настройки плагина',
   },

@@ -547,6 +547,9 @@ export const zh: Dictionary = {
     disable: '禁用',
   },
   pluginActions: {
+    brandCheck: '检查品牌用语',
+    brandClean: '未发现不推荐的用语。',
+    brandLimit: '仅显示前 100 条结果。',
     working: '处理中…',
     failed: '操作失败 — 请重试或检查插件设置',
   },
