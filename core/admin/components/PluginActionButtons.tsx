@@ -12,6 +12,11 @@ export const isTranslationCheck = (action: PluginAction) =>
   action.id === 'check' &&
   action.placement === 'translation-editor';
 
+export const isMarkdownExport = (action: PluginAction) =>
+  action.plugin === 'markdown-export' &&
+  action.id === 'download' &&
+  action.placement === 'content-editor';
+
 export const isBrandCheck = (action: PluginAction) =>
   action.plugin === 'brand-dictionary' &&
   action.id === 'check' &&
@@ -99,6 +104,7 @@ export default function PluginActionButtons({
       !isWatermark(action) &&
       !isPhotoRedaction(action) &&
       !isImagePalette(action) &&
+      !isMarkdownExport(action) &&
       !isBrandCheck(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
