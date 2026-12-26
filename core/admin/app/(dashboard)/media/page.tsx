@@ -35,6 +35,7 @@ import { useAccess } from '@/lib/access';
 import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
+import Watermark from '@/components/media-library/Watermark';
 import PhotoStudio from '@/components/media-library/PhotoStudio';
 import {
   alertError,
@@ -758,6 +759,17 @@ export default function MediaPage() {
                       photo={selectedMedia}
                       url={getMediaUrl(selectedMedia)}
                       focus={focalPoint}
+                      disabled={blocked}
+                      setWorking={setWorking}
+                      upload={uploadFile}
+                      refresh={() => setGroupRevision((n) => n + 1)}
+                    />
+                  )}
+                  {canUpload && (
+                    <Watermark
+                      key={'watermark-' + selectedMedia.id}
+                      photo={selectedMedia}
+                      url={getMediaUrl(selectedMedia)}
                       disabled={blocked}
                       setWorking={setWorking}
                       upload={uploadFile}

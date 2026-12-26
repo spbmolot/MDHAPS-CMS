@@ -1,0 +1,16 @@
+{
+  "slug": "watermark",
+  "name": "Водяной знак",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "Save a signed WebP copy in the media library without changing the original.",
+  "adminActions": [
+    {
+      "id": "stamp",
+      "label": "Водяной знак",
+      "placement": "media-library",
+      "route": "/stamp",
+      "auth": "editor"
+    }
+  ]
+}

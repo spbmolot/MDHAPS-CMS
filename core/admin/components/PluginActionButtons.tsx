@@ -12,6 +12,9 @@ export const isPhotoStudio = (action: PluginAction) =>
   action.id === 'copies' &&
   action.placement === 'media-library';
 
+export const isWatermark = (action: PluginAction) =>
+  action.plugin === 'watermark' && action.id === 'stamp' && action.placement === 'media-library';
+
 export const isRewrite = (action: PluginAction) =>
   action.plugin === 'ai-assistant' &&
   action.id === 'rewrite' &&
@@ -56,7 +59,7 @@ export default function PluginActionButtons({
 }: PluginActionButtonsProps) {
   const t = useT();
   const actions = usePluginActions(placement).filter(
-    (action) => !isRewrite(action) && !isPhotoStudio(action)
+    (action) => !isRewrite(action) && !isPhotoStudio(action) && !isWatermark(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
