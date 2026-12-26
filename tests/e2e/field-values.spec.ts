@@ -14,7 +14,8 @@ import {
 // The AI boundary is exercised locally, without calling an external translation service.
 test('translation text preserves inline tokens without quoted HTML attributes', () => {
   const fields: FieldDefinition[] = [{ name: 'body', label: 'Body', type: 'richtext' }];
-  const body = '<p><span title="x < 5 and y > 2">{na</span>me}</p><p>1<b>2</b></p>';
+  const body =
+    '<p><span title="x < 5 and y > 2">{na</span><!-- 9 {hidden} -->me}</p><p>1<b>2</b></p>';
   expect(originalText(fields, { body })).toEqual([
     { path: 'body', label: 'Body', text: '{name}  12' },
   ]);

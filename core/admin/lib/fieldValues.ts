@@ -133,9 +133,9 @@ export function originalText(fields: FieldDefinition[], values: FieldValues) {
     const text =
       field.type === 'richtext'
         ? value.replace(
-            /<\/?([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi,
-            (_, tag: string) =>
-              /^(?:a|b|strong|em|i|span|u|s|del|mark|code|sub|sup)$/i.test(tag) ? '' : ' '
+            /<!--[\s\S]*?(?:-->|$)|<\/?([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi,
+            (_, tag?: string) =>
+              !tag || /^(?:a|b|strong|em|i|span|u|s|del|mark|code|sub|sup)$/i.test(tag) ? '' : ' '
           )
         : value;
     if (text.trim()) entries.push({ path, label, text: text.trim() });
