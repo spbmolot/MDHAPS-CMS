@@ -17,6 +17,9 @@ export const isImagePalette = (action: PluginAction) =>
   action.id === 'palette' &&
   action.placement === 'media-library';
 
+export const isWatermark = (action: PluginAction) =>
+  action.plugin === 'watermark' && action.id === 'stamp' && action.placement === 'media-library';
+
 export const isRewrite = (action: PluginAction) =>
   action.plugin === 'ai-assistant' &&
   action.id === 'rewrite' &&
@@ -25,18 +28,25 @@ export const isRewrite = (action: PluginAction) =>
 export function usePluginActions(placement: PluginAction['placement']) {
   const { account, can } = useAccess();
   const audience = can('plugins:use') ? [account.id, ...account.permissions].join('|') : '';
-  const [actions, setActions] = useState<PluginAction[]>([]);
+  const [snapshot, setSnapshot] = useState<{
+    audience: string;
+    placement: PluginAction['placement'];
+    actions: PluginAction[];
+  } | null>(null);
   useEffect(() => {
     if (!audience) return;
     let cancelled = false;
     fetchPluginActions(audience).then((all) => {
-      if (!cancelled) setActions(all.filter((a) => a.placement === placement));
+      if (!cancelled)
+        setSnapshot({ audience, placement, actions: all.filter((a) => a.placement === placement) });
     });
     return () => {
       cancelled = true;
     };
   }, [placement, audience]);
-  return audience ? actions : [];
+  return snapshot?.audience === audience && snapshot.placement === placement
+    ? snapshot.actions
+    : [];
 }
 
 interface PluginActionButtonsProps {
@@ -61,7 +71,11 @@ export default function PluginActionButtons({
 }: PluginActionButtonsProps) {
   const t = useT();
   const actions = usePluginActions(placement).filter(
-    (action) => !isRewrite(action) && !isPhotoStudio(action) && !isImagePalette(action)
+    (action) =>
+      !isRewrite(action) &&
+      !isPhotoStudio(action) &&
+      !isWatermark(action) &&
+      !isImagePalette(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

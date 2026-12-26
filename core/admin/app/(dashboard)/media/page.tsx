@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { Fragment, useEffect, useState, useRef } from 'react';
 import {
   Check,
   CloudUpload,
@@ -36,6 +36,7 @@ import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import ImagePalette from '@/components/media-library/ImagePalette';
+import Watermark from '@/components/media-library/Watermark';
 import PhotoStudio from '@/components/media-library/PhotoStudio';
 import {
   alertError,
@@ -332,7 +333,7 @@ export default function MediaPage() {
   };
 
   const selectMedia = (item: Media | null) => {
-    if (altSaving) return;
+    if (blocked) return;
     setSelectedMedia(item);
     setAltSaved(false);
   };
@@ -375,6 +376,17 @@ export default function MediaPage() {
   const isVideo = (mimeType: string) => mimeType.startsWith('video/');
 
   const getMediaUrl = (media: Media) => mediaUrl(media.url);
+  const copyProps =
+    canUpload && selectedMedia
+      ? {
+          photo: selectedMedia,
+          url: getMediaUrl(selectedMedia),
+          disabled: blocked || loading,
+          setWorking,
+          upload: uploadFile,
+          refresh: () => setGroupRevision((n) => n + 1),
+        }
+      : null;
 
   return (
     <div>
@@ -544,6 +556,7 @@ export default function MediaPage() {
                         title={item.filename}
                         aria-pressed={selected}
                         ref={selected ? selection : undefined}
+                        disabled={blocked}
                         onClick={() => selectMedia(item)}
                         className={`h-full w-full min-w-0 overflow-hidden rounded-xl border bg-surface text-start align-top transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring ${selected || marked ? 'border-primary ring-2 ring-primary/20' : 'border-border'}`}
                       >
@@ -644,7 +657,7 @@ export default function MediaPage() {
               <button
                 type="button"
                 aria-label={t('common.close')}
-                disabled={altSaving}
+                disabled={blocked}
                 onClick={() => {
                   selection.current?.focus();
                   selectMedia(null);
@@ -659,7 +672,7 @@ export default function MediaPage() {
                 src={getMediaUrl(selectedMedia)}
                 alt={selectedMedia.alt_text || selectedMedia.filename}
                 value={focalPoint}
-                disabled={altSaving}
+                disabled={blocked}
                 onChange={(point) => {
                   setSelectedMedia((card) => card && withDraft(card, card.draftAlt, point));
                   setAltSaved(false);
@@ -736,7 +749,7 @@ export default function MediaPage() {
                 <input
                   id="media-alt-text"
                   type="text"
-                  disabled={altSaving}
+                  disabled={blocked}
                   value={altText}
                   onChange={(e) => {
                     setAltText(e.target.value);
@@ -753,17 +766,11 @@ export default function MediaPage() {
                   >
                     {altSaving ? t('common.saving') : t('common.save')}
                   </button>
-                  {canUpload && (
-                    <PhotoStudio
-                      key={'studio-' + selectedMedia.id}
-                      photo={selectedMedia}
-                      url={getMediaUrl(selectedMedia)}
-                      focus={focalPoint}
-                      disabled={blocked}
-                      setWorking={setWorking}
-                      upload={uploadFile}
-                      refresh={() => setGroupRevision((n) => n + 1)}
-                    />
+                  {copyProps && (
+                    <Fragment key={'copies-' + selectedMedia.id}>
+                      <PhotoStudio {...copyProps} focus={focalPoint} />
+                      <Watermark {...copyProps} />
+                    </Fragment>
                   )}
                   {/* Fills the input only — saving is the separate button above */}
                   <PluginActionButtons
