@@ -14,6 +14,13 @@ it('replaces only supplied tags, preserving query bytes, duplicates and fragment
   expect(build({ url: result.url, utm_source: 'A&B', utm_content: 'я +' })).toEqual(result);
 });
 
+it('does not reserialize query values or a Unicode fragment', () => {
+  const url = "https://example.org?q=O'Reilly?x#раздел#2";
+  expect(build({ url, utm_source: 'mail' }).url).toBe(
+    "https://example.org?q=O'Reilly?x&utm_source=mail#раздел#2"
+  );
+});
+
 it('adds a query before a fragment', () => {
   expect(
     build({ url: 'http://example.org/#a', utm_medium: 'email', utm_campaign: 'launch' }).url

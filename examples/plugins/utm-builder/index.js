@@ -28,17 +28,17 @@ function build({ body }) {
   if (!tags.size) return invalid('Enter at least one UTM value.');
 
   // Keep the original encoding and order of unrelated query parameters.
-  const keep = url.search
-    ? url.search
-        .slice(1)
-        .split('&')
-        .filter((pair) => {
-          const [key] = new URLSearchParams('?' + pair).keys();
-          return !tags.has(key);
-        })
-    : [];
-  url.search = [...keep, tags.toString()].join('&');
-  return { body: { url: url.href } };
+  const hash = address.indexOf('#');
+  const fragment = hash < 0 ? '' : address.slice(hash);
+  const target = hash < 0 ? address : address.slice(0, hash);
+  const question = target.indexOf('?');
+  const base = question < 0 ? target : target.slice(0, question);
+  const query = question < 0 ? '' : target.slice(question + 1);
+  const keep = (query ? query.split('&') : []).filter((pair) => {
+    const [key] = new URLSearchParams('?' + pair).keys();
+    return !tags.has(key);
+  });
+  return { body: { url: base + '?' + [...keep, tags.toString()].join('&') + fragment } };
 }
 
 /** @type {import('@mdhaps/plugin-api').PluginDefinition} */
