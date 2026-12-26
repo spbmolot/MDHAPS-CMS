@@ -23,6 +23,11 @@ export interface PluginAction {
 let cache: Promise<PluginAction[]> | null = null;
 let audience = '';
 
+export function invalidatePluginActions() {
+  cache = null;
+  audience = '';
+}
+
 export function fetchPluginActions(key: string): Promise<PluginAction[]> {
   if (!cache || key !== audience) {
     audience = key;

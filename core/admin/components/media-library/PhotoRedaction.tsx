@@ -5,6 +5,7 @@ import { useI18n } from '@/lib/i18n';
 import { callPluginAction } from '@/lib/pluginActions';
 
 import { libraryLabels } from './labels';
+import type { PhotoCopyProps } from './PhotoStudio';
 
 const maxPixels = 24_000_000;
 const maxPngBytes = 10 * 1024 * 1024;
@@ -37,15 +38,6 @@ function bounds(a: Point, b: Point): Area {
   };
 }
 
-interface Props {
-  photo: { filename: string; mime_type: string; width: number | null; height: number | null };
-  url: string;
-  disabled: boolean;
-  setWorking: (value: boolean) => void;
-  upload: (file: File) => Promise<void>;
-  refresh: () => void;
-}
-
 export default function PhotoRedaction({
   photo,
   url,
@@ -53,7 +45,7 @@ export default function PhotoRedaction({
   setWorking,
   upload,
   refresh,
-}: Props) {
+}: PhotoCopyProps) {
   const action = usePluginActions('media-library').find(isPhotoRedaction);
   const { t, locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
