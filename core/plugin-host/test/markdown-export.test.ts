@@ -27,6 +27,10 @@ it('exports editor HTML, including nested lists, and rejects empty or invalid ar
   expect(JSON.parse(response.body).markdown).toBe(
     '# Статья\n\n## One & two\n\n10. First\n    - Nested\n11. [Second](/a%20%28b%29?x=1&y=2)\n\nText **only**\n'
   );
+  expect(
+    JSON.parse((await download('<img src="/img"><h2>Next</h2><p>A<img src="/icon">B</p>')).body)
+      .markdown
+  ).toBe('# Статья\n\n![](/img)\n\n## Next\n\nA![](/icon)B\n');
   for (const value of [null, '<p></p>', 'x'.repeat(500001), '<div>'.repeat(70)]) {
     expect((await download(value)).status).toBe(400);
   }

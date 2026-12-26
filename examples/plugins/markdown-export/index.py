@@ -49,7 +49,10 @@ class Markdown(HTMLParser):
         elif tag == "img":
             alt = escape(attributes.get("alt") or "")
             src = destination(attributes.get("src"))
-            parts.append(f"![{alt}]({src})" if src else alt)
+            image = f"![{alt}]({src})" if src else alt
+            if image and self.stack[-1][0] in {"root", "blockquote", "li", "div", "section"}:
+                image += "\n\n"
+            parts.append(image)
         elif tag not in VOID:
             self.stack.append((tag, attributes, []))
 
