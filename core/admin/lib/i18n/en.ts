@@ -563,6 +563,9 @@ export const en = {
     disable: 'Disable',
   },
   pluginActions: {
+    brandCheck: 'Check brand terms',
+    brandClean: 'No unwanted terms found.',
+    brandLimit: 'Showing the first 100 results.',
     working: 'Working…',
     failed: 'The action failed — try again or check the plugin settings',
   },
