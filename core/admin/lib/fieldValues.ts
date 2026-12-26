@@ -129,7 +129,15 @@ export function originalText(fields: FieldDefinition[], values: FieldValues) {
   const entries: { path: string; label: string; text: string }[] = [];
   walkFields(fields, values, (field, value, path, label) => {
     if (typeof value !== 'string' || !['text', 'textarea', 'richtext'].includes(field.type)) return;
-    const text = field.type === 'richtext' ? value.replace(/<[^>]*>/g, ' ') : value;
+    // Inline marks can split a placeholder or number; only block boundaries separate words.
+    const text =
+      field.type === 'richtext'
+        ? value.replace(
+            /<!--[\s\S]*?(?:-->|$)|<\/?([a-z][\w:-]*)(?=[\s/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/gi,
+            (_, tag?: string) =>
+              !tag || /^(?:a|b|strong|em|i|span|u|s|del|mark|code|sub|sup)$/i.test(tag) ? '' : ' '
+          )
+        : value;
     if (text.trim()) entries.push({ path, label, text: text.trim() });
   });
   return entries;
