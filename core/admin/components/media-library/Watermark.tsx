@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { isWatermark, usePluginActions } from '@/components/PluginActionButtons';
 import { btnSmSecondary, inputSmClass } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
@@ -28,7 +28,13 @@ function outputSize(width: number, height: number) {
   return Math.min(size.width, size.height) >= 36 ? size : null;
 }
 
-async function stamp(url: string, filename: string, text: string, plan: Record<string, unknown>) {
+async function stamp(
+  url: string,
+  filename: string,
+  text: string,
+  direction: 'ltr' | 'rtl',
+  plan: Record<string, unknown>
+) {
   const { signature, fontSize, padding } = plan;
   if (
     signature !== text ||
@@ -55,6 +61,7 @@ async function stamp(url: string, filename: string, text: string, plan: Record<s
   if (!ctx) throw new Error();
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.direction = direction;
   ctx.font = 'bold ' + fontSize + 'px sans-serif';
   const available = canvas.width - 4 * padding;
   const {
@@ -102,6 +109,7 @@ export default function Watermark({
   const { locale, t } = useI18n();
   const labels = watermarkLabels[locale];
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<Message | null>(null);
@@ -122,7 +130,8 @@ export default function Watermark({
   const message = error ? messages[error] : text && !valid ? labels.invalid : '';
 
   async function run() {
-    if (!action || disabled || !valid) return;
+    if (!action || disabled || !valid || !input.current) return;
+    const direction = getComputedStyle(input.current).direction === 'rtl' ? 'rtl' : 'ltr';
     setWorking(true);
     setError(null);
     setResult(null);
@@ -133,7 +142,7 @@ export default function Watermark({
         text: signature,
       });
       if (!plan.ok) throw new Error();
-      const copy = await stamp(url, photo.filename, signature, plan.data);
+      const copy = await stamp(url, photo.filename, signature, direction, plan.data);
       try {
         await upload(copy);
       } catch {
@@ -154,6 +163,7 @@ export default function Watermark({
         {labels.title}
       </label>
       <input
+        ref={input}
         id={id}
         className={inputSmClass}
         dir="auto"
