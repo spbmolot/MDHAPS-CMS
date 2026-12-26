@@ -565,6 +565,9 @@ export const de: Dictionary = {
     disable: 'Deaktivieren',
   },
   pluginActions: {
+    brandCheck: 'Markenbegriffe prüfen',
+    brandClean: 'Keine unerwünschten Begriffe gefunden.',
+    brandLimit: 'Die ersten 100 Ergebnisse werden angezeigt.',
     working: 'Läuft…',
     failed: 'Die Aktion ist fehlgeschlagen — erneut versuchen oder Plugin-Einstellungen prüfen',
   },

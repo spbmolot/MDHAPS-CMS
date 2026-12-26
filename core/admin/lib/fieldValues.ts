@@ -51,7 +51,7 @@ export function defaultValues(fields: FieldDefinition[]): FieldValues {
 }
 
 /** Walk known properties only. Unknown values survive edits but aren't sent to AI. */
-function walkFields(
+export function walkFields(
   fields: FieldDefinition[],
   values: FieldValues,
   visit: (

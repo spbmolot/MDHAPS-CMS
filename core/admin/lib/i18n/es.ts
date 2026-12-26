@@ -562,6 +562,9 @@ export const es: Dictionary = {
     disable: 'Desactivar',
   },
   pluginActions: {
+    brandCheck: 'Revisar términos de marca',
+    brandClean: 'No se encontraron términos no deseados.',
+    brandLimit: 'Se muestran los primeros 100 resultados.',
     working: 'Procesando…',
     failed: 'La acción falló: inténtelo de nuevo o revise la configuración del plugin',
   },

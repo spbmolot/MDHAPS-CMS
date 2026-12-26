@@ -559,6 +559,9 @@ export const ja: Dictionary = {
     disable: '無効化',
   },
   pluginActions: {
+    brandCheck: 'ブランド用語を確認',
+    brandClean: '非推奨の用語はありません。',
+    brandLimit: '最初の100件を表示しています。',
     working: '処理中…',
     failed: '操作に失敗しました — 再試行するかプラグイン設定を確認してください',
   },
