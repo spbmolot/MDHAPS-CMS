@@ -1,0 +1,16 @@
+{
+  "slug": "markdown-export",
+  "name": "Экспорт Markdown",
+  "runtime": "python",
+  "version": "1.0.0",
+  "description": "Download the current article as Markdown without saving changes.",
+  "adminActions": [
+    {
+      "id": "download",
+      "label": "Скачать Markdown",
+      "placement": "content-editor",
+      "route": "/export",
+      "auth": "editor"
+    }
+  ]
+}
