@@ -2,6 +2,13 @@ import type { LocaleCode } from '@/lib/i18n';
 
 export const libraryLabels = {
   en: {
+    redact: 'Hide details',
+    redactHint:
+      'Drag or enter opposite corners as percentages from the top left. The original stays accessible.',
+    coveredAreas: 'Covered areas',
+    pngTooLarge: 'The PNG exceeds 10 MiB. Use a smaller image.',
+    saveCopy: 'Save copy',
+    copySaved: 'Copy saved',
     scope: 'All files',
     root: 'Unfiled',
     folders: 'Folders',
@@ -32,6 +39,13 @@ export const libraryLabels = {
     failed: 'Could not finish. Refresh the library and try again.',
   },
   ru: {
+    redact: 'Скрыть детали',
+    redactHint:
+      'Выделите область или задайте два противоположных угла в процентах от левого верхнего угла. Оригинал останется доступен.',
+    coveredAreas: 'Закрытые области',
+    pngTooLarge: 'Размер PNG превышает 10 МиБ. Выберите изображение поменьше.',
+    saveCopy: 'Сохранить копию',
+    copySaved: 'Копия сохранена',
     scope: 'Все файлы',
     root: 'Без папки',
     folders: 'Папки',
@@ -62,6 +76,13 @@ export const libraryLabels = {
     failed: 'Операция не завершена. Обновите медиатеку и повторите попытку.',
   },
   de: {
+    redact: 'Details verdecken',
+    redactHint:
+      'Ziehen Sie einen Rahmen oder geben Sie die gegenüberliegenden Ecken in Prozent von links oben an. Das Original bleibt zugänglich.',
+    coveredAreas: 'Verdeckte Bereiche',
+    pngTooLarge: 'Die PNG-Datei ist größer als 10 MiB. Wählen Sie ein kleineres Bild.',
+    saveCopy: 'Kopie speichern',
+    copySaved: 'Kopie gespeichert',
     scope: 'Alle Dateien',
     root: 'Ohne Ordner',
     folders: 'Ordner',
@@ -92,6 +113,13 @@ export const libraryLabels = {
     failed: 'Vorgang unvollständig. Bitte neu laden und erneut versuchen.',
   },
   es: {
+    redact: 'Ocultar detalles',
+    redactHint:
+      'Arrastra o introduce dos esquinas opuestas en porcentajes desde la esquina superior izquierda. El original seguirá disponible.',
+    coveredAreas: 'Áreas ocultas',
+    pngTooLarge: 'El PNG supera los 10 MiB. Elige una imagen más pequeña.',
+    saveCopy: 'Guardar copia',
+    copySaved: 'Copia guardada',
     scope: 'Todos los archivos',
     root: 'Sin carpeta',
     folders: 'Carpetas',
@@ -122,6 +150,13 @@ export const libraryLabels = {
     failed: 'No se completó la operación. Actualiza y vuelve a intentarlo.',
   },
   fr: {
+    redact: 'Masquer des détails',
+    redactHint:
+      'Faites glisser ou indiquez deux coins opposés en pourcentage à partir du coin supérieur gauche. L’original reste accessible.',
+    coveredAreas: 'Zones masquées',
+    pngTooLarge: 'Le fichier PNG dépasse 10 Mio. Choisissez une image plus petite.',
+    saveCopy: 'Enregistrer une copie',
+    copySaved: 'Copie enregistrée',
     scope: 'Tous les fichiers',
     root: 'Sans dossier',
     folders: 'Dossiers',
@@ -152,6 +187,13 @@ export const libraryLabels = {
     failed: 'Opération incomplète. Actualisez et réessayez.',
   },
   pt: {
+    redact: 'Ocultar detalhes',
+    redactHint:
+      'Arraste ou indique dois cantos opostos em porcentagens a partir do canto superior esquerdo. O original continuará acessível.',
+    coveredAreas: 'Áreas ocultas',
+    pngTooLarge: 'O PNG excede 10 MiB. Escolha uma imagem menor.',
+    saveCopy: 'Salvar cópia',
+    copySaved: 'Cópia salva',
     scope: 'Todos os arquivos',
     root: 'Sem pasta',
     folders: 'Pastas',
@@ -182,6 +224,13 @@ export const libraryLabels = {
     failed: 'Operação incompleta. Atualize e tente novamente.',
   },
   ar: {
+    redact: 'إخفاء التفاصيل',
+    redactHint:
+      'اسحب أو أدخل إحداثيات زاويتين متقابلتين كنسب مئوية من أعلى اليسار. ستظل الصورة الأصلية متاحة.',
+    coveredAreas: 'المناطق المخفية',
+    pngTooLarge: 'يتجاوز حجم ملف PNG حدّ 10 MiB. اختر صورة أصغر.',
+    saveCopy: 'حفظ نسخة',
+    copySaved: 'تم حفظ النسخة',
     scope: 'كل الملفات',
     root: 'بلا مجلد',
     folders: 'المجلدات',
@@ -212,6 +261,12 @@ export const libraryLabels = {
     failed: 'لم تكتمل العملية. حدّث المكتبة ثم أعد المحاولة.',
   },
   zh: {
+    redact: '隐藏细节',
+    redactHint: '拖动选择区域，或以左上角为原点，输入两个对角顶点的百分比坐标。原图仍可访问。',
+    coveredAreas: '已遮盖区域',
+    pngTooLarge: 'PNG 文件超过 10 MiB。请选择较小的图片。',
+    saveCopy: '保存副本',
+    copySaved: '已保存副本',
     scope: '全部文件',
     root: '未归档',
     folders: '文件夹',
@@ -242,6 +297,13 @@ export const libraryLabels = {
     failed: '操作未完成。请刷新媒体库后重试。',
   },
   ja: {
+    redact: '詳細を隠す',
+    redactHint:
+      'ドラッグするか、左上を基準に対角の2点をパーセントで入力します。元の画像は引き続き閲覧できます。',
+    coveredAreas: '隠した範囲の数',
+    pngTooLarge: 'PNG が 10 MiB を超えています。より小さい画像を選んでください。',
+    saveCopy: 'コピーを保存',
+    copySaved: 'コピーを保存しました',
     scope: 'すべてのファイル',
     root: '未分類',
     folders: 'フォルダー',
@@ -272,6 +334,13 @@ export const libraryLabels = {
     failed: '操作を完了できませんでした。再読み込みしてやり直してください。',
   },
   hi: {
+    redact: 'विवरण छिपाएँ',
+    redactHint:
+      'खींचकर हिस्सा चुनें या ऊपर बाएँ कोने से दो विपरीत कोनों की स्थिति प्रतिशत में दें। मूल फ़ोटो उपलब्ध रहेगी।',
+    coveredAreas: 'ढके गए हिस्से',
+    pngTooLarge: 'PNG का आकार 10 MiB से अधिक है। छोटी फ़ोटो चुनें।',
+    saveCopy: 'कॉपी सहेजें',
+    copySaved: 'कॉपी सहेजी गई',
     scope: 'सभी फ़ाइलें',
     root: 'बिना फ़ोल्डर',
     folders: 'फ़ोल्डर',
@@ -304,6 +373,12 @@ export const libraryLabels = {
 } satisfies Record<
   LocaleCode,
   Record<
+    | 'redact'
+    | 'redactHint'
+    | 'coveredAreas'
+    | 'pngTooLarge'
+    | 'saveCopy'
+    | 'copySaved'
     | 'scope'
     | 'root'
     | 'folders'

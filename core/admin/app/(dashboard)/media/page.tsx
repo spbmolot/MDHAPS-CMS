@@ -36,6 +36,7 @@ import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import ImagePalette from '@/components/media-library/ImagePalette';
+import PhotoRedaction from '@/components/media-library/PhotoRedaction';
 import Watermark from '@/components/media-library/Watermark';
 import PhotoStudio from '@/components/media-library/PhotoStudio';
 import {
@@ -770,6 +771,7 @@ export default function MediaPage() {
                     <Fragment key={'copies-' + selectedMedia.id}>
                       <PhotoStudio {...copyProps} focus={focalPoint} />
                       <Watermark {...copyProps} />
+                      <PhotoRedaction {...copyProps} />
                     </Fragment>
                   )}
                   {/* Fills the input only — saving is the separate button above */}
