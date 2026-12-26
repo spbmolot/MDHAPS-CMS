@@ -1,9 +1,10 @@
 """Read-only checks for the current translation draft."""
 
 import re
+import unicodedata
 from collections import Counter
 
-TOKEN = re.compile(r"\{\{[^\W\d][\w.-]*\}\}|\{[^\W\d][\w.-]*\}|[-−]?\d+(?:[.,]\d+)?")
+TOKEN = re.compile(r"\{\{[^\W\d][\w.-]*\}\}|\{[^\W\d][\w.-]*\}|[-−]?\d+(?:[.,٫]\d+)?")
 
 
 def tokens(text):
@@ -11,7 +12,8 @@ def tokens(text):
         if token.startswith("{"):
             yield token
         else:
-            yield token.replace(",", ".").replace("−", "-")
+            number = token.replace(",", ".").replace("٫", ".").replace("−", "-")
+            yield "".join(str(unicodedata.decimal(c, c)) for c in number)
 
 
 def check(request, ctx):

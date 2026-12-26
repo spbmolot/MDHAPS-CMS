@@ -52,7 +52,7 @@ test('translation checks report omissions per field and retry without saving', a
         status: 'draft',
         fields: {
           title: 'Привет, 12',
-          excerpt: 'Цена: 5,50',
+          excerpt: 'Цена: ٥٫٥٠',
           body: '<p>Заказ {name} 12</p>',
         },
       },
