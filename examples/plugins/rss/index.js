@@ -1,6 +1,6 @@
 // @ts-check
 /** @typedef {{siteUrl: string, title?: string}} Settings */
-/** @typedef {{slug: string, status: string, title: string, publishedAt: string | null}} Post */
+/** @typedef {{slug: string, status: string, title: string | null, publishedAt: string | null}} Post */
 
 // ctx.api.fetch forwards the caller's token, including an administrator's.
 const query = `{
@@ -25,7 +25,7 @@ function item(site, post) {
   const stamp = post.publishedAt;
   const date = stamp && new Date(/Z$|[+-]\d\d:\d\d$/.test(stamp) ? stamp : stamp + 'Z');
   return `<item>
-<title>${xml(post.title).trim() || xml(post.slug)}</title>
+<title>${xml(post.title ?? '').trim() || xml(post.slug)}</title>
 <link>${link}</link>
 <guid isPermaLink="true">${link}</guid>
 ${date && Number.isFinite(date.getTime()) ? `<pubDate>${date.toUTCString()}</pubDate>` : ''}
