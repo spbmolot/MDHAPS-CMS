@@ -21,6 +21,7 @@ import {
 import { useI18n, useT } from '@/lib/i18n';
 import ContentFields from '@/components/ContentFields';
 import Diff from '@/components/translation-center/Diff';
+import TranslationCheck from '@/components/translation-center/TranslationCheck';
 import { diffLabels } from '@/components/translation-center/DiffLabels';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import {
@@ -680,6 +681,14 @@ export default function TranslationManager({
                 </div>
               )}
 
+              {!conflict && !sourceConflict && (
+                <TranslationCheck
+                  key={editingLocale}
+                  fields={fields}
+                  source={source.fields}
+                  draft={editingFields}
+                />
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
                 {/* AI actions fill the draft form only — the translator reviews and presses Save */}
                 {!conflict && (

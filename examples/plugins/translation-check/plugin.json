@@ -1,0 +1,16 @@
+{
+  "slug": "translation-check",
+  "name": "Сверка перевода",
+  "runtime": "python",
+  "version": "1.0.0",
+  "description": "Find missing numbers and placeholders in each translated field.",
+  "adminActions": [
+    {
+      "id": "check",
+      "label": "Сверить перевод",
+      "placement": "translation-editor",
+      "route": "/check",
+      "auth": "editor"
+    }
+  ]
+}
