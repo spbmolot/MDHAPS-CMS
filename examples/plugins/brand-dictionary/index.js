@@ -25,7 +25,7 @@ function check(req, ctx) {
   if (typeof rules !== 'string' || !rules.trim() || rules.length > 27000) {
     return failure('settings', 'Configure the brand dictionary: unwanted => preferred.');
   }
-  const terms = new Map();
+  const terms = [];
   for (const [index, line] of rules.split('\n').entries()) {
     if (!line.trim()) continue;
     const [term, preferred, extra] = line.split('=>').map((part) => part.trim());
@@ -36,17 +36,17 @@ function check(req, ctx) {
       term.length > 128 ||
       preferred.length > 128 ||
       term === preferred ||
-      terms.has(term.toLowerCase())
+      terms.some(({ exact }) => exact.test(term))
     ) {
       return failure('settings', 'Invalid or duplicate brand rule on line ' + (index + 1) + '.');
     }
     if (terms.size >= 100) return failure('settings', 'Use at most 100 brand rules.');
-    terms.set(term.toLowerCase(), preferred);
+    const literal = term.replace(/[.*+?^$}{()|[\]\\]/g, '\\$&');
+    terms.push({ literal, preferred, exact: new RegExp('^' + literal + '$', 'iu') });
   }
 
   const suggestions = [];
-  for (const [term, preferred] of terms) {
-    const literal = term.replace(/[.*+?^$}{()|[\]\\]/g, '\\$&');
+  for (const { literal, preferred } of terms) {
     const pattern = new RegExp(
       '(?<![\\p{L}\\p{M}\\p{N}_])' + literal + '(?![\\p{L}\\p{M}\\p{N}_])',
       'giu'

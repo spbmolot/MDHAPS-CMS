@@ -31,6 +31,13 @@ it.each(['', 'bad', 'a =>', 'a => a', 'a => b\nA => c', 'a => b => c'])(
   }
 );
 
+it('uses the same Unicode case folding for duplicate rules and matching', () => {
+  expect(check('İstanbul => Istanbul', { title: 'İstanbul' }).suggestions).toEqual([
+    { path: 'title', found: 'İstanbul', preferred: 'Istanbul', count: 1 },
+  ]);
+  expect(check('Σ => Sigma\nς => Other', { title: 'σ' }).error.code).toBe('settings');
+});
+
 it('rejects oversized and non-text inputs and caps the number of groups', () => {
   for (const title of ['a'.repeat(100001), 1, null, []]) {
     expect(check('a => b', { title }).error.code).toBe('bad_request');
