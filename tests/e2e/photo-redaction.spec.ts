@@ -54,6 +54,10 @@ test('redaction saves opaque masks after retry without modifying the original', 
     const dialog = page.getByRole('dialog', { name: 'Hide details' });
     const save = dialog.getByRole('button', { name: /Save copy/ });
     await expect(save).toBeDisabled();
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({ width: 360, height: 800 });
+    await expect.poll(() => dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+    await page.setViewportSize(viewport);
     const drag = async (from: number, to: number) => {
       const box = (await dialog.locator('canvas').boundingBox())!;
       await page.mouse.move(box.x + box.width * from, box.y + box.height * from);

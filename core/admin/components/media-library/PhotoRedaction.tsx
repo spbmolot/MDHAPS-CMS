@@ -220,12 +220,16 @@ export default function PhotoRedaction({
         }}
       >
         <p className="mb-3 text-sm">{labels.redactHint}</p>
-        <div className="relative mx-auto w-fit" dir="ltr">
+        <div
+          className="relative mx-auto max-w-full"
+          style={{ width: `min(${width}px, ${(65 * width) / height}vh)` }}
+          dir="ltr"
+        >
           <canvas
             ref={preview}
             role="img"
             aria-label={photo.filename}
-            className="block max-h-[65vh] max-w-[85vw] cursor-crosshair touch-none"
+            className="block h-auto w-full cursor-crosshair touch-none"
             onPointerDown={(event) => {
               if (disabled || drag || event.button !== 0) return;
               event.currentTarget.setPointerCapture(event.pointerId);
