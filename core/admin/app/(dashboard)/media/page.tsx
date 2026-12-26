@@ -35,6 +35,7 @@ import { useAccess } from '@/lib/access';
 import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
+import PhotoStudio from '@/components/media-library/PhotoStudio';
 import {
   alertError,
   btnPrimary,
@@ -267,6 +268,22 @@ export default function MediaPage() {
     };
   }, [selectedMedia?.id, selectedMedia?.variants?.length]);
 
+  async function uploadFile(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (scope?.name)
+      formData.append(scope.kind === 'folder' ? 'library_folder' : 'collection', scope.name);
+
+    const response = await apiFetch('/api/media/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    const data = await response.json();
+    if (!response.ok || !data?.id) {
+      throw new Error(data.detail || t('media.uploadError'));
+    }
+  }
+
   const handleUpload = async (files: FileList | null) => {
     if (!canUpload || blocked || !files || files.length === 0) return;
 
@@ -275,20 +292,7 @@ export default function MediaPage() {
 
     try {
       for (const file of Array.from(files)) {
-        const formData = new FormData();
-        formData.append('file', file);
-        if (scope?.name)
-          formData.append(scope.kind === 'folder' ? 'library_folder' : 'collection', scope.name);
-
-        const response = await apiFetch(`/api/media/upload`, {
-          method: 'POST',
-          body: formData,
-        });
-
-        const data = await response.json();
-        if (!response.ok || !data?.id) {
-          throw new Error(data.detail || t('media.uploadError'));
-        }
+        await uploadFile(file);
       }
 
       changeScope(scope);
@@ -748,6 +752,18 @@ export default function MediaPage() {
                   >
                     {altSaving ? t('common.saving') : t('common.save')}
                   </button>
+                  {canUpload && (
+                    <PhotoStudio
+                      key={'studio-' + selectedMedia.id}
+                      photo={selectedMedia}
+                      url={getMediaUrl(selectedMedia)}
+                      focus={focalPoint}
+                      disabled={blocked}
+                      setWorking={setWorking}
+                      upload={uploadFile}
+                      refresh={() => setGroupRevision((n) => n + 1)}
+                    />
+                  )}
                   {/* Fills the input only — saving is the separate button above */}
                   <PluginActionButtons
                     key={selectedMedia.id}
