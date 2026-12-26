@@ -67,11 +67,14 @@ test('redaction saves opaque masks after retry without modifying the original', 
     await drag(0.01, 0.3);
     await drag(0.9, 0.7);
     await dialog.locator('summary').press('Enter');
-    await page.keyboard.press('Tab');
-    for (const value of ['70', '10', '90', '30']) {
-      await page.keyboard.type(value);
-      await page.keyboard.press('Tab');
-    }
+    await dialog.getByLabel('X1 %').fill('70');
+    await dialog.getByLabel('Y1 %').fill('10');
+    await dialog.getByLabel('X2 %').fill('70');
+    await dialog.getByLabel('Y2 %').fill('30');
+    await save.click();
+    await expect(dialog.getByLabel('X2 %')).toBeFocused();
+    await expect(dialog.getByLabel('X2 %')).toHaveJSProperty('validationMessage', 'X1 ≠ X2');
+    await dialog.getByLabel('X2 %').fill('90');
     await save.click();
     await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');

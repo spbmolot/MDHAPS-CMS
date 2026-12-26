@@ -209,6 +209,21 @@ export default function PhotoRedaction({
           <form
             ref={coordinates}
             className="mt-2 flex flex-wrap items-end gap-2"
+            onInput={(event) => {
+              const fields = event.currentTarget.elements;
+              for (const axis of ['X', 'Y']) {
+                const a = fields.namedItem(axis + '1') as HTMLInputElement;
+                const b = fields.namedItem(axis + '2') as HTMLInputElement;
+                b.setCustomValidity(
+                  a.valueAsNumber === b.valueAsNumber ? axis + '1 ≠ ' + axis + '2' : ''
+                );
+              }
+            }}
+            onReset={(event) => {
+              event.currentTarget
+                .querySelectorAll('input')
+                .forEach((input) => input.setCustomValidity(''));
+            }}
             onSubmit={(event) => {
               event.preventDefault();
               const canvas = preview.current;
