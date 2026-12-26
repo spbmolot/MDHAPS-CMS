@@ -66,6 +66,14 @@ test('redaction saves opaque masks after retry without modifying the original', 
     await expect(save).toBeDisabled();
     await drag(0.01, 0.3);
     await drag(0.9, 0.7);
+    await dialog.locator('summary').press('Enter');
+    await page.keyboard.press('Tab');
+    for (const value of ['70', '10', '90', '30']) {
+      await page.keyboard.type(value);
+      await page.keyboard.press('Tab');
+    }
+    await page.keyboard.press('Enter');
+    await dialog.locator('summary').press('Enter');
     let failed = false;
     await page.route('**/api/media/upload', (route) => {
       if (!failed && route.request().method() === 'POST') {
@@ -107,10 +115,12 @@ test('redaction saves opaque masks after retry without modifying the original', 
         [40, 30],
         [160, 120],
         [600, 450],
+        [640, 120],
         [400, 300],
       ].map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data));
     }, API_URL + uploads[1].url);
     expect(pixels).toEqual([
+      [0, 0, 0, 255],
       [0, 0, 0, 255],
       [0, 0, 0, 255],
       [0, 0, 0, 255],

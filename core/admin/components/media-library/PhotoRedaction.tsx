@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { isPhotoRedaction, usePluginActions } from '@/components/PluginActionButtons';
-import { btnSmSecondary, btnSmSuccess } from '@/components/ui';
+import { btnSmSecondary, btnSmSuccess, inputSmClass } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { callPluginAction } from '@/lib/pluginActions';
 
@@ -190,6 +190,45 @@ export default function PhotoRedaction({
             );
           })}
         </div>
+        <details className="mt-3 text-sm" dir="ltr">
+          <summary className="cursor-pointer">X₁, Y₁ → X₂, Y₂ (%)</summary>
+          <form
+            className="mt-2 flex flex-wrap items-end gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const canvas = preview.current;
+              if (!canvas || disabled || drag) return;
+              const form = new FormData(event.currentTarget);
+              const corner = (index: number) => ({
+                x: (Number(form.get('X' + index)) * canvas.width) / 100,
+                y: (Number(form.get('Y' + index)) * canvas.height) / 100,
+              });
+              const start = corner(1);
+              const end = corner(2);
+              if (start.x === end.x || start.y === end.y) return;
+              setAreas([...areas, bounds(start, end)]);
+              event.currentTarget.reset();
+            }}
+          >
+            {['X1', 'Y1', 'X2', 'Y2'].map((name) => (
+              <label className="w-16" key={name}>
+                {name} %
+                <input
+                  name={name}
+                  className={inputSmClass}
+                  type="number"
+                  min="0"
+                  max="100"
+                  required
+                  disabled={disabled}
+                />
+              </label>
+            ))}
+            <button type="submit" className={btnSmSecondary} disabled={disabled || !!drag}>
+              {t('common.add')}
+            </button>
+          </form>
+        </details>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             type="button"
