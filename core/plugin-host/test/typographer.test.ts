@@ -26,6 +26,9 @@ it('previews only prose and rejects empty or oversized fields', async () => {
     '```js\nconst x = "a - b";\n```',
     '~~~\n"block" -- b\n~~~',
     '    "indent" - code',
+    '  - nested item',
+    '> - quoted item',
+    '- - -',
   ].join('\r\n');
   const expected =
     '<p title="a - b">«Привет» — мир — 2025-01</p>\n' + protectedText + '\n«Ещё» — раз';
