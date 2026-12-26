@@ -26,6 +26,8 @@ it('previews only prose and rejects empty or oversized fields', async () => {
     '```js\nconst x = "a - b";\n```',
     '~~~\n"block" -- b\n~~~',
     '    "indent" - code',
+    '    <strong>"a" - b</strong>',
+    '    <p>"x" - y</p>',
     '  - nested item',
     '> - quoted item',
     '- - -',

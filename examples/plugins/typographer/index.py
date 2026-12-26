@@ -9,7 +9,6 @@ BLOCKS = {"p", "div", "br", "li", "blockquote", "pre", "td", "th", "hr", "sectio
           "h1", "h2", "h3", "h4", "h5", "h6"}
 MARKDOWN = re.compile(
     r"(?m)^ {0,3}(```++|~~~++)[^\n]*\n(?s:.*?)(?:^ {0,3}\1[ \t]*\r?$|\Z)"
-    r"|^(?:    |\t)(?![ \t]*\ufffc)[^\n]*"
     r"|^[ \t]*(?:>[ \t]*)*(?:-(?:[ \t]*-){2,}[ \t]*\r?$|-(?=[ \t]))"
     r"|(?<!`)(`++)(?!`)(?s:.*?)(?<!`)\2(?!`)"
     r"|^ {0,3}\[[^\]\n]+\]:[^\n]*"
@@ -30,6 +29,7 @@ class Prose(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.lines = [0] + [m.end() for m in re.finditer("\n", source)]
         self.skip = []
+        self.in_paragraph = False
         # Keep HTML and entities opaque but preserve offsets across inline formatting.
         self.visible = list(mask(source))
 
@@ -38,12 +38,16 @@ class Prose(HTMLParser):
         return self.lines[line - 1] + column
 
     def handle_starttag(self, tag, attrs):
+        if tag == "p":
+            self.in_paragraph = True
         if tag in BLOCKS:
             self.visible[self.source_index()] = "\n"
         if tag in PROTECTED:
             self.skip.append(tag)
 
     def handle_endtag(self, tag):
+        if tag == "p":
+            self.in_paragraph = False
         if tag in BLOCKS:
             self.visible[self.source_index()] = "\n"
         if self.skip and self.skip[-1] == tag:
@@ -63,7 +67,11 @@ def preview(request, ctx):
         return {"status": 400, "body": {"detail": "Expected 1–100000 characters of text"}}
 
     parser = Prose(text)
-    parser.feed(text)
+    # Mark indented Markdown code before parsing any HTML examples it contains.
+    for line in text.splitlines(keepends=True):
+        if not parser.in_paragraph and not parser.skip and line.startswith(("    ", "\t")):
+            line = mask(line)
+        parser.feed(line)
     parser.close()
     prose = MARKDOWN.sub(lambda m: mask(m.group()), "".join(parser.visible))
     result = list(text)
