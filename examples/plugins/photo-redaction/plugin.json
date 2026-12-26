@@ -1,0 +1,16 @@
+{
+  "slug": "photo-redaction",
+  "name": "Скрытие деталей",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "Cover selected areas with opaque black rectangles on a new PNG copy.",
+  "adminActions": [
+    {
+      "id": "redact",
+      "label": "Скрыть детали",
+      "placement": "media-library",
+      "route": "/redact",
+      "auth": "editor"
+    }
+  ]
+}
