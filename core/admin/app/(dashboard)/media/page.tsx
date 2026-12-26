@@ -765,11 +765,6 @@ export default function MediaPage() {
                       refresh={() => setGroupRevision((n) => n + 1)}
                     />
                   )}
-                  <ImagePalette
-                    key={'palette-' + selectedMedia.id}
-                    url={getMediaUrl(selectedMedia)}
-                    disabled={blocked}
-                  />
                   {/* Fills the input only — saving is the separate button above */}
                   <PluginActionButtons
                     key={selectedMedia.id}
@@ -801,6 +796,14 @@ export default function MediaPage() {
                   )}
                 </div>
               </div>
+            )}
+
+            {isImage(selectedMedia.mime_type) && (
+              <ImagePalette
+                key={selectedMedia.id}
+                url={getMediaUrl(selectedMedia)}
+                disabled={blocked}
+              />
             )}
 
             <div className="mt-4 space-y-2">

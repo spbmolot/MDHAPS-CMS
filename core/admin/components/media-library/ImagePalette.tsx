@@ -109,7 +109,7 @@ export default function ImagePalette({ url, disabled }: { url: string; disabled:
   }
 
   return (
-    <>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
       <button type="button" className={btnSmSecondary} disabled={disabled || busy} onClick={run}>
         {action.label}
       </button>
@@ -146,6 +146,6 @@ export default function ImagePalette({ url, disabled }: { url: string; disabled:
           {t('pluginActions.failed')}
         </span>
       )}
-    </>
+    </div>
   );
 }
