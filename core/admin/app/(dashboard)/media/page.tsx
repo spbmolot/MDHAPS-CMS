@@ -766,7 +766,7 @@ export default function MediaPage() {
                     {altSaving ? t('common.saving') : t('common.save')}
                   </button>
                   {copyProps && (
-                    <Fragment key={selectedMedia.id}>
+                    <Fragment key={'copies-' + selectedMedia.id}>
                       <PhotoStudio {...copyProps} focus={focalPoint} />
                       <Watermark {...copyProps} />
                     </Fragment>

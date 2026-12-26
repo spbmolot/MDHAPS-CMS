@@ -142,7 +142,10 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
       .locator('input[type=file]')
       .setInputFiles({ name: panorama, mimeType: 'image/png', buffer: wide });
     await page.getByRole('button', { name: panorama, exact: true }).click();
-    await page.getByRole('textbox', { name: 'Watermark' }).fill('©');
+    const nextSignature = page.getByRole('textbox', { name: 'Watermark' });
+    await expect(nextSignature).toHaveCount(1);
+    await expect(nextSignature).toHaveValue('');
+    await nextSignature.fill('©');
     await page.getByRole('button', { name: /Watermark/ }).click();
     await expect.poll(() => uploads.length).toBe(4);
     expect(uploads[3]).toMatchObject({ width: 16383, height: 82, mime_type: 'image/webp' });
