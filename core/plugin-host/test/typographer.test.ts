@@ -40,6 +40,10 @@ it('previews only prose and rejects empty or oversized fields', async () => {
     expect(JSON.parse(result.body)).toEqual({ text: expected });
   }
   const formatted = '<code>`</code> "A <b>B</b> &amp; C" - D <code>`</code>';
+  const indented = '<p>\n    <strong>"a" - b</strong>\n</p>';
+  expect(JSON.parse((await preview(indented)).body).text).toBe(
+    '<p>\n    <strong>«a» — b</strong>\n</p>'
+  );
   expect(JSON.parse((await preview(formatted)).body).text).toBe(
     '<code>`</code> «A <b>B</b> &amp; C» — D <code>`</code>'
   );
