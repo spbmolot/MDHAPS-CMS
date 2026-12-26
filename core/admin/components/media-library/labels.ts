@@ -2,6 +2,10 @@ import type { LocaleCode } from '@/lib/i18n';
 
 export const libraryLabels = {
   en: {
+    redact: 'Hide details',
+    redactHint: 'Drag to cover areas. The original will remain accessible.',
+    saveCopy: 'Save copy',
+    copySaved: 'Copy saved',
     scope: 'All files',
     root: 'Unfiled',
     folders: 'Folders',
@@ -32,6 +36,10 @@ export const libraryLabels = {
     failed: 'Could not finish. Refresh the library and try again.',
   },
   ru: {
+    redact: 'Скрыть детали',
+    redactHint: 'Выделите области мышью или пальцем. Оригинал останется доступен.',
+    saveCopy: 'Сохранить копию',
+    copySaved: 'Копия сохранена',
     scope: 'Все файлы',
     root: 'Без папки',
     folders: 'Папки',
@@ -62,6 +70,10 @@ export const libraryLabels = {
     failed: 'Операция не завершена. Обновите медиатеку и повторите попытку.',
   },
   de: {
+    redact: 'Details verdecken',
+    redactHint: 'Bereiche durch Ziehen verdecken. Das Original bleibt zugänglich.',
+    saveCopy: 'Kopie speichern',
+    copySaved: 'Kopie gespeichert',
     scope: 'Alle Dateien',
     root: 'Ohne Ordner',
     folders: 'Ordner',
@@ -92,6 +104,10 @@ export const libraryLabels = {
     failed: 'Vorgang unvollständig. Bitte neu laden und erneut versuchen.',
   },
   es: {
+    redact: 'Ocultar detalles',
+    redactHint: 'Arrastra para cubrir áreas. El original seguirá disponible.',
+    saveCopy: 'Guardar copia',
+    copySaved: 'Copia guardada',
     scope: 'Todos los archivos',
     root: 'Sin carpeta',
     folders: 'Carpetas',
@@ -122,6 +138,10 @@ export const libraryLabels = {
     failed: 'No se completó la operación. Actualiza y vuelve a intentarlo.',
   },
   fr: {
+    redact: 'Masquer des détails',
+    redactHint: 'Faites glisser pour masquer des zones. L’original reste accessible.',
+    saveCopy: 'Enregistrer une copie',
+    copySaved: 'Copie enregistrée',
     scope: 'Tous les fichiers',
     root: 'Sans dossier',
     folders: 'Dossiers',
@@ -152,6 +172,10 @@ export const libraryLabels = {
     failed: 'Opération incomplète. Actualisez et réessayez.',
   },
   pt: {
+    redact: 'Ocultar detalhes',
+    redactHint: 'Arraste para cobrir áreas. O original continuará acessível.',
+    saveCopy: 'Salvar cópia',
+    copySaved: 'Cópia salva',
     scope: 'Todos os arquivos',
     root: 'Sem pasta',
     folders: 'Pastas',
@@ -182,6 +206,10 @@ export const libraryLabels = {
     failed: 'Operação incompleta. Atualize e tente novamente.',
   },
   ar: {
+    redact: 'إخفاء التفاصيل',
+    redactHint: 'اسحب لتغطية المناطق. ستبقى الصورة الأصلية متاحة.',
+    saveCopy: 'حفظ نسخة',
+    copySaved: 'تم حفظ النسخة',
     scope: 'كل الملفات',
     root: 'بلا مجلد',
     folders: 'المجلدات',
@@ -212,6 +240,10 @@ export const libraryLabels = {
     failed: 'لم تكتمل العملية. حدّث المكتبة ثم أعد المحاولة.',
   },
   zh: {
+    redact: '隐藏细节',
+    redactHint: '拖动以遮盖区域。原图仍可访问。',
+    saveCopy: '保存副本',
+    copySaved: '已保存副本',
     scope: '全部文件',
     root: '未归档',
     folders: '文件夹',
@@ -242,6 +274,10 @@ export const libraryLabels = {
     failed: '操作未完成。请刷新媒体库后重试。',
   },
   ja: {
+    redact: '詳細を隠す',
+    redactHint: 'ドラッグして範囲を隠します。元の画像は引き続き閲覧できます。',
+    saveCopy: 'コピーを保存',
+    copySaved: 'コピーを保存しました',
     scope: 'すべてのファイル',
     root: '未分類',
     folders: 'フォルダー',
@@ -272,6 +308,10 @@ export const libraryLabels = {
     failed: '操作を完了できませんでした。再読み込みしてやり直してください。',
   },
   hi: {
+    redact: 'विवरण छिपाएँ',
+    redactHint: 'हिस्से ढकने के लिए खींचें। मूल फ़ोटो उपलब्ध रहेगी।',
+    saveCopy: 'कॉपी सहेजें',
+    copySaved: 'कॉपी सहेजी गई',
     scope: 'सभी फ़ाइलें',
     root: 'बिना फ़ोल्डर',
     folders: 'फ़ोल्डर',
@@ -304,6 +344,10 @@ export const libraryLabels = {
 } satisfies Record<
   LocaleCode,
   Record<
+    | 'redact'
+    | 'redactHint'
+    | 'saveCopy'
+    | 'copySaved'
     | 'scope'
     | 'root'
     | 'folders'

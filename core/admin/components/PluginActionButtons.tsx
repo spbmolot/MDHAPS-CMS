@@ -7,6 +7,11 @@ import { useAccess } from '@/lib/access';
 import { btnSmSecondary } from '@/components/ui';
 import { callPluginAction, fetchPluginActions, type PluginAction } from '@/lib/pluginActions';
 
+export const isPhotoRedaction = (action: PluginAction) =>
+  action.plugin === 'photo-redaction' &&
+  action.id === 'redact' &&
+  action.placement === 'media-library';
+
 export const isPhotoStudio = (action: PluginAction) =>
   action.plugin === 'photo-studio' &&
   action.id === 'copies' &&
@@ -56,7 +61,7 @@ export default function PluginActionButtons({
 }: PluginActionButtonsProps) {
   const t = useT();
   const actions = usePluginActions(placement).filter(
-    (action) => !isRewrite(action) && !isPhotoStudio(action)
+    (action) => !isRewrite(action) && !isPhotoStudio(action) && !isPhotoRedaction(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
