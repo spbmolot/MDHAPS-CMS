@@ -49,11 +49,13 @@ async function histogram(url: string) {
     ctx.clearRect(0, 0, width, rows);
     ctx.drawImage(image, 0, y, width, rows, 0, 0, width, rows);
     if (!count(ctx.getImageData(0, 0, width, rows).data)) {
+      const visible = Array.from(counts).slice(0, 4096);
       counts.clear();
       canvas.width = canvas.height = 64;
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(image, 0, 0, 64, 64);
       count(ctx.getImageData(0, 0, 64, 64).data);
+      if (!counts.size) return visible;
       break;
     }
   }
