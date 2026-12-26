@@ -51,10 +51,9 @@ async function renderCopies(url: string, filename: string, frames: unknown) {
   return files;
 }
 
-interface Props {
+export interface PhotoCopyProps {
   photo: { filename: string; width: number | null; height: number | null; mime_type: string };
   url: string;
-  focus: FocalPoint | null;
   disabled: boolean;
   setWorking: (value: boolean) => void;
   upload: (file: File) => Promise<void>;
@@ -69,7 +68,7 @@ export default function PhotoStudio({
   setWorking,
   upload,
   refresh,
-}: Props) {
+}: PhotoCopyProps & { focus: FocalPoint | null }) {
   const action = usePluginActions('media-library').find(isPhotoStudio);
   const { t, locale } = useI18n();
   const [pending, setPending] = useState<File[]>([]);
