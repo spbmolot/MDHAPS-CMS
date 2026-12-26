@@ -11,11 +11,16 @@ module.exports = {
           width * height > 24000000 ||
           typeof text !== 'string' ||
           text.length > 64 ||
+          /[\p{Cc}\p{Bidi_Control}]/u.test(text) ||
           !/[\p{L}\p{N}\p{S}]/u.test(text)
         )
           return { status: 400, body: { detail: 'Invalid photo dimensions or signature' } };
 
-        const fontSize = Math.max(12, Math.round(Math.min(width, height) / 20));
+        // Plan in output pixels so WebP scaling never erases the watermark.
+        const scale = Math.min(1, 16383 / Math.max(width, height));
+        const side = Math.round(Math.min(width, height) * scale);
+        if (side < 36) return { status: 400, body: { detail: 'Photo too narrow for watermark' } };
+        const fontSize = Math.max(12, Math.round(side / 20));
         return {
           body: {
             signature: text.trim(),

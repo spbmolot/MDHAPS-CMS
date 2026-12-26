@@ -48,9 +48,39 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
     await page.getByRole('button', { name: stamp + '.png', exact: true }).click();
 
     const details = page.getByRole('complementary', { name: stamp + '.png' });
-    const sign = details.getByRole('button', { name: /Водяной знак/ });
+    const sign = details.getByRole('button', { name: /Watermark/ });
     await expect(sign).toBeDisabled();
-    await details.getByRole('textbox', { name: 'Водяной знак' }).fill('© Пример');
+    const text = details.getByRole('textbox', { name: 'Watermark' });
+    const alert = details.getByRole('alert');
+    await text.fill('…');
+    await expect(sign).toBeDisabled();
+    await expect(text).toHaveAttribute('aria-invalid', 'true');
+    await text.fill('a\u202eb');
+    await expect(sign).toBeDisabled();
+    await text.fill('W'.repeat(64));
+    await sign.click();
+    await expect(alert).toContainText('Shorten the text');
+
+    // A plugin cannot silently replace the editor's signature.
+    await text.fill('  © Пример  ');
+    const routeURL = '**/api/ext/watermark/stamp';
+    await page.route(routeURL, (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({
+            headers: browserResponseHeaders,
+            json: { signature: 'Another author', fontSize: 30, padding: 15 },
+          })
+        : route.continue()
+    );
+    const sent = page.waitForRequest(
+      (req) => req.method() === 'POST' && req.url().endsWith('/api/ext/watermark/stamp')
+    );
+    await sign.click();
+    expect((await sent).postDataJSON()).toEqual({ width: 800, height: 600, text: '© Пример' });
+    await expect(alert).toBeVisible();
+    await expect.poll(() => uploads.length).toBe(1);
+    await page.unroute(routeURL);
+
     await page.route('**/api/media/upload', (route) =>
       route.request().method() === 'POST'
         ? route.fulfill({
@@ -61,7 +91,7 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
         : route.continue()
     );
     await sign.click();
-    await expect(details.getByRole('alert')).toBeVisible();
+    await expect(alert).toContainText('Failed to upload file');
     expect(uploads).toHaveLength(1);
     await page.unroute('**/api/media/upload');
     await sign.click();
@@ -112,11 +142,32 @@ test('watermark retries a failed upload and signs only the new copy', async ({ p
       .locator('input[type=file]')
       .setInputFiles({ name: panorama, mimeType: 'image/png', buffer: wide });
     await page.getByRole('button', { name: panorama, exact: true }).click();
-    await page.getByRole('textbox', { name: 'Водяной знак' }).fill('©');
-    await page.getByRole('button', { name: /Водяной знак/ }).click();
+    await page.getByRole('textbox', { name: 'Watermark' }).fill('©');
+    await page.getByRole('button', { name: /Watermark/ }).click();
     await expect.poll(() => uploads.length).toBe(4);
     expect(uploads[3]).toMatchObject({ width: 16383, height: 82, mime_type: 'image/webp' });
     expect(await (await request.get(API_URL + uploads[2].url)).body()).toEqual(wide);
+    const small = stamp + '-small.png';
+    const tiny = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 63;
+        canvas.height = 128;
+        return canvas.toDataURL().split(',')[1];
+      }),
+      'base64'
+    );
+    await page.locator('input[type=file]').setInputFiles({
+      name: small,
+      mimeType: 'image/png',
+      buffer: tiny,
+    });
+    await page.getByRole('button', { name: small, exact: true }).click();
+    const smallDetails = page.getByRole('complementary', { name: small });
+    await expect(smallDetails).toContainText('64 px');
+    await expect(smallDetails.getByRole('button', { name: /Watermark/ })).toHaveCount(0);
+    await expect.poll(() => uploads.length).toBe(5);
+
     await page.goto(ADMIN_URL + '/plugins');
     await disable.click();
     await expect(enable).toBeVisible();
