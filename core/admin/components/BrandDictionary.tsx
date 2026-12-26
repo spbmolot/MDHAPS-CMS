@@ -2,11 +2,26 @@
 
 import { useState } from 'react';
 import type { FieldDefinition } from '@/lib/contentTypes';
-import { originalText, translationText, type FieldValues } from '@/lib/fieldValues';
+import { walkFields, type FieldValues } from '@/lib/fieldValues';
 import { useT } from '@/lib/i18n';
 import { callPluginAction } from '@/lib/pluginActions';
 import { isBrandCheck, usePluginActions } from './PluginActionButtons';
 import { btnSmSecondary } from './ui';
+
+function richText(html: string) {
+  // Parse in inert template content: preserve inline words and decode entities.
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const content = template.content;
+  content.querySelectorAll('script,style,noscript').forEach((node) => node.remove());
+  content
+    .querySelectorAll('p,div,li,blockquote,h1,h2,h3,h4,h5,h6,br,pre,td,th,hr')
+    .forEach((node) => {
+      node.before('\n');
+      node.after('\n');
+    });
+  return (content.textContent ?? '').replace(/[ \t\u00a0]+/g, ' ');
+}
 
 type Suggestion = { path: string; found: string; preferred: string; count: number };
 
@@ -51,19 +66,23 @@ export default function BrandDictionary({
     setError('');
     setReport(null);
     try {
-      const editable = translationText(fields, values);
-      const entries = originalText(fields, values).filter(({ path }) =>
-        Object.hasOwn(editable, path)
-      );
-      const response = await callPluginAction(action, {
-        fields: Object.fromEntries(entries.map(({ path, text }) => [path, text])),
+      const labels = new Map<string, string>();
+      const texts = new Map<string, string>();
+      walkFields(fields, values, (field, value, path, label) => {
+        if (typeof value !== 'string' || !['text', 'textarea', 'richtext'].includes(field.type))
+          return;
+        if (/(^|_)(url|href|src)$/i.test(field.name)) return;
+        const text = (field.type === 'richtext' ? richText(value) : value).trim();
+        if (!text || /^(?:[a-z][\w+.-]*:|\.{0,2}\/|www\.)\S+$/i.test(text)) return;
+        labels.set(path, label);
+        texts.set(path, text);
       });
+      const response = await callPluginAction(action, { fields: Object.fromEntries(texts) });
       if (!response.ok) {
         setError(response.message || t('pluginActions.failed'));
         return;
       }
       const { suggestions, truncated } = response.data;
-      const labels = new Map(entries.map(({ path, label }) => [path, label]));
       if (
         !Array.isArray(suggestions) ||
         !suggestions.every(isSuggestion) ||

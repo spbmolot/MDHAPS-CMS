@@ -11,7 +11,9 @@ test('brand suggestions use saved rules, recover after an error and leave the dr
   await page.getByRole('button', { name: 'Sync with server' }).click();
   const card = page.getByTestId('plugin-brand-dictionary');
   await card.getByRole('link', { name: 'Settings' }).click();
-  await page.locator('#setting-rules').fill('молот => Молот\nC++ => C Plus Plus');
+  await page
+    .locator('#setting-rules')
+    .fill('молот => Молот\nC++ => C Plus Plus\nR&D => Research\namp => false positive');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved');
   await page.goto(`${ADMIN_URL}/plugins`);
@@ -28,17 +30,22 @@ test('brand suggestions use saved rules, recover after an error and leave the dr
   await expect(error).toBeVisible();
 
   const title = page.locator('#field-title');
-  const draft = 'Молот, молот, молот и молоток';
+  const draft = '#Новости Молот, молот, молот и молоток';
   await title.fill(draft);
   await page.locator('.ProseMirror').click();
-  await page.keyboard.type('C++');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type('C');
+  await page.keyboard.press('Control+b');
+  await page.keyboard.type('++ R&D');
+  await expect(page.locator('.ProseMirror strong')).toHaveText('C');
   await check.click();
   const report = page.getByRole('status').filter({ hasText: 'C Plus Plus' });
   await expect(report).toContainText('молот → Молот (×2)');
-  await expect(report.getByRole('listitem')).toHaveCount(2);
+  await expect(report).toContainText('R&D → Research');
+  await expect(report.getByRole('listitem')).toHaveCount(3);
   await expect(error).toHaveCount(0);
   await expect(title).toHaveValue(draft);
-  await expect(page.locator('.ProseMirror')).toHaveText('C++');
+  await expect(page.locator('.ProseMirror')).toHaveText('C++ R&D');
 
   await title.fill('Молот и молоток');
   await expect(report).toHaveCount(0);
