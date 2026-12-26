@@ -7,6 +7,9 @@ import { useAccess } from '@/lib/access';
 import { btnSmSecondary } from '@/components/ui';
 import { callPluginAction, fetchPluginActions, type PluginAction } from '@/lib/pluginActions';
 
+export const isUtmBuilder = (action: PluginAction) =>
+  action.plugin === 'utm-builder' && action.id === 'build' && action.placement === 'content-editor';
+
 export const isTranslationCheck = (action: PluginAction) =>
   action.plugin === 'translation-check' &&
   action.id === 'check' &&
@@ -92,6 +95,7 @@ export default function PluginActionButtons({
   const t = useT();
   const actions = usePluginActions(placement).filter(
     (action) =>
+      !isUtmBuilder(action) &&
       !isTranslationCheck(action) &&
       !isRewrite(action) &&
       !isTypographer(action) &&

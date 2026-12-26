@@ -9,6 +9,7 @@ import { Discussions } from '@/components/editor-tools/Discussions';
 import BrandDictionary from '@/components/BrandDictionary';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import RewriteField from '@/components/RewriteField';
+import UtmBuilder from '@/components/UtmBuilder';
 import { ArrowLeft, FileText, Eye, NotebookPen, Save, Search } from 'lucide-react';
 import ContentSettings, {
   editorGrid,
@@ -388,6 +389,7 @@ export default function EditContentPage() {
                   {schema.name === 'page' &&
                     !schema.fields.some((field) => field.name === 'blocks') && <PageBlocksLink />}
                   <BrandDictionary fields={schema.fields} values={values} />
+                  <UtmBuilder />
                   <RewriteField
                     fields={schema.fields}
                     values={values}
