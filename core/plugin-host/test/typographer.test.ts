@@ -39,6 +39,10 @@ it('previews only prose and rejects empty or oversized fields', async () => {
     expect(result.status).toBe(200);
     expect(JSON.parse(result.body)).toEqual({ text: expected });
   }
+  const formatted = '<code>`</code> "A <b>B</b> &amp; C" - D <code>`</code>';
+  expect(JSON.parse((await preview(formatted)).body).text).toBe(
+    '<code>`</code> «A <b>B</b> &amp; C» — D <code>`</code>'
+  );
   for (const value of [null, ' ', 'x'.repeat(100001)])
     expect((await preview(value)).status).toBe(400);
 }, 20000);
