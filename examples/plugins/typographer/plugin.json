@@ -1,0 +1,16 @@
+{
+  "slug": "typographer",
+  "name": "Типограф",
+  "runtime": "python",
+  "version": "1.0.0",
+  "description": "Preview Russian quotation marks and em dashes without editing the source.",
+  "adminActions": [
+    {
+      "id": "preview",
+      "label": "Типограф",
+      "placement": "content-editor",
+      "route": "/preview",
+      "auth": "editor"
+    }
+  ]
+}

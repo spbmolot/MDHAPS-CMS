@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { usePluginActions, isRewrite } from './PluginActionButtons';
+import { usePluginActions, isRewrite, isTypographer } from './PluginActionButtons';
 import { callPluginAction } from '@/lib/pluginActions';
 import {
   applyTranslation,
@@ -11,7 +11,7 @@ import {
   type FieldValues,
 } from '@/lib/fieldValues';
 import type { FieldDefinition } from '@/lib/contentTypes';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { alertError, alertWarning, btnSmSecondary, inputClass, labelClass } from './ui';
 
 const tones = ['neutral', 'friendly', 'formal', 'concise'] as const;
@@ -27,10 +27,11 @@ interface Suggestion {
   text: string;
 }
 
-export default function RewriteField({ fields, values, onApply }: Props) {
-  const action = usePluginActions('content-editor').find(isRewrite);
-  if (!action) return null;
-  return <RewriteControls action={action} fields={fields} values={values} onApply={onApply} />;
+export default function RewriteField(props: Props) {
+  const actions = usePluginActions('content-editor');
+  return actions
+    .filter((action) => isRewrite(action) || isTypographer(action))
+    .map((action) => <RewriteControls key={action.plugin} action={action} {...props} />);
 }
 
 function RewriteControls({
@@ -39,7 +40,14 @@ function RewriteControls({
   action,
   onApply,
 }: Props & { action: Parameters<typeof callPluginAction>[0] }) {
-  const t = useT();
+  const { t, locale } = useI18n();
+  const previewOnly = isTypographer(action);
+  const id = previewOnly ? 'typographer' : 'rewrite';
+  const title = previewOnly
+    ? locale === 'ru'
+      ? 'Типограф'
+      : 'Typography'
+    : t('assistant.rewrite');
   const [choice, setChoice] = useState('');
   const [tone, setTone] = useState('neutral');
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
@@ -64,7 +72,10 @@ function RewriteControls({
     setBusy(true);
     reset();
     try {
-      const response = await callPluginAction(action, { text: text[path], tone });
+      const response = await callPluginAction(
+        action,
+        previewOnly ? { text: text[path] } : { text: text[path], tone }
+      );
       if (!response.ok) {
         setError(response.message || t('pluginActions.failed'));
       } else if (typeof response.data.text !== 'string' || !response.data.text.trim()) {
@@ -78,7 +89,7 @@ function RewriteControls({
   }
 
   const apply = () => {
-    if (!suggestion || stale) return;
+    if (previewOnly || !suggestion || stale) return;
     onApply(
       applyTranslation(fields, values, { [suggestion.path]: suggestion.text }),
       suggestion.path
@@ -88,12 +99,12 @@ function RewriteControls({
 
   return (
     <fieldset className="rounded-lg border border-border p-4 space-y-4">
-      <legend className="text-sm font-medium text-foreground px-1">{t('assistant.rewrite')}</legend>
+      <legend className="text-sm font-medium text-foreground px-1">{title}</legend>
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-0 basis-52 grow">
           <span className={labelClass}>{t('assistant.field')}</span>
           <select
-            id="rewrite-field"
+            id={`${id}-field`}
             value={path ?? ''}
             disabled={busy || !path}
             className={inputClass}
@@ -109,35 +120,37 @@ function RewriteControls({
             ))}
           </select>
         </label>
-        <label className="basis-44">
-          <span className={labelClass}>{t('assistant.tone')}</span>
-          <select
-            id="rewrite-tone"
-            value={tone}
-            className={inputClass}
-            disabled={busy}
-            onChange={(e) => {
-              setTone(e.target.value);
-              reset();
-            }}
-          >
-            {tones.map((value) => (
-              <option key={value} value={value}>
-                {t(`assistant.${value}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!previewOnly && (
+          <label className="basis-44">
+            <span className={labelClass}>{t('assistant.tone')}</span>
+            <select
+              id="rewrite-tone"
+              value={tone}
+              className={inputClass}
+              disabled={busy}
+              onChange={(e) => {
+                setTone(e.target.value);
+                reset();
+              }}
+            >
+              {tones.map((value) => (
+                <option key={value} value={value}>
+                  {t(`assistant.${value}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button
           type="button"
           disabled={busy || !path}
-          data-testid="rewrite-request"
+          data-testid={`${id}-request`}
           title={action.plugin_label}
           className={btnSmSecondary}
           onClick={request}
         >
           <Sparkles className="w-4 h-4 text-primary" />
-          {busy ? t('pluginActions.working') : action.label}
+          {busy ? t('pluginActions.working') : previewOnly ? t('content.preview') : action.label}
         </button>
       </div>
       {!path && <p className="text-sm text-muted">{t('assistant.noText')}</p>}
@@ -149,11 +162,11 @@ function RewriteControls({
       {suggestion && (
         <>
           <div>
-            <label htmlFor="rewrite-preview" className={labelClass}>
+            <label htmlFor={`${id}-preview`} className={labelClass}>
               {t('assistant.suggestion')}
             </label>
             <textarea
-              id="rewrite-preview"
+              id={`${id}-preview`}
               rows={4}
               readOnly
               value={suggestion.text}
@@ -161,7 +174,7 @@ function RewriteControls({
             />
           </div>
           {stale && (
-            <p data-testid="rewrite-stale" role="alert" className={alertWarning}>
+            <p data-testid={`${id}-stale`} role="alert" className={alertWarning}>
               {t('assistant.stale')}
             </p>
           )}
@@ -169,15 +182,17 @@ function RewriteControls({
             <button type="button" onClick={reset} className={btnSmSecondary}>
               {t('common.cancel')}
             </button>
-            <button
-              type="button"
-              data-testid="rewrite-apply"
-              onClick={apply}
-              disabled={!!stale}
-              className={btnSmSecondary}
-            >
-              {t('assistant.apply')}
-            </button>
+            {!previewOnly && (
+              <button
+                type="button"
+                data-testid="rewrite-apply"
+                onClick={apply}
+                disabled={!!stale}
+                className={btnSmSecondary}
+              >
+                {t('assistant.apply')}
+              </button>
+            )}
           </div>
         </>
       )}

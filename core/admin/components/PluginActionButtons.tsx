@@ -25,6 +25,11 @@ export const isImagePalette = (action: PluginAction) =>
 export const isWatermark = (action: PluginAction) =>
   action.plugin === 'watermark' && action.id === 'stamp' && action.placement === 'media-library';
 
+export const isTypographer = (action: PluginAction) =>
+  action.plugin === 'typographer' &&
+  action.id === 'preview' &&
+  action.placement === 'content-editor';
+
 export const isRewrite = (action: PluginAction) =>
   action.plugin === 'ai-assistant' &&
   action.id === 'rewrite' &&
@@ -78,6 +83,7 @@ export default function PluginActionButtons({
   const actions = usePluginActions(placement).filter(
     (action) =>
       !isRewrite(action) &&
+      !isTypographer(action) &&
       !isPhotoStudio(action) &&
       !isWatermark(action) &&
       !isPhotoRedaction(action) &&
