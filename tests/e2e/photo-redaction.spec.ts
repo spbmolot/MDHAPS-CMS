@@ -72,6 +72,8 @@ test('redaction saves opaque masks after retry without modifying the original', 
       await page.keyboard.type(value);
       await page.keyboard.press('Tab');
     }
+    await save.click();
+    await expect(dialog.getByRole('button', { name: 'Add', exact: true })).toBeFocused();
     await page.keyboard.press('Enter');
     await dialog.locator('summary').press('Enter');
     let failed = false;

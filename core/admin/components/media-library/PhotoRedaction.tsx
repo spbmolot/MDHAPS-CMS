@@ -53,6 +53,7 @@ export default function PhotoRedaction({
   const action = usePluginActions('media-library').find(isPhotoRedaction);
   const { t, locale } = useI18n();
   const dialog = useRef<HTMLDialogElement>(null);
+  const coordinates = useRef<HTMLFormElement>(null);
   const preview = useRef<HTMLCanvasElement>(null);
   const [areas, setAreas] = useState<Area[]>([]);
   const [drag, setDrag] = useState<{ id: number; start: Point; end: Point } | null>(null);
@@ -85,6 +86,18 @@ export default function PhotoRedaction({
   }
 
   async function save() {
+    const form = coordinates.current;
+    if (
+      form &&
+      Array.from(form.querySelectorAll('input')).some(
+        (input) => input.value || input.validity.badInput
+      )
+    ) {
+      const panel = form.closest('details');
+      if (panel) panel.open = true;
+      if (form.reportValidity()) form.querySelector('button')?.focus();
+      return;
+    }
     const source = preview.current;
     if (!source || !action || disabled || drag || !areas.length) return;
     setWorking(true);
@@ -142,6 +155,7 @@ export default function PhotoRedaction({
           if (disabled) event.preventDefault();
         }}
         onClose={() => {
+          coordinates.current?.reset();
           setAreas([]);
           setDrag(null);
           setFailed(false);
@@ -193,6 +207,7 @@ export default function PhotoRedaction({
         <details className="mt-3 text-sm" dir="ltr">
           <summary className="cursor-pointer">X₁, Y₁ → X₂, Y₂ (%)</summary>
           <form
+            ref={coordinates}
             className="mt-2 flex flex-wrap items-end gap-2"
             onSubmit={(event) => {
               event.preventDefault();
