@@ -35,6 +35,7 @@ import { useAccess } from '@/lib/access';
 import { useI18n } from '@/lib/i18n';
 import type { I18nKey } from '@/lib/i18n';
 import PluginActionButtons from '@/components/PluginActionButtons';
+import ImagePalette from '@/components/media-library/ImagePalette';
 import PhotoRedaction from '@/components/media-library/PhotoRedaction';
 import Watermark from '@/components/media-library/Watermark';
 import PhotoStudio from '@/components/media-library/PhotoStudio';
@@ -804,6 +805,14 @@ export default function MediaPage() {
                   )}
                 </div>
               </div>
+            )}
+
+            {isImage(selectedMedia.mime_type) && (
+              <ImagePalette
+                key={selectedMedia.id}
+                url={getMediaUrl(selectedMedia)}
+                disabled={blocked}
+              />
             )}
 
             <div className="mt-4 space-y-2">

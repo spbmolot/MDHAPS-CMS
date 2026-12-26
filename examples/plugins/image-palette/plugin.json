@@ -1,0 +1,16 @@
+{
+  "slug": "image-palette",
+  "name": "Палитра изображения",
+  "version": "1.0.0",
+  "main": "index.js",
+  "description": "Find and copy the two most frequent image colors as HEX codes.",
+  "adminActions": [
+    {
+      "id": "palette",
+      "label": "Палитра изображения",
+      "placement": "media-library",
+      "route": "/palette",
+      "auth": "editor"
+    }
+  ]
+}

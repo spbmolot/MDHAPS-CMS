@@ -17,6 +17,11 @@ export const isPhotoStudio = (action: PluginAction) =>
   action.id === 'copies' &&
   action.placement === 'media-library';
 
+export const isImagePalette = (action: PluginAction) =>
+  action.plugin === 'image-palette' &&
+  action.id === 'palette' &&
+  action.placement === 'media-library';
+
 export const isWatermark = (action: PluginAction) =>
   action.plugin === 'watermark' && action.id === 'stamp' && action.placement === 'media-library';
 
@@ -75,7 +80,8 @@ export default function PluginActionButtons({
       !isRewrite(action) &&
       !isPhotoStudio(action) &&
       !isWatermark(action) &&
-      !isPhotoRedaction(action)
+      !isPhotoRedaction(action) &&
+      !isImagePalette(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
