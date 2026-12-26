@@ -43,6 +43,8 @@ test('translation checks report omissions per field and retry without saving', a
   });
   expect(created.status()).toBe(201);
   try {
+    // Preserve fields added by other plugins, e.g. SEO copies the title and excerpt.
+    const original = await created.json();
     if (initiallyDisabled) await enable.click();
     await expect(card.getByRole('button', { name: 'Disable' })).toBeVisible();
     const seed = await request.post(translations, {
@@ -51,6 +53,7 @@ test('translation checks report omissions per field and retry without saving', a
         locale_code: 'ru',
         status: 'draft',
         fields: {
+          ...original.fields,
           title: 'Привет, 12',
           excerpt: 'Цена: ٥٫٥٠, 10–20',
           body: '<p>Заказ {name} 12</p>',
