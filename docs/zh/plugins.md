@@ -53,6 +53,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `reading-time`      | Python     | 保存时、`POST /api/ext/reading-time/estimate` | 为文章写入 `meta.reading_minutes`，并可限制字数。                                                               |
 | `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                   | 提供包含最新 20 篇已发布文章的 RSS 2.0 订阅源。                                                                 |
 | `seo`               | JavaScript | 保存时、`GET /api/ext/seo/sitemap.xml`        | 填写文章中空白的 `meta_title` 和 `meta_description` 字段，并提供站点地图。                                      |
+| `text-stats`        | JavaScript | 内容编辑器                                    | 统计每个文本字段的字数或字符数，不修改草稿。                                                                    |
 | `translation-check` | Python     | 翻译编辑器                                    | 找出每个译文字段中缺失的数字和占位符。                                                                          |
 | `typographer`       | Python     | 内容编辑器                                    | 预览俄语引号和破折号，不修改原文。                                                                              |
 | `utm-builder`       | JavaScript | 内容编辑器                                    | 生成带 UTM 标签的推广链接，不修改草稿。                                                                         |
