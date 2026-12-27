@@ -74,9 +74,9 @@ test('JSON Feed only exposes published posts, even to an admin, and can be disab
   expect(data.home_page_url).toBe(`${SITE_URL}/blog`);
   expect(data.feed_url).toBe(feedUrl);
   const link = `${SITE_URL}/blog/${published}`;
-  const { date_published, ...first } = data.items[0];
+  const { id, date_published, ...first } = data.items[0];
+  expect(id).toBeTruthy();
   expect(first).toEqual({
-    id: link,
     url: link,
     title,
     content_text: 'JSON Feed test',

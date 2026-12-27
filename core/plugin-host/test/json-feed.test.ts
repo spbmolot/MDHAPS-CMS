@@ -14,13 +14,16 @@ it('serves JSON Feed 1.1 items as plain text and never serializes drafts returne
     { siteUrl: 'https://example.com/', title: ' News ', feedUrl: 'https://example.com/feed.json' },
     list([
       {
+        id: 'post-1',
         slug: 'привет мир',
         status: 'published',
         publishedAt: '2026-01-02 03:04:05',
         fieldsJson: {
           title: 'Tom & <Jerry>',
           excerpt: 'Short',
-          body: '<p>One &lt;two&gt;&nbsp;&#128640;</p><script>alert(1)</script>',
+          body:
+            '<h2>Head</h2><p>One &lt;two&gt;&nbsp;&#128640; <strong>bo</strong>ld<em>.</em>\n next</p>' +
+            '<script>alert(1)</script><pre><code>  if (a) {\n\n    b();\n  }</code></pre><ul><li>x</li><li>y</li></ul>',
         },
       },
       { slug: 'untitled', status: 'published', publishedAt: null, fieldsJson: null },
@@ -37,10 +40,10 @@ it('serves JSON Feed 1.1 items as plain text and never serializes drafts returne
     feed_url: 'https://example.com/feed.json',
     items: [
       {
-        id: url,
+        id: 'post-1',
         url,
         title: 'Tom & <Jerry>',
-        content_text: 'One <two> 🚀',
+        content_text: 'Head\nOne <two> 🚀 bold. next\n  if (a) {\n\n    b();\n  }\nx\ny',
         summary: 'Short',
         date_published: '2026-01-02T03:04:05.000Z',
       },
