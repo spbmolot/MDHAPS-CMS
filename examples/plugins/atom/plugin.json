@@ -1,0 +1,36 @@
+{
+  "slug": "atom",
+  "name": "Atom 1.0",
+  "version": "1.0.0",
+  "description": "Latest 20 published posts at /api/ext/atom/feed.xml",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public site address, e.g. https://example.com"
+      },
+      "title": {
+        "type": "string",
+        "title": "Feed title",
+        "default": "Latest posts"
+      },
+      "author": {
+        "type": "string",
+        "title": "Author name",
+        "description": "Shown as the feed author; the feed title is used when empty"
+      },
+      "feedUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Feed URL",
+        "description": "Public address of this feed, e.g. https://api.example.com/api/ext/atom/feed.xml"
+      }
+    },
+    "required": ["siteUrl"]
+  }
+}
