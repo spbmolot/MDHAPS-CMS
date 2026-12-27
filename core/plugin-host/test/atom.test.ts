@@ -27,14 +27,29 @@ it('serves Atom 1.0 entries and never serializes drafts returned by the API', as
     },
     [
       {
+        id: '0F8FAD5B-D9CB-469F-A165-70867728950E',
         slug: 'first post',
         title: 'A <b> & c',
         status: 'published',
         publishedAt: '2026-01-02 03:04:05',
         updatedAt: '2026-01-03T00:00:00+00:00',
       },
-      { slug: 'untitled', title: null, status: 'published', publishedAt: null, updatedAt: null },
-      { slug: 'private', title: 'private', status: 'draft', publishedAt: null, updatedAt: null },
+      {
+        id: 'b',
+        slug: 'untitled',
+        title: null,
+        status: 'published',
+        publishedAt: null,
+        updatedAt: null,
+      },
+      {
+        id: 'c',
+        slug: 'private',
+        title: 'private',
+        status: 'draft',
+        publishedAt: null,
+        updatedAt: null,
+      },
     ]
   );
   expect(result.headers['Content-Type']).toBe('application/atom+xml; charset=utf-8');
@@ -45,7 +60,11 @@ it('serves Atom 1.0 entries and never serializes drafts returned by the API', as
     '<link rel="self" type="application/atom+xml" href="https://api.example.com/api/ext/atom/feed.xml?a=1&amp;b=2"/>'
   );
   expect(result.body).toContain('<title>A &lt;b&gt; &amp; c</title>');
-  expect(result.body).toContain('<id>https://example.com/blog/first%20post</id>');
+  expect(result.body).toContain(
+    '<link rel="alternate" href="https://example.com/blog/first%20post"/>'
+  );
+  // The entry id survives a slug change.
+  expect(result.body).toContain('<id>urn:uuid:0f8fad5b-d9cb-469f-a165-70867728950e</id>');
   expect(result.body).toContain('<published>2026-01-02T03:04:05.000Z</published>');
   // The feed is as fresh as its most recently changed entry.
   expect(result.body.match(/<updated>2026-01-03T00:00:00.000Z<\/updated>/g)).toHaveLength(2);

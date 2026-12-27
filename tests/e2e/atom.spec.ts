@@ -76,7 +76,7 @@ test('Atom only exposes published posts, even to an admin, and can be disabled',
   expect(guest.channel).toBe('Atom & News');
   expect(guest.title).toBe(title);
   expect(guest.link).toBe(`${SITE_URL}/blog/${published}`);
-  expect(guest.id).toBe(guest.link);
+  expect(guest.id).toMatch(/^urn:uuid:[0-9a-f-]{36}$/);
   expect(guest.date).toBeGreaterThan(0);
   expect(guest.body).not.toContain(draft);
   expect(await feed(true)).toEqual(guest);

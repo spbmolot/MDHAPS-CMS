@@ -1,11 +1,11 @@
 // @ts-check
 /** @typedef {{siteUrl: string, title?: string, author?: string, feedUrl?: string}} Settings */
-/** @typedef {{slug: string, status: string, title: string | null, publishedAt: string | null, updatedAt: string | null}} Post */
+/** @typedef {{id: string, slug: string, status: string, title: string | null, publishedAt: string | null, updatedAt: string | null}} Post */
 
 // ctx.api.fetch forwards the caller's token, including an administrator's.
 const query = `{
   postList(status: "published", sort: "-published_at", limit: 20) {
-    items { slug status title publishedAt updatedAt }
+    items { id slug status title publishedAt updatedAt }
   }
 }`;
 
@@ -46,7 +46,7 @@ function entry(site, post) {
     body: `<entry>
 <title>${xml(post.title ?? '').trim() || xml(post.slug)}</title>
 <link rel="alternate" href="${link}"/>
-<id>${link}</id>
+<id>urn:uuid:${xml(post.id).toLowerCase()}</id>
 <updated>${updated.toISOString()}</updated>
 ${published ? `<published>${published.toISOString()}</published>` : ''}
 </entry>`,
