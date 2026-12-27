@@ -38,6 +38,26 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
   -H "Content-Type: application/json" -d '{"text":"One two three"}'
 ```
 
+## サンプル一覧
+
+`examples/plugins` ディレクトリには、下の表に示す確認済みのサンプルがあります。各フォルダーには、インストール手順、設定、制限を説明する `README.md` があります。必要なフォルダーを `PLUGINS_DIR` にコピーし、上記の手順でサービスを再起動して同期し、プラグインを有効にします。エディターとメディアライブラリのボタンは、管理画面を再読み込みすると表示され、編集者の権限が必要です。Python のサンプルは `PLUGIN_PYTHON` のインタープリターで実行されます。
+
+| プラグイン          | 実行環境   | 動作する場所                                             | 機能                                                                                                                                         |
+| ------------------- | ---------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-assistant`      | JavaScript | コンテンツエディター、翻訳エディター、メディアライブラリ | Ollama または OpenAI 互換 API を使って、翻訳、書き換え、SEO と Open Graph のテキスト、画像の説明を提案します。結果は人が確認して保存します。 |
+| `brand-dictionary`  | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、推奨されるブランド用語と本文を照合します。                                                                               |
+| `image-palette`     | JavaScript | メディアライブラリ                                       | 画像で最も多い 2 色を見つけ、HEX コードとしてコピーします。                                                                                  |
+| `markdown-export`   | Python     | コンテンツエディター                                     | 変更を保存せずに、現在の記事を Markdown でダウンロードします。                                                                               |
+| `photo-redaction`   | JavaScript | メディアライブラリ                                       | 新しい PNG コピー上で、選択した領域を不透明な黒い長方形で覆います。                                                                          |
+| `photo-studio`      | JavaScript | メディアライブラリ                                       | メディアライブラリに 16:9 のカバー、正方形のサムネイル、WebP コピーを作成します。                                                            |
+| `reading-time`      | Python     | 保存時、`POST /api/ext/reading-time/estimate`            | 投稿に `meta.reading_minutes` を書き込み、単語数の上限を適用できます。                                                                       |
+| `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                              | 公開済みの最新 20 件の投稿を含む RSS 2.0 フィードを配信します。                                                                              |
+| `seo`               | JavaScript | 保存時、`GET /api/ext/seo/sitemap.xml`                   | 投稿の空の `meta_title` と `meta_description` を埋め、サイトマップを配信します。                                                             |
+| `translation-check` | Python     | 翻訳エディター                                           | 翻訳された各フィールドで欠けている数値とプレースホルダーを見つけます。                                                                       |
+| `typographer`       | Python     | コンテンツエディター                                     | 元のテキストを編集せずに、ロシア語の引用符とダッシュをプレビューします。                                                                     |
+| `utm-builder`       | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、UTM タグ付きのキャンペーンリンクを作成します。                                                                           |
+| `watermark`         | JavaScript | メディアライブラリ                                       | 署名入りの WebP コピーをメディアライブラリに保存し、元のファイルは変更しません。                                                             |
+
 ## プラグインを書く
 
 JavaScript のひな型には対話型ジェネレーターを使います。現在の作業ディレクトリに新しいディレクトリを作成します。確認後 `PLUGINS_DIR` にコピーします。型は `packages/plugin-api`、実装は `examples/plugins/seo` を参照します。

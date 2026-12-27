@@ -38,6 +38,26 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
   -H "Content-Type: application/json" -d '{"text":"One two three"}'
 ```
 
+## Catálogo de ejemplos
+
+El directorio `examples/plugins` contiene los ejemplos revisados de la tabla siguiente. Cada carpeta incluye un `README.md` con los pasos de instalación, los ajustes y los límites. Copia las carpetas necesarias en `PLUGINS_DIR`, luego reinicia el servicio, sincroniza y activa los plugins como se describe arriba. Los botones de los editores y de la biblioteca de medios aparecen tras recargar el panel de administración y requieren permisos de editor. Los ejemplos en Python se ejecutan con el intérprete de `PLUGIN_PYTHON`.
+
+| Plugin              | Entorno    | Dónde funciona                                                  | Qué hace                                                                                                                                                                           |
+| ------------------- | ---------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-assistant`      | JavaScript | Editor de contenido, Editor de traducción, Biblioteca de medios | Propone traducciones, reescrituras, textos SEO y Open Graph y descripciones de imágenes mediante Ollama o una API compatible con OpenAI. Una persona revisa y guarda el resultado. |
+| `brand-dictionary`  | JavaScript | Editor de contenido                                             | Comprueba el texto con los términos de marca preferidos sin modificar el borrador.                                                                                                 |
+| `image-palette`     | JavaScript | Biblioteca de medios                                            | Encuentra los dos colores más frecuentes de una imagen y los copia como códigos HEX.                                                                                               |
+| `markdown-export`   | Python     | Editor de contenido                                             | Descarga el artículo actual como Markdown sin guardar cambios.                                                                                                                     |
+| `photo-redaction`   | JavaScript | Biblioteca de medios                                            | Cubre las zonas seleccionadas con rectángulos negros opacos en una nueva copia PNG.                                                                                                |
+| `photo-studio`      | JavaScript | Biblioteca de medios                                            | Crea una portada 16:9, una miniatura cuadrada y una copia WebP en la biblioteca de medios.                                                                                         |
+| `reading-time`      | Python     | Al guardar, `POST /api/ext/reading-time/estimate`               | Escribe `meta.reading_minutes` en las entradas y puede imponer un límite de palabras.                                                                                              |
+| `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                                     | Sirve un canal RSS 2.0 con las 20 últimas entradas publicadas.                                                                                                                     |
+| `seo`               | JavaScript | Al guardar, `GET /api/ext/seo/sitemap.xml`                      | Rellena los campos vacíos `meta_title` y `meta_description` de las entradas y sirve el mapa del sitio.                                                                             |
+| `translation-check` | Python     | Editor de traducción                                            | Encuentra números y marcadores que faltan en cada campo traducido.                                                                                                                 |
+| `typographer`       | Python     | Editor de contenido                                             | Muestra una vista previa de comillas y rayas rusas sin editar el texto original.                                                                                                   |
+| `utm-builder`       | JavaScript | Editor de contenido                                             | Crea enlaces de campaña con etiquetas UTM sin modificar el borrador.                                                                                                               |
+| `watermark`         | JavaScript | Biblioteca de medios                                            | Guarda una copia WebP firmada en la biblioteca de medios y conserva el original sin cambios.                                                                                       |
+
 ## Escribe un plugin
 
 Para crear una base en JavaScript, ejecuta el generador interactivo. Crea una carpeta en el directorio actual. Copia la carpeta revisada a `PLUGINS_DIR`. Consulta los tipos en `packages/plugin-api` y una implementación en `examples/plugins/seo`.
