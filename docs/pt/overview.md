@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A atualização do MDHAPS de `1.0.0` para `1.0.1` altera a revisão do esquema do banco de dados de `026` para `027`. Quando muda apenas o estilo de um bloco, o sistema deixa de marcar a tradução como desatualizada. O inicializador de desenvolvimento não configura um servidor web público.
+Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A atualização do MDHAPS de `1.0.0` para `1.0.1` altera a revisão do esquema do banco de dados de `026` para `027`. A atualização de `1.0.1` para `1.1.0` não altera o esquema, que permanece na revisão `027`. Quando muda apenas o estilo de um bloco, o sistema deixa de marcar a tradução como desatualizada. O inicializador de desenvolvimento não configura um servidor web público.
 
 ## Comunidade e licenças
 
