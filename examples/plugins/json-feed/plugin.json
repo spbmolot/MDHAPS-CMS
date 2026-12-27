@@ -1,0 +1,30 @@
+{
+  "slug": "json-feed",
+  "name": "JSON Feed 1.1",
+  "version": "1.0.0",
+  "description": "Latest 20 published posts at /api/ext/json-feed/feed.json",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public site address, e.g. https://example.com"
+      },
+      "title": {
+        "type": "string",
+        "title": "Feed title",
+        "default": "Latest posts"
+      },
+      "feedUrl": {
+        "type": "string",
+        "title": "Feed URL",
+        "description": "Optional public address of this feed, e.g. https://example.com/api/ext/json-feed/feed.json"
+      }
+    },
+    "required": ["siteUrl"]
+  }
+}
