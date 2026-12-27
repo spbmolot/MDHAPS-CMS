@@ -41,20 +41,15 @@ async function notify(state, content, ctx) {
   if (last?.state === state) return;
   sent.set(url, { state, time: now });
 
-  try {
-    const response = await fetch(to.endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ host: to.host, key: to.key, urlList: [url] }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!response.ok) throw new Error(`IndexNow answered ${response.status}`);
-  } catch (error) {
-    if (last) sent.set(url, last);
-    else sent.delete(url);
-    throw error;
-  }
+  // A refused send is not repeated: the same save may reach here through a second event.
+  const response = await fetch(to.endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ host: to.host, key: to.key, urlList: [url] }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(4000),
+  });
+  if (!response.ok) throw new Error(`IndexNow answered ${response.status}`);
 }
 
 /** @type {import('../../../packages/plugin-api/src').PluginDefinition<Settings>} */

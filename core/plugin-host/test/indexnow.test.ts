@@ -97,12 +97,12 @@ it('reports the public address, not the draft one, when a save renames and unpub
   ]);
 });
 
-it('reports a refusal without the key and lets the next event try again', async () => {
+it('reports a refusal without the key and does not repeat it for the same save', async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
   const content = post();
-  await expect(run('content.published', content)).rejects.toThrow('IndexNow answered 403');
+  await expect(run('content.updated', content)).rejects.toThrow('IndexNow answered 403');
   await run('content.published', content);
-  expect(fetchMock).toHaveBeenCalledTimes(2);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
 it('serves the configured key for a proxy rule', () => {
