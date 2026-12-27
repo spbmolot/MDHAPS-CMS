@@ -686,6 +686,7 @@ export default function TranslationManager({
                   key={editingLocale}
                   placement="translation-editor"
                   fields={fields}
+                  values={editingFields}
                   source={source.fields}
                   draft={editingFields}
                 />
