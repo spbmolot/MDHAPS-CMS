@@ -164,6 +164,7 @@ async def plugin_capabilities(
                 "plugin_label": plugin.name,
                 "id": action["id"],
                 "label": action["label"],
+                "labels": action.get("labels") or {},
                 "placement": action["placement"],
                 "route": action["route"],
                 "auth": action["auth"],

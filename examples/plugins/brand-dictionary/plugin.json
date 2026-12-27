@@ -20,6 +20,18 @@
     {
       "id": "check",
       "label": "Check brand terms",
+      "labels": {
+        "en": "Check brand terms",
+        "ru": "Проверить термины бренда",
+        "zh": "检查品牌术语",
+        "es": "Comprobar términos de marca",
+        "fr": "Vérifier les termes de marque",
+        "de": "Markenbegriffe prüfen",
+        "pt": "Verificar termos da marca",
+        "ja": "ブランド用語を確認",
+        "ar": "التحقق من مصطلحات العلامة",
+        "hi": "ब्रांड शब्द जाँचें"
+      },
       "placement": "content-editor",
       "route": "/check",
       "auth": "editor"

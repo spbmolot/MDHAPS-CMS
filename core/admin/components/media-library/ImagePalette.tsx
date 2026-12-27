@@ -3,7 +3,7 @@ import { Copy } from 'lucide-react';
 import { isImagePalette, usePluginActions } from '@/components/PluginActionButtons';
 import { btnSmSecondary } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
-import { callPluginAction } from '@/lib/pluginActions';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 
 const copyLabel = {
   en: 'Copy',
@@ -117,7 +117,7 @@ export default function ImagePalette({ url, disabled }: { url: string; disabled:
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <button type="button" className={btnSmSecondary} disabled={disabled || busy} onClick={run}>
-        {action.label}
+        {actionLabel(action, locale)}
       </button>
       {colors.map((color) => (
         <button

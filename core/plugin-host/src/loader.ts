@@ -207,6 +207,7 @@ export function parseManifest(data: unknown, folderName: string): PluginManifest
   if (m.adminActions !== undefined) {
     const PLACEMENTS = ['translation-editor', 'content-editor', 'media-library'];
     const ACTION_ID = /^[a-z0-9][a-z0-9-]*$/;
+    const ACTION_LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
     if (!Array.isArray(m.adminActions)) fail('adminActions must be a list');
     for (const [index, action] of (m.adminActions as Record<string, unknown>[]).entries()) {
       const where = `adminActions[${index}]`;
@@ -223,6 +224,15 @@ export function parseManifest(data: unknown, folderName: string): PluginManifest
       if (!AUTH_LEVELS.includes(action.auth as RouteAuth))
         fail(`${where}: auth must be one of ${AUTH_LEVELS.join(', ')}`);
       if (!(action.route as string).startsWith('/')) fail(`${where}: route must start with "/"`);
+      if (action.labels !== undefined) {
+        const labels = action.labels as Record<string, unknown>;
+        if (!labels || typeof labels !== 'object' || Array.isArray(labels))
+          fail(`${where}: labels must be {"language": "caption"}`);
+        for (const [locale, caption] of Object.entries(labels)) {
+          if (!ACTION_LOCALE.test(locale) || typeof caption !== 'string' || !caption)
+            fail(`${where}: labels.${locale} must be a caption for a language like "ru"`);
+        }
+      }
     }
   }
   return m as unknown as PluginManifest;

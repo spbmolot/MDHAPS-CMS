@@ -8,6 +8,18 @@
     {
       "id": "stamp",
       "label": "Водяной знак",
+      "labels": {
+        "en": "Watermark",
+        "ru": "Водяной знак",
+        "zh": "水印",
+        "es": "Marca de agua",
+        "fr": "Filigrane",
+        "de": "Wasserzeichen",
+        "pt": "Marca d’água",
+        "ja": "透かし",
+        "ar": "علامة مائية",
+        "hi": "वॉटरमार्क"
+      },
       "placement": "media-library",
       "route": "/stamp",
       "auth": "editor"

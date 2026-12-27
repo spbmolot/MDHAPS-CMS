@@ -96,8 +96,13 @@ export interface SettingsSchema {
 export interface AdminAction {
   /** Slug-like id, unique inside the plugin: "translate" */
   id: string;
-  /** Button caption, shown as it is (not translated by the admin) */
+  /** Button caption in the plugin's default language */
   label: string;
+  /**
+   * Captions by admin interface language: { "ru": "Перевести", "de": "Übersetzen" }.
+   * A language that is missing here gets `label`.
+   */
+  labels?: Record<string, string>;
   /** Where the button appears */
   placement: 'translation-editor' | 'content-editor' | 'media-library';
   /** Path of the plugin route to call, starting with "/" */

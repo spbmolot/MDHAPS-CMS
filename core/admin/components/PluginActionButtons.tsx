@@ -2,10 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import { useAccess } from '@/lib/access';
 import { btnSmSecondary } from '@/components/ui';
-import { callPluginAction, fetchPluginActions, type PluginAction } from '@/lib/pluginActions';
+import {
+  actionLabel,
+  callPluginAction,
+  fetchPluginActions,
+  type PluginAction,
+} from '@/lib/pluginActions';
 
 export const isUtmBuilder = (action: PluginAction) =>
   action.plugin === 'utm-builder' && action.id === 'build' && action.placement === 'content-editor';
@@ -97,7 +102,7 @@ export default function PluginActionButtons({
   onResult,
   className,
 }: PluginActionButtonsProps) {
-  const t = useT();
+  const { t, locale } = useI18n();
   const actions = usePluginActions(placement).filter(
     (action) =>
       !isUtmBuilder(action) &&
@@ -141,7 +146,7 @@ export default function PluginActionButtons({
             className={btnSmSecondary}
           >
             <Sparkles className="w-3.5 h-3.5 text-accent" />
-            {busyId === action.id ? t('pluginActions.working') : action.label}
+            {busyId === action.id ? t('pluginActions.working') : actionLabel(action, locale)}
           </button>
         ))}
         {error && (

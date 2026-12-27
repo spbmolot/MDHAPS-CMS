@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Download } from 'lucide-react';
 import type { FieldValues } from '@/lib/fieldValues';
 import { useI18n } from '@/lib/i18n';
-import { callPluginAction } from '@/lib/pluginActions';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 import { slugify } from '@/lib/slug';
 import { isMarkdownExport, usePluginActions } from './PluginActionButtons';
 import { btnSmSecondary } from './ui';
@@ -51,7 +51,7 @@ export default function MarkdownExport({ values, slug }: { values: FieldValues; 
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" disabled={busy} className={btnSmSecondary} onClick={download}>
         <Download className="w-4 h-4" aria-hidden />
-        {busy ? t('pluginActions.working') : locale === 'ru' ? action.label : 'Download Markdown'}
+        {busy ? t('pluginActions.working') : actionLabel(action, locale)}
       </button>
       {error && (
         <span role="alert" className="text-sm text-danger">

@@ -8,6 +8,18 @@
     {
       "id": "redact",
       "label": "Скрыть детали",
+      "labels": {
+        "en": "Hide details",
+        "ru": "Скрыть детали",
+        "zh": "隐藏细节",
+        "es": "Ocultar detalles",
+        "fr": "Masquer des détails",
+        "de": "Details verbergen",
+        "pt": "Ocultar detalhes",
+        "ja": "細部を隠す",
+        "ar": "إخفاء التفاصيل",
+        "hi": "विवरण छिपाएँ"
+      },
       "placement": "media-library",
       "route": "/redact",
       "auth": "editor"

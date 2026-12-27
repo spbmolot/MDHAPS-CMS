@@ -4,7 +4,7 @@ import { btnSmSecondary } from '@/components/ui';
 import type { FieldDefinition } from '@/lib/contentTypes';
 import { isObject, originalText, type FieldValues } from '@/lib/fieldValues';
 import { useI18n } from '@/lib/i18n';
-import { callPluginAction } from '@/lib/pluginActions';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 import { diffLabels } from './DiffLabels';
 
 type Props = { fields: FieldDefinition[]; source: FieldValues; draft: FieldValues };
@@ -26,7 +26,7 @@ export default function TranslationCheck({ fields, source, draft }: Props) {
   if (!action) return null;
 
   const ru = locale === 'ru';
-  const label = ru ? action.label : 'Check translation';
+  const label = actionLabel(action, locale);
   const current = result?.draft === draft && result.source === source ? result.issues : undefined;
 
   const check = async () => {

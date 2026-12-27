@@ -15,9 +15,18 @@ export interface PluginAction {
   plugin_label: string;
   id: string;
   label: string;
+  /** Captions by interface language; absent in plugins without translations */
+  labels?: Record<string, string>;
   placement: 'translation-editor' | 'content-editor' | 'media-library';
   route: string;
   auth: string;
+}
+
+/** Caption in the interface language, or the plugin's own `label` */
+export function actionLabel(action: Pick<PluginAction, 'label' | 'labels'>, locale: string) {
+  const labels = action.labels;
+  const own = labels && Object.prototype.hasOwnProperty.call(labels, locale) ? labels[locale] : '';
+  return typeof own === 'string' && own ? own : action.label;
 }
 
 let cache: Promise<PluginAction[]> | null = null;
