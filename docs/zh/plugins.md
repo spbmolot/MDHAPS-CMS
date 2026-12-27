@@ -48,6 +48,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `atom`              | JavaScript | `GET /api/ext/atom/feed.xml`                  | 提供包含最新 20 篇已发布文章的 Atom 1.0 订阅源。                                                                |
 | `brand-dictionary`  | JavaScript | 内容编辑器                                    | 按首选品牌术语检查文本，不修改草稿。                                                                            |
 | `image-palette`     | JavaScript | 媒体库                                        | 找出图片中最常见的两种颜色，并复制为 HEX 代码。                                                                 |
+| `indexnow`          | JavaScript | 发布、更新和取消发布之后                      | 通过 IndexNow 将发生变化的文章地址通知搜索引擎。                                                                |
 | `json-feed`         | JavaScript | `GET /api/ext/json-feed/feed.json`            | 提供包含最新 20 篇已发布文章的 JSON Feed 1.1 订阅源。                                                           |
 | `json-ld`           | JavaScript | `GET /api/ext/json-ld/post/:slug`             | 为单篇已发布文章提供 JSON-LD 格式的 schema.org Article 标记：标题、日期、作者和图片。                           |
 | `markdown-export`   | Python     | 内容编辑器                                    | 将当前文章下载为 Markdown，不保存更改。                                                                         |
