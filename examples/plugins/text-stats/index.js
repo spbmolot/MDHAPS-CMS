@@ -4,6 +4,9 @@ function failure(code, message) {
   return { body: { error: { code, message } } };
 }
 
+// Word boundaries of every script, including ones written without spaces
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+
 function count(req) {
   const { fields, unit, skip_short: skipShort } = req.body || {};
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
@@ -22,9 +25,10 @@ function count(req) {
   }
   const rows = [];
   for (const [path, text] of entries) {
-    const words = text.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || [];
-    if (skipShort === true && words.length < 3) continue;
-    rows.push({ path, count: unit === 'words' ? words.length : Array.from(text.trim()).length });
+    let words = 0;
+    for (const part of segmenter.segment(text)) if (part.isWordLike) words += 1;
+    if (skipShort === true && words < 3) continue;
+    rows.push({ path, count: unit === 'words' ? words : Array.from(text.trim()).length });
   }
   return { body: { rows } };
 }
