@@ -38,6 +38,26 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
   -H "Content-Type: application/json" -d '{"text":"One two three"}'
 ```
 
+## Example catalog
+
+The `examples/plugins` directory holds the reviewed examples below. Each folder has a `README.md` with installation steps, settings and limits. Copy the folders you need to `PLUGINS_DIR`, then restart the service, synchronize and enable them as described above. Buttons in the editors and the media library appear after the admin panel reloads and require editor rights. Python examples run with the interpreter from `PLUGIN_PYTHON`.
+
+| Plugin              | Runtime    | Where it works                                    | What it does                                                                                                                                                       |
+| ------------------- | ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ai-assistant`      | JavaScript | Content editor, Translation editor, Media library | Suggests translations, rewrites, SEO and Open Graph text and image descriptions through Ollama or an OpenAI-compatible API. A person reviews and saves the result. |
+| `brand-dictionary`  | JavaScript | Content editor                                    | Checks the text against preferred brand terms without changing the draft.                                                                                          |
+| `image-palette`     | JavaScript | Media library                                     | Finds the two most frequent colors of an image and copies them as HEX codes.                                                                                       |
+| `markdown-export`   | Python     | Content editor                                    | Downloads the current article as Markdown without saving changes.                                                                                                  |
+| `photo-redaction`   | JavaScript | Media library                                     | Covers selected areas with opaque black rectangles on a new PNG copy.                                                                                              |
+| `photo-studio`      | JavaScript | Media library                                     | Creates a 16:9 cover, a square thumbnail and a WebP copy in the media library.                                                                                     |
+| `reading-time`      | Python     | On save, `POST /api/ext/reading-time/estimate`    | Writes `meta.reading_minutes` for posts and can enforce a word limit.                                                                                              |
+| `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                       | Serves an RSS 2.0 feed with the 20 latest published posts.                                                                                                         |
+| `seo`               | JavaScript | On save, `GET /api/ext/seo/sitemap.xml`           | Fills empty `meta_title` and `meta_description` fields of posts and serves the sitemap.                                                                            |
+| `translation-check` | Python     | Translation editor                                | Finds numbers and placeholders missing from each translated field.                                                                                                 |
+| `typographer`       | Python     | Content editor                                    | Previews Russian quotation marks and em dashes without editing the source.                                                                                         |
+| `utm-builder`       | JavaScript | Content editor                                    | Builds campaign links with UTM tags without changing the draft.                                                                                                    |
+| `watermark`         | JavaScript | Media library                                     | Saves a signed WebP copy in the media library and keeps the original unchanged.                                                                                    |
+
 ## Write a plugin
 
 For a JavaScript starter, run the interactive generator. It creates a new directory in the current working directory. Copy the reviewed directory to `PLUGINS_DIR`. Inspect `packages/plugin-api` for types and `examples/plugins/seo` for an implementation.

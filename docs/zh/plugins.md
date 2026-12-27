@@ -38,6 +38,26 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
   -H "Content-Type: application/json" -d '{"text":"One two three"}'
 ```
 
+## 示例目录
+
+`examples/plugins` 目录包含下表列出的已审核示例。每个文件夹都有 `README.md`，说明安装步骤、设置和限制。将需要的文件夹复制到 `PLUGINS_DIR`，然后按上文所述重启服务、同步并启用插件。编辑器和媒体库中的按钮在重新加载管理后台后出现，并且需要编辑权限。Python 示例使用 `PLUGIN_PYTHON` 指定的解释器运行。
+
+| 插件                | 运行环境   | 使用位置                                      | 功能                                                                                                            |
+| ------------------- | ---------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ai-assistant`      | JavaScript | 内容编辑器、翻译编辑器、媒体库                | 通过 Ollama 或兼容 OpenAI 的 API 提供翻译、改写、SEO 与 Open Graph 文本以及图片描述建议。结果由人工审核并保存。 |
+| `brand-dictionary`  | JavaScript | 内容编辑器                                    | 按首选品牌术语检查文本，不修改草稿。                                                                            |
+| `image-palette`     | JavaScript | 媒体库                                        | 找出图片中最常见的两种颜色，并复制为 HEX 代码。                                                                 |
+| `markdown-export`   | Python     | 内容编辑器                                    | 将当前文章下载为 Markdown，不保存更改。                                                                         |
+| `photo-redaction`   | JavaScript | 媒体库                                        | 在新的 PNG 副本上用不透明的黑色矩形遮盖所选区域。                                                               |
+| `photo-studio`      | JavaScript | 媒体库                                        | 在媒体库中创建 16:9 封面、方形缩略图和 WebP 副本。                                                              |
+| `reading-time`      | Python     | 保存时、`POST /api/ext/reading-time/estimate` | 为文章写入 `meta.reading_minutes`，并可限制字数。                                                               |
+| `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                   | 提供包含最新 20 篇已发布文章的 RSS 2.0 订阅源。                                                                 |
+| `seo`               | JavaScript | 保存时、`GET /api/ext/seo/sitemap.xml`        | 填写文章中空白的 `meta_title` 和 `meta_description` 字段，并提供站点地图。                                      |
+| `translation-check` | Python     | 翻译编辑器                                    | 找出每个译文字段中缺失的数字和占位符。                                                                          |
+| `typographer`       | Python     | 内容编辑器                                    | 预览俄语引号和破折号，不修改原文。                                                                              |
+| `utm-builder`       | JavaScript | 内容编辑器                                    | 生成带 UTM 标签的推广链接，不修改草稿。                                                                         |
+| `watermark`         | JavaScript | 媒体库                                        | 在媒体库中保存带签名的 WebP 副本，原图保持不变。                                                                |
+
 ## 编写插件
 
 JavaScript 入门可运行交互式生成器。它会在当前工作目录创建新目录。审核后将该目录复制到 `PLUGINS_DIR`。类型见 `packages/plugin-api`，实现见 `examples/plugins/seo`。
