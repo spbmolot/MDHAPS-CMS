@@ -47,6 +47,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `ai-assistant`      | JavaScript | 内容编辑器、翻译编辑器、媒体库                | 通过 Ollama 或兼容 OpenAI 的 API 提供翻译、改写、SEO 与 Open Graph 文本以及图片描述建议。结果由人工审核并保存。 |
 | `brand-dictionary`  | JavaScript | 内容编辑器                                    | 按首选品牌术语检查文本，不修改草稿。                                                                            |
 | `image-palette`     | JavaScript | 媒体库                                        | 找出图片中最常见的两种颜色，并复制为 HEX 代码。                                                                 |
+| `json-ld`           | JavaScript | `GET /api/ext/json-ld/post/:slug`             | 为单篇已发布文章提供 JSON-LD 格式的 schema.org Article 标记：标题、日期、作者和图片。                           |
 | `markdown-export`   | Python     | 内容编辑器                                    | 将当前文章下载为 Markdown，不保存更改。                                                                         |
 | `photo-redaction`   | JavaScript | 媒体库                                        | 在新的 PNG 副本上用不透明的黑色矩形遮盖所选区域。                                                               |
 | `photo-studio`      | JavaScript | 媒体库                                        | 在媒体库中创建 16:9 封面、方形缩略图和 WebP 副本。                                                              |
