@@ -34,7 +34,56 @@
       },
       "placement": "content-editor",
       "route": "/check",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "submit": {
+          "en": "Check brand terms",
+          "ru": "Проверить термины",
+          "zh": "检查品牌用语",
+          "es": "Revisar términos de marca",
+          "fr": "Vérifier les termes de la marque",
+          "de": "Markenbegriffe prüfen",
+          "pt": "Verificar termos da marca",
+          "ja": "ブランド用語を確認",
+          "ar": "تحقق من مصطلحات العلامة التجارية",
+          "hi": "ब्रांड शब्द जाँचें"
+        },
+        "send": {
+          "fields": "plain-texts"
+        },
+        "result": {
+          "type": "list",
+          "key": "suggestions",
+          "item": "{field:path}: {found} → **{preferred}** (×{count})",
+          "empty": {
+            "en": "No unwanted terms found.",
+            "ru": "Нежелательных вариантов нет.",
+            "zh": "未发现不推荐的用语。",
+            "es": "No se encontraron términos no deseados.",
+            "fr": "Aucun terme indésirable trouvé.",
+            "de": "Keine unerwünschten Begriffe gefunden.",
+            "pt": "Nenhum termo indesejado encontrado.",
+            "ja": "非推奨の用語はありません。",
+            "ar": "لم يتم العثور على مصطلحات غير مرغوبة.",
+            "hi": "कोई अवांछित शब्द नहीं मिला।"
+          },
+          "more": {
+            "key": "truncated",
+            "text": {
+              "en": "Showing the first 100 results.",
+              "ru": "Показаны первые 100 результатов.",
+              "zh": "仅显示前 100 条结果。",
+              "es": "Se muestran los primeros 100 resultados.",
+              "fr": "Les 100 premiers résultats sont affichés.",
+              "de": "Die ersten 100 Ergebnisse werden angezeigt.",
+              "pt": "Exibindo os primeiros 100 resultados.",
+              "ja": "最初の100件を表示しています。",
+              "ar": "يتم عرض أول 100 نتيجة.",
+              "hi": "पहले 100 परिणाम दिखाए गए हैं।"
+            }
+          }
+        }
+      }
     }
   ]
 }

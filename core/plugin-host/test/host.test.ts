@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
@@ -84,6 +85,96 @@ describe('admin action captions', () => {
         /adminActions\[0\]: labels/
       );
     }
+  });
+});
+
+describe('plugin windows', () => {
+  const manifest = (ui: unknown) => ({
+    slug: 'window',
+    name: 'Window',
+    version: '1.0.0',
+    adminActions: [
+      { id: 'run', label: 'Run', placement: 'content-editor', route: '/run', auth: 'editor', ui },
+    ],
+  });
+  const window = {
+    title: { en: 'Window', ru: 'Окно' },
+    fields: [
+      {
+        name: 'tone',
+        label: 'Tone',
+        type: 'select',
+        default: 'plain',
+        options: [{ value: 'plain', label: { en: 'Plain' } }],
+      },
+      { name: 'strict', label: 'Strict', type: 'checkbox', default: true },
+    ],
+    send: { text: 'selected-text', title: 'field:title' },
+    requires: [{ field: 'body', type: 'richtext' }],
+    result: {
+      type: 'list',
+      key: 'rows',
+      item: '{field:path}: **{count}**',
+      more: { key: 'truncated', text: 'First 100 rows.' },
+    },
+  };
+
+  it('keeps the declared window', () => {
+    expect(parseManifest(manifest(window), 'window').adminActions?.[0].ui).toEqual(window);
+  });
+
+  it.each([
+    ['form', /ui must be an object/],
+    [{ script: 'alert(1)' }, /ui\.script is not supported/],
+    [{ title: { Русский: 'Окно' } }, /ui\.title/],
+    [{ fields: [{ name: 'a b', label: 'A' }] }, /ui\.fields\[0\]\.name/],
+    [
+      {
+        fields: [
+          { name: 'a', label: 'A' },
+          { name: 'a', label: 'B' },
+        ],
+      },
+      /ui\.fields\[1\]\.name/,
+    ],
+    [{ fields: [{ name: 'a', label: 'A', type: 'html' }] }, /ui\.fields\[0\]\.type/],
+    [{ fields: [{ name: 'a', label: 'A', type: 'select' }] }, /ui\.fields\[0\]\.options/],
+    [
+      { fields: [{ name: 'a', label: 'A', type: 'checkbox', default: 'yes' }] },
+      /ui\.fields\[0\]\.default/,
+    ],
+    [{ send: { text: 'cookies' } }, /ui\.send\.text/],
+    [{ requires: [{ type: 'richtext' }] }, /ui\.requires/],
+    [{ result: { type: 'html', key: 'body' } }, /ui\.result\.type/],
+    [
+      { result: { type: 'copy', key: 'url', extension: 'md' } },
+      /ui\.result\.extension is not supported/,
+    ],
+    [{ result: { type: 'download', key: 'file', extension: '../x' } }, /ui\.result\.extension/],
+    [{ result: { type: 'list', key: 'rows', item: 'no values' } }, /ui\.result\.item/],
+  ])('rejects %j', (ui, problem) => {
+    expect(() => parseManifest(manifest(ui), 'window')).toThrow(problem);
+  });
+
+  it('has no window in the media library yet', () => {
+    const data = manifest({});
+    data.adminActions[0].placement = 'media-library';
+    expect(() => parseManifest(data, 'window')).toThrow(/ui is not supported in the media library/);
+  });
+
+  it('accepts the windows of the bundled examples', () => {
+    const root = path.join(__dirname, '../../../examples/plugins');
+    const windows = fs
+      .readdirSync(root)
+      .map((slug) =>
+        parseManifest(
+          JSON.parse(fs.readFileSync(path.join(root, slug, 'plugin.json'), 'utf8')),
+          slug
+        )
+      )
+      .flatMap((m) => m.adminActions ?? [])
+      .filter((action) => action.ui);
+    expect(windows.length).toBeGreaterThanOrEqual(7);
   });
 });
 

@@ -126,6 +126,171 @@ MASKED_SECRET = "********"
 AUTH_STRENGTH = {"public": 0, "user": 1, "editor": 2, "admin": 3}
 
 
+UI_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+UI_SOURCES = ("values", "slug", "texts", "plain-texts", "source-texts", "draft-texts", "selected-text")
+UI_FIELD_TYPES = ("text", "url", "textarea", "number", "select", "checkbox")
+UI_RESULT_KEYS = {
+    "copy": ("type", "key", "label", "format"),
+    "download": ("type", "key", "extension", "mime"),
+    "text": ("type", "key", "label", "apply"),
+    "list": ("type", "key", "item", "heading", "empty", "more"),
+}
+
+
+def _admin_action_ui_error(ui: Any) -> str | None:
+    """adminActions[].ui describes a window the admin draws from the manifest alone, so anything
+    unknown is refused. Mirrors actionUiError in core/plugin-host/src/loader.ts."""
+
+    def is_name(value: Any) -> bool:
+        return isinstance(value, str) and bool(UI_NAME.match(value))
+
+    def is_caption(value: Any) -> bool:
+        return isinstance(value, str) and 0 < len(value) <= 500
+
+    def is_text(value: Any) -> bool:
+        if isinstance(value, dict):
+            return bool(value) and all(
+                isinstance(locale, str) and ADMIN_ACTION_LOCALE.match(locale) and is_caption(caption)
+                for locale, caption in value.items()
+            )
+        return is_caption(value)
+
+    def unknown(value: dict, keys: tuple[str, ...]) -> str | None:
+        return next((key for key in value if key not in keys), None)
+
+    if not isinstance(ui, dict):
+        return "ui must be an object"
+    extra = unknown(ui, ("title", "submit", "fields", "send", "requires", "result"))
+    if extra:
+        return f"ui.{extra} is not supported"
+    for key in ("title", "submit"):
+        if key in ui and not is_text(ui[key]):
+            return f'ui.{key} must be a caption or {{"language": "caption"}}'
+
+    if "fields" in ui:
+        fields = ui["fields"]
+        if not isinstance(fields, list) or len(fields) > 20:
+            return "ui.fields must be a list of at most 20 fields"
+        names: set[str] = set()
+        for index, field in enumerate(fields):
+            where = f"ui.fields[{index}]"
+            if not isinstance(field, dict):
+                return f"{where} must be an object"
+            extra = unknown(
+                field, ("name", "label", "type", "options", "default", "placeholder", "maxLength", "wide")
+            )
+            if extra:
+                return f"{where}.{extra} is not supported"
+            if not is_name(field.get("name")) or field["name"] in names:
+                return f'{where}.name must be a unique name like "tone"'
+            names.add(field["name"])
+            if not is_text(field.get("label")):
+                return f"{where}.label is required"
+            kind = field.get("type", "text")
+            if kind not in UI_FIELD_TYPES:
+                return f"{where}.type must be one of {', '.join(UI_FIELD_TYPES)}"
+            if (kind == "select") != ("options" in field):
+                return f'{where}.options are required for "select" and only for it'
+            if "options" in field:
+                options = field["options"]
+                if (
+                    not isinstance(options, list)
+                    or not 0 < len(options) <= 50
+                    or not all(
+                        isinstance(option, dict)
+                        and not unknown(option, ("value", "label"))
+                        and isinstance(option.get("value"), str)
+                        and is_text(option.get("label"))
+                        for option in options
+                    )
+                ):
+                    return f'{where}.options must be a list of {{"value", "label"}}'
+            if "default" in field:
+                default = field["default"]
+                if kind == "checkbox":
+                    fits = isinstance(default, bool)
+                elif kind == "number":
+                    fits = isinstance(default, (int, float)) and not isinstance(default, bool)
+                else:
+                    fits = isinstance(default, str)
+                if not fits:
+                    return f"{where}.default does not match the field type"
+            if "placeholder" in field and not isinstance(field["placeholder"], str):
+                return f"{where}.placeholder must be a string"
+            if "maxLength" in field:
+                limit = field["maxLength"]
+                if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+                    return f"{where}.maxLength must be a positive integer"
+            if "wide" in field and not isinstance(field["wide"], bool):
+                return f"{where}.wide must be true or false"
+
+    if "send" in ui:
+        if not isinstance(ui["send"], dict):
+            return 'ui.send must be {"key": "source"}'
+        for key, source in ui["send"].items():
+            if not is_name(key):
+                return f'ui.send.{key} must be a name like "text"'
+            if not isinstance(source, str) or not (
+                source in UI_SOURCES or (source.startswith("field:") and is_name(source[6:]))
+            ):
+                return f'ui.send.{key} must be "field:<name>" or one of {", ".join(UI_SOURCES)}'
+
+    if "requires" in ui:
+        needs = ui["requires"]
+        if not isinstance(needs, list) or not all(
+            isinstance(need, dict)
+            and not unknown(need, ("field", "type"))
+            and is_name(need.get("field"))
+            and ("type" not in need or is_name(need["type"]))
+            for need in needs
+        ):
+            return 'ui.requires must be a list of {"field", "type"}'
+
+    if "result" in ui:
+        result = ui["result"]
+        if not isinstance(result, dict) or not isinstance(result.get("type"), str) or result["type"] not in UI_RESULT_KEYS:
+            return f"ui.result.type must be one of {', '.join(UI_RESULT_KEYS)}"
+        extra = unknown(result, UI_RESULT_KEYS[result["type"]])
+        if extra:
+            return f'ui.result.{extra} is not supported for "{result["type"]}"'
+        if not is_name(result.get("key")):
+            return 'ui.result.key must be a name like "text"'
+        for key in ("label", "heading", "empty"):
+            if key in result and not is_text(result[key]):
+                return f'ui.result.{key} must be a caption or {{"language": "caption"}}'
+        if "format" in result and result["format"] != "url":
+            return 'ui.result.format must be "url"'
+        if "apply" in result and not isinstance(result["apply"], bool):
+            return "ui.result.apply must be true or false"
+        if result["type"] == "download":
+            extension = result.get("extension")
+            if not isinstance(extension, str) or not re.fullmatch(r"[a-z0-9]{1,10}", extension):
+                return 'ui.result.extension must be like "md"'
+            mime = result.get("mime")
+            if mime is not None and not (
+                isinstance(mime, str) and re.fullmatch(r"[a-z0-9.+-]+/[a-z0-9.+-]+", mime)
+            ):
+                return 'ui.result.mime must be like "text/markdown"'
+        if result["type"] == "list":
+            item = result.get("item")
+            if (
+                not isinstance(item, str)
+                or len(item) > 500
+                or not re.search(r"\{(?:field:)?[A-Za-z_][A-Za-z0-9_]*\}", item)
+            ):
+                return 'ui.result.item must be a row template like "{name}: {value}"'
+            if "more" in result:
+                more = result["more"]
+                if (
+                    not isinstance(more, dict)
+                    or unknown(more, ("key", "text"))
+                    or not is_name(more.get("key"))
+                    or not is_text(more.get("text"))
+                ):
+                    return 'ui.result.more must be {"key", "text"}'
+    return None
+
+
 def _admin_action_error(actions: Any, routes: list[dict]) -> str | None:
     """adminActions declare buttons the admin shows for a plugin; every field is required,
     and the button's route must be one of the plugin's declared routes."""
@@ -162,6 +327,13 @@ def _admin_action_error(actions: Any, routes: list[dict]) -> str | None:
                         f"invalid {where} in plugin.json: labels.{locale} must be a caption "
                         f'for a language like "ru"'
                     )
+        if action.get("ui") is not None:
+            # The media library has no place for a described window yet
+            if action["placement"] == "media-library":
+                return f"invalid {where} in plugin.json: ui is not supported in the media library"
+            problem = _admin_action_ui_error(action["ui"])
+            if problem:
+                return f"invalid {where} in plugin.json: {problem}"
         target = action["route"].rstrip("/") or "/"
         if target not in paths:
             return f"invalid {where} in plugin.json: no route with path {action['route']} declared in routes"

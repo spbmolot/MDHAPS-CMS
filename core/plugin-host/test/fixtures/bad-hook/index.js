@@ -1,1 +1,1 @@
-module.exports = { hooks: { 'content.beforeSaev': () => {} } }
+module.exports = { hooks: { 'content.beforeSaev': () => {} } };

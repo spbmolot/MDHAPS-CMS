@@ -12,24 +12,6 @@ import {
   type PluginAction,
 } from '@/lib/pluginActions';
 
-export const isUtmBuilder = (action: PluginAction) =>
-  action.plugin === 'utm-builder' && action.id === 'build' && action.placement === 'content-editor';
-
-export const isTranslationCheck = (action: PluginAction) =>
-  action.plugin === 'translation-check' &&
-  action.id === 'check' &&
-  action.placement === 'translation-editor';
-
-export const isMarkdownExport = (action: PluginAction) =>
-  action.plugin === 'markdown-export' &&
-  action.id === 'download' &&
-  action.placement === 'content-editor';
-
-export const isBrandCheck = (action: PluginAction) =>
-  action.plugin === 'brand-dictionary' &&
-  action.id === 'check' &&
-  action.placement === 'content-editor';
-
 export const isPhotoRedaction = (action: PluginAction) =>
   action.plugin === 'photo-redaction' &&
   action.id === 'redact' &&
@@ -47,16 +29,6 @@ export const isImagePalette = (action: PluginAction) =>
 
 export const isWatermark = (action: PluginAction) =>
   action.plugin === 'watermark' && action.id === 'stamp' && action.placement === 'media-library';
-
-export const isTypographer = (action: PluginAction) =>
-  action.plugin === 'typographer' &&
-  action.id === 'preview' &&
-  action.placement === 'content-editor';
-
-export const isRewrite = (action: PluginAction) =>
-  action.plugin === 'ai-assistant' &&
-  action.id === 'rewrite' &&
-  action.placement === 'content-editor';
 
 export function usePluginActions(placement: PluginAction['placement']) {
   const { account, can } = useAccess();
@@ -105,16 +77,12 @@ export default function PluginActionButtons({
   const { t, locale } = useI18n();
   const actions = usePluginActions(placement).filter(
     (action) =>
-      !isUtmBuilder(action) &&
-      !isTranslationCheck(action) &&
-      !isRewrite(action) &&
-      !isTypographer(action) &&
+      // A window described in plugin.json is drawn by PluginActionPanels
+      !action.ui &&
       !isPhotoStudio(action) &&
       !isWatermark(action) &&
       !isPhotoRedaction(action) &&
-      !isImagePalette(action) &&
-      !isMarkdownExport(action) &&
-      !isBrandCheck(action)
+      !isImagePalette(action)
   );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

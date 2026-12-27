@@ -22,7 +22,26 @@
       },
       "placement": "translation-editor",
       "route": "/check",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "send": {
+          "source": "source-texts",
+          "draft": "draft-texts"
+        },
+        "result": {
+          "type": "list",
+          "key": "missing",
+          "item": "**{field:key}**: {value}",
+          "heading": {
+            "en": "Missing in translation:",
+            "ru": "В переводе не хватает:"
+          },
+          "empty": {
+            "en": "No missing numbers or placeholders.",
+            "ru": "Все числа и переменные на месте."
+          }
+        }
+      }
     }
   ]
 }

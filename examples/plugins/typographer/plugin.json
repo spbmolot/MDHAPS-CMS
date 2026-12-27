@@ -22,7 +22,28 @@
       },
       "placement": "content-editor",
       "route": "/preview",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "send": {
+          "text": "selected-text"
+        },
+        "submit": {
+          "en": "Preview",
+          "ru": "Предпросмотр",
+          "zh": "预览",
+          "es": "Vista previa",
+          "fr": "Aperçu",
+          "de": "Vorschau",
+          "pt": "Pré-visualização",
+          "ja": "プレビュー",
+          "ar": "معاينة",
+          "hi": "पूर्वावलोकन"
+        },
+        "result": {
+          "type": "text",
+          "key": "text"
+        }
+      }
     }
   ]
 }

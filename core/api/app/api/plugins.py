@@ -168,7 +168,7 @@ async def plugin_capabilities(
                 "placement": action["placement"],
                 "route": action["route"],
                 "auth": action["auth"],
-            })
+            } | ({"ui": action["ui"]} if action.get("ui") else {}))
     return {"actions": actions}
 
 

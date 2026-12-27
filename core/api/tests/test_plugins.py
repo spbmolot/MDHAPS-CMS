@@ -495,6 +495,66 @@ def test_invalid_admin_actions_fail_the_plugin_load(api, host):
         assert "adminActions[0]" in plugin["load_error"] and "labels" in plugin["load_error"]
 
 
+WINDOW = {
+    "fields": [{"name": "tone", "label": {"en": "Tone", "ru": "Тон"}, "type": "select", "default": "plain",
+                "options": [{"value": "plain", "label": "Plain"}]}],
+    "send": {"text": "selected-text", "title": "field:title"},
+    "requires": [{"field": "body", "type": "richtext"}],
+    "result": {"type": "list", "key": "rows", "item": "{field:path}: **{count}**",
+               "more": {"key": "truncated", "text": "First 100 rows."}},
+}
+
+
+def window_plugin(ui):
+    return {**SEO, "slug": "window", "name": "Window", "settings": None, "contentTypes": [], "fields": {},
+            "hooks": [], "routes": [{"method": "POST", "path": "/run", "auth": "editor"}],
+            "adminActions": [{"id": "run", "label": "Run", "placement": "content-editor",
+                              "route": "/run", "auth": "editor", "ui": ui}]}
+
+
+def test_a_plugin_window_reaches_the_admin_as_declared(seo, host):
+    client, root = seo
+    host.plugins = [SEO, window_plugin(WINDOW)]
+    client.post("/api/plugins/sync", headers=root)
+    assert client.post("/api/plugins/window/enable", headers=root).status_code == 200
+    actions = client.get("/api/plugins/capabilities", headers=root).json()["actions"]
+    assert [a.get("ui") for a in actions] == [None, None, None, WINDOW]
+
+
+@pytest.mark.parametrize("ui, problem", [
+    ("form", "ui must be an object"),
+    ({"script": "alert(1)"}, "ui.script is not supported"),
+    ({"title": {"Русский": "Окно"}}, "ui.title"),
+    ({"fields": [{"name": "a b", "label": "A"}]}, "ui.fields[0].name"),
+    ({"fields": [{"name": "a", "label": "A"}, {"name": "a", "label": "B"}]}, "ui.fields[1].name"),
+    ({"fields": [{"name": "a", "label": "A", "type": "html"}]}, "ui.fields[0].type"),
+    ({"fields": [{"name": "a", "label": "A", "type": "select"}]}, "ui.fields[0].options"),
+    ({"fields": [{"name": "a", "label": "A", "type": "checkbox", "default": "yes"}]}, "ui.fields[0].default"),
+    ({"send": {"text": "cookies"}}, "ui.send.text"),
+    ({"requires": [{"type": "richtext"}]}, "ui.requires"),
+    ({"result": {"type": "html", "key": "body"}}, "ui.result.type"),
+    ({"result": {"type": "copy", "key": "url", "extension": "md"}}, "ui.result.extension is not supported"),
+    ({"result": {"type": "download", "key": "file", "extension": "../x"}}, "ui.result.extension"),
+    ({"result": {"type": "list", "key": "rows", "item": "no values"}}, "ui.result.item"),
+])
+def test_an_invalid_plugin_window_fails_the_plugin_load(api, host, ui, problem):
+    client, root = api
+    host.plugins = [SEO, window_plugin(ui)]
+    listed = client.post("/api/plugins/sync", headers=root).json()
+    error = {p["slug"]: p for p in listed["items"]}["window"]["load_error"]
+    assert "adminActions[0]" in error and problem in error
+
+
+def test_a_plugin_window_is_refused_in_the_media_library(api, host):
+    client, root = api
+    plugin = window_plugin({})
+    plugin["adminActions"][0]["placement"] = "media-library"
+    host.plugins = [SEO, plugin]
+    listed = client.post("/api/plugins/sync", headers=root).json()
+    error = {p["slug"]: p for p in listed["items"]}["window"]["load_error"]
+    assert "ui is not supported in the media library" in error
+
+
 # --- password-format settings -------------------------------------------------------
 
 def host_settings(host):
