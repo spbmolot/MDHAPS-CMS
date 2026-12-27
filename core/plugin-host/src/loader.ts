@@ -147,6 +147,179 @@ function checkFields(where: string, fields: unknown, depth = 0, insideBlock = fa
   }
 }
 
+const UI_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const UI_LOCALE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const UI_SOURCES = [
+  'values',
+  'slug',
+  'texts',
+  'plain-texts',
+  'source-texts',
+  'draft-texts',
+  'selected-text',
+];
+const UI_FIELD_TYPES = ['text', 'url', 'textarea', 'number', 'select', 'checkbox'];
+const UI_FIELD_KEYS = [
+  'name',
+  'label',
+  'type',
+  'options',
+  'default',
+  'placeholder',
+  'maxLength',
+  'wide',
+];
+const UI_RESULT_KEYS: Record<string, string[]> = {
+  copy: ['type', 'key', 'label', 'format'],
+  download: ['type', 'key', 'extension', 'mime'],
+  text: ['type', 'key', 'label', 'apply'],
+  list: ['type', 'key', 'item', 'heading', 'empty', 'more'],
+};
+
+/**
+ * Why an adminActions[].ui window is invalid, or null. The admin draws the
+ * window from this description alone, so anything unknown is refused here.
+ * Mirrors _admin_action_ui_error in core/api/app/services/plugins.py.
+ */
+export function actionUiError(ui: unknown): string | null {
+  const isObject = (v: unknown): v is Record<string, unknown> =>
+    !!v && typeof v === 'object' && !Array.isArray(v);
+  const isName = (v: unknown): v is string => typeof v === 'string' && UI_NAME.test(v);
+  const isCaption = (v: unknown) => typeof v === 'string' && v.length > 0 && v.length <= 500;
+  const isText = (v: unknown) =>
+    isObject(v)
+      ? Object.keys(v).length > 0 &&
+        Object.entries(v).every(([locale, caption]) => UI_LOCALE.test(locale) && isCaption(caption))
+      : isCaption(v);
+  const unknown = (v: Record<string, unknown>, keys: string[]) =>
+    Object.keys(v).find((key) => !keys.includes(key));
+
+  if (!isObject(ui)) return 'ui must be an object';
+  let extra = unknown(ui, ['title', 'submit', 'fields', 'send', 'requires', 'result']);
+  if (extra) return `ui.${extra} is not supported`;
+  for (const key of ['title', 'submit'])
+    if (ui[key] !== undefined && !isText(ui[key]))
+      return `ui.${key} must be a caption or {"language": "caption"}`;
+
+  if (ui.fields !== undefined) {
+    if (!Array.isArray(ui.fields) || ui.fields.length > 20)
+      return 'ui.fields must be a list of at most 20 fields';
+    const names = new Set<string>();
+    for (const [index, field] of ui.fields.entries()) {
+      const where = `ui.fields[${index}]`;
+      if (!isObject(field)) return `${where} must be an object`;
+      extra = unknown(field, UI_FIELD_KEYS);
+      if (extra) return `${where}.${extra} is not supported`;
+      if (!isName(field.name) || names.has(field.name))
+        return `${where}.name must be a unique name like "tone"`;
+      names.add(field.name);
+      if (!isText(field.label)) return `${where}.label is required`;
+      const type = field.type ?? 'text';
+      if (typeof type !== 'string' || !UI_FIELD_TYPES.includes(type))
+        return `${where}.type must be one of ${UI_FIELD_TYPES.join(', ')}`;
+      if ((type === 'select') !== (field.options !== undefined))
+        return `${where}.options are required for "select" and only for it`;
+      if (field.options !== undefined) {
+        const options = field.options;
+        if (
+          !Array.isArray(options) ||
+          !options.length ||
+          options.length > 50 ||
+          !options.every(
+            (o) =>
+              isObject(o) &&
+              !unknown(o, ['value', 'label']) &&
+              typeof o.value === 'string' &&
+              isText(o.label)
+          )
+        )
+          return `${where}.options must be a list of {"value", "label"}`;
+      }
+      const scalar = type === 'checkbox' ? 'boolean' : type === 'number' ? 'number' : 'string';
+      if (field.default !== undefined && typeof field.default !== scalar)
+        return `${where}.default does not match the field type`;
+      if (field.placeholder !== undefined && typeof field.placeholder !== 'string')
+        return `${where}.placeholder must be a string`;
+      if (
+        field.maxLength !== undefined &&
+        !(Number.isInteger(field.maxLength) && (field.maxLength as number) > 0)
+      )
+        return `${where}.maxLength must be a positive integer`;
+      if (field.wide !== undefined && typeof field.wide !== 'boolean')
+        return `${where}.wide must be true or false`;
+    }
+  }
+
+  if (ui.send !== undefined) {
+    if (!isObject(ui.send)) return 'ui.send must be {"key": "source"}';
+    for (const [key, source] of Object.entries(ui.send)) {
+      if (!isName(key)) return `ui.send.${key} must be a name like "text"`;
+      const known =
+        typeof source === 'string' &&
+        (UI_SOURCES.includes(source) || (source.startsWith('field:') && isName(source.slice(6))));
+      if (!known) return `ui.send.${key} must be "field:<name>" or one of ${UI_SOURCES.join(', ')}`;
+    }
+  }
+
+  if (ui.requires !== undefined) {
+    if (
+      !Array.isArray(ui.requires) ||
+      !ui.requires.every(
+        (need) =>
+          isObject(need) &&
+          !unknown(need, ['field', 'type']) &&
+          isName(need.field) &&
+          (need.type === undefined || isName(need.type))
+      )
+    )
+      return 'ui.requires must be a list of {"field", "type"}';
+  }
+
+  if (ui.result !== undefined) {
+    const result = ui.result;
+    if (!isObject(result) || typeof result.type !== 'string' || !UI_RESULT_KEYS[result.type])
+      return `ui.result.type must be one of ${Object.keys(UI_RESULT_KEYS).join(', ')}`;
+    extra = unknown(result, UI_RESULT_KEYS[result.type]);
+    if (extra) return `ui.result.${extra} is not supported for "${result.type}"`;
+    if (!isName(result.key)) return 'ui.result.key must be a name like "text"';
+    for (const key of ['label', 'heading', 'empty'])
+      if (result[key] !== undefined && !isText(result[key]))
+        return `ui.result.${key} must be a caption or {"language": "caption"}`;
+    if (result.format !== undefined && result.format !== 'url')
+      return 'ui.result.format must be "url"';
+    if (result.apply !== undefined && typeof result.apply !== 'boolean')
+      return 'ui.result.apply must be true or false';
+    if (result.type === 'download') {
+      if (typeof result.extension !== 'string' || !/^[a-z0-9]{1,10}$/.test(result.extension))
+        return 'ui.result.extension must be like "md"';
+      if (
+        result.mime !== undefined &&
+        !(typeof result.mime === 'string' && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(result.mime))
+      )
+        return 'ui.result.mime must be like "text/markdown"';
+    }
+    if (result.type === 'list') {
+      if (
+        typeof result.item !== 'string' ||
+        result.item.length > 500 ||
+        !/\{(?:field:)?[A-Za-z_][A-Za-z0-9_]*\}/.test(result.item)
+      )
+        return 'ui.result.item must be a row template like "{name}: {value}"';
+      if (result.more !== undefined) {
+        const more = result.more;
+        if (
+          !isObject(more) ||
+          unknown(more, ['key', 'text']) ||
+          !isName(more.key) ||
+          !isText(more.text)
+        )
+          return 'ui.result.more must be {"key", "text"}';
+      }
+    }
+  }
+  return null;
+}
+
 export function readManifest(dir: string): PluginManifest {
   const file = path.join(dir, 'plugin.json');
   let data: unknown;
@@ -232,6 +405,13 @@ export function parseManifest(data: unknown, folderName: string): PluginManifest
           if (!ACTION_LOCALE.test(locale) || typeof caption !== 'string' || !caption)
             fail(`${where}: labels.${locale} must be a caption for a language like "ru"`);
         }
+      }
+      if (action.ui !== undefined) {
+        // The media library has no place for a described window yet
+        if (action.placement === 'media-library')
+          fail(`${where}: ui is not supported in the media library`);
+        const problem = actionUiError(action.ui);
+        if (problem) fail(`${where}: ${problem}`);
       }
     }
   }

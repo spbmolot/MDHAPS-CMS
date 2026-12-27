@@ -73,7 +73,110 @@
       },
       "placement": "content-editor",
       "route": "/rewrite",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "title": {
+          "en": "AI rewrite",
+          "ru": "Переписать текст с ИИ",
+          "zh": "AI 改写",
+          "es": "Reescribir con IA",
+          "fr": "Réécriture par IA",
+          "de": "Mit KI umschreiben",
+          "pt": "Reescrever com IA",
+          "ja": "AI で書き換え",
+          "ar": "إعادة الصياغة بالذكاء الاصطناعي",
+          "hi": "एआई से दोबारा लिखें"
+        },
+        "send": {
+          "text": "selected-text"
+        },
+        "fields": [
+          {
+            "name": "tone",
+            "label": {
+              "en": "Tone",
+              "ru": "Стиль",
+              "zh": "语气",
+              "es": "Tono",
+              "fr": "Ton",
+              "de": "Stil",
+              "pt": "Tom",
+              "ja": "文体",
+              "ar": "الأسلوب",
+              "hi": "शैली"
+            },
+            "type": "select",
+            "default": "neutral",
+            "options": [
+              {
+                "value": "neutral",
+                "label": {
+                  "en": "Neutral",
+                  "ru": "Нейтральный",
+                  "zh": "中性",
+                  "es": "Neutro",
+                  "fr": "Neutre",
+                  "de": "Neutral",
+                  "pt": "Neutro",
+                  "ja": "標準",
+                  "ar": "محايد",
+                  "hi": "तटस्थ"
+                }
+              },
+              {
+                "value": "friendly",
+                "label": {
+                  "en": "Friendly",
+                  "ru": "Дружелюбный",
+                  "zh": "友好",
+                  "es": "Cercano",
+                  "fr": "Amical",
+                  "de": "Freundlich",
+                  "pt": "Amigável",
+                  "ja": "親しみやすい",
+                  "ar": "ودّي",
+                  "hi": "मित्रवत"
+                }
+              },
+              {
+                "value": "formal",
+                "label": {
+                  "en": "Formal",
+                  "ru": "Официальный",
+                  "zh": "正式",
+                  "es": "Formal",
+                  "fr": "Formel",
+                  "de": "Formell",
+                  "pt": "Formal",
+                  "ja": "フォーマル",
+                  "ar": "رسمي",
+                  "hi": "औपचारिक"
+                }
+              },
+              {
+                "value": "concise",
+                "label": {
+                  "en": "Concise",
+                  "ru": "Краткий",
+                  "zh": "简洁",
+                  "es": "Conciso",
+                  "fr": "Concis",
+                  "de": "Knapp",
+                  "pt": "Conciso",
+                  "ja": "簡潔",
+                  "ar": "موجز",
+                  "hi": "संक्षिप्त"
+                }
+              }
+            ]
+          }
+        ],
+        "result": {
+          "type": "text",
+          "key": "text",
+          "apply": true
+        }
+      }
     },
     {
       "id": "translate",

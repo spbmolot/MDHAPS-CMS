@@ -1,0 +1,51 @@
+{
+  "slug": "text-stats",
+  "name": "Text Stats",
+  "version": "1.0.0",
+  "description": "Count words or characters in every text field of the draft.",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "adminActions": [
+    {
+      "id": "count",
+      "label": "Text stats",
+      "labels": {
+        "en": "Text stats",
+        "ru": "Статистика текста"
+      },
+      "placement": "content-editor",
+      "route": "/count",
+      "auth": "editor",
+      "ui": {
+        "fields": [
+          {
+            "name": "unit",
+            "label": { "en": "Count", "ru": "Считать" },
+            "type": "select",
+            "default": "words",
+            "options": [
+              { "value": "words", "label": { "en": "Words", "ru": "Слова" } },
+              { "value": "characters", "label": { "en": "Characters", "ru": "Символы" } }
+            ]
+          },
+          {
+            "name": "skip_short",
+            "label": {
+              "en": "Skip fields shorter than three words",
+              "ru": "Пропускать поля короче трёх слов"
+            },
+            "type": "checkbox"
+          }
+        ],
+        "send": { "fields": "plain-texts" },
+        "submit": { "en": "Count", "ru": "Посчитать" },
+        "result": {
+          "type": "list",
+          "key": "rows",
+          "item": "{field:path}: **{count}**",
+          "empty": { "en": "No text to count.", "ru": "Считать нечего." }
+        }
+      }
+    }
+  ]
+}

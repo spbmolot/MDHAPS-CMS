@@ -23,7 +23,67 @@
       },
       "placement": "content-editor",
       "route": "/build",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "fields": [
+          {
+            "name": "url",
+            "label": "URL",
+            "type": "url",
+            "placeholder": "https://example.org/",
+            "maxLength": 8192,
+            "wide": true
+          },
+          {
+            "name": "utm_source",
+            "label": "utm_source",
+            "type": "url",
+            "maxLength": 512
+          },
+          {
+            "name": "utm_medium",
+            "label": "utm_medium",
+            "type": "url",
+            "maxLength": 512
+          },
+          {
+            "name": "utm_campaign",
+            "label": "utm_campaign",
+            "type": "url",
+            "maxLength": 512
+          },
+          {
+            "name": "utm_term",
+            "label": "utm_term",
+            "type": "url",
+            "maxLength": 512
+          },
+          {
+            "name": "utm_content",
+            "label": "utm_content",
+            "type": "url",
+            "maxLength": 512
+          }
+        ],
+        "submit": {
+          "en": "Preview",
+          "ru": "Предпросмотр",
+          "zh": "预览",
+          "es": "Vista previa",
+          "fr": "Aperçu",
+          "de": "Vorschau",
+          "pt": "Pré-visualização",
+          "ja": "プレビュー",
+          "ar": "معاينة",
+          "hi": "पूर्वावलोकन"
+        },
+        "result": {
+          "type": "copy",
+          "key": "url",
+          "format": "url",
+          "label": "UTM URL"
+        }
+      }
     }
   ]
 }

@@ -53,6 +53,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `reading-time`      | Python     | 保存時、`POST /api/ext/reading-time/estimate`            | 投稿に `meta.reading_minutes` を書き込み、単語数の上限を適用できます。                                                                       |
 | `rss`               | JavaScript | `GET /api/ext/rss/feed.xml`                              | 公開済みの最新 20 件の投稿を含む RSS 2.0 フィードを配信します。                                                                              |
 | `seo`               | JavaScript | 保存時、`GET /api/ext/seo/sitemap.xml`                   | 投稿の空の `meta_title` と `meta_description` を埋め、サイトマップを配信します。                                                             |
+| `text-stats`        | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、各テキストフィールドの単語数または文字数を数えます。                                                                     |
 | `translation-check` | Python     | 翻訳エディター                                           | 翻訳された各フィールドで欠けている数値とプレースホルダーを見つけます。                                                                       |
 | `typographer`       | Python     | コンテンツエディター                                     | 元のテキストを編集せずに、ロシア語の引用符とダッシュをプレビューします。                                                                     |
 | `utm-builder`       | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、UTM タグ付きのキャンペーンリンクを作成します。                                                                           |

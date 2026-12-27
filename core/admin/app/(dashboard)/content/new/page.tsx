@@ -3,8 +3,7 @@
 import { useEffect, useState, FormEvent } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import MarkdownExport from '@/components/MarkdownExport';
-import BrandDictionary from '@/components/BrandDictionary';
+import PluginActionPanels from '@/components/PluginActionPanels';
 import ContentFields, { BuilderTracking, PageBlocksLink } from '@/components/ContentFields';
 import { BuilderPilot, BuilderResults } from '@/components/BuilderPilot';
 import type { BuilderRun, Measurement } from '@/lib/builderPilot';
@@ -217,10 +216,12 @@ function NewContentForm({
                   errors={fieldErrors}
                 />
               </BuilderTracking.Provider>
-              {schema.fields.some(
-                (field) => field.name === 'body' && field.type === 'richtext'
-              ) && <MarkdownExport values={values} slug={slug} />}
-              <BrandDictionary fields={schema.fields} values={values} />
+              <PluginActionPanels
+                placement="content-editor"
+                fields={schema.fields}
+                values={values}
+                slug={slug}
+              />
               {schema.name === 'page' &&
                 !schema.fields.some((field) => field.name === 'blocks') && <PageBlocksLink />}
             </section>

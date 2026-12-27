@@ -9,6 +9,7 @@
  * LLM/plugin failure must never break the form.
  */
 import { apiFetch } from '@/lib/api';
+import type { PluginUi } from '@/lib/pluginUi';
 
 export interface PluginAction {
   plugin: string;
@@ -20,6 +21,8 @@ export interface PluginAction {
   placement: 'translation-editor' | 'content-editor' | 'media-library';
   route: string;
   auth: string;
+  /** Window the plugin describes itself; absent for a plain button */
+  ui?: PluginUi;
 }
 
 /** Caption in the interface language, or the plugin's own `label` */

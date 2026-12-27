@@ -89,6 +89,80 @@ export interface SettingsSchema {
   required?: string[];
 }
 
+/** A caption, or captions by admin interface language: { "en": "Copy", "ru": "Скопировать" } */
+export type UiText = string | Record<string, string>;
+
+/** One control of a plugin window; its value is sent under `name` */
+export interface AdminActionUiField {
+  name: string;
+  label: UiText;
+  /** "text" by default */
+  type?: 'text' | 'url' | 'textarea' | 'number' | 'select' | 'checkbox';
+  /** Choices of a "select" */
+  options?: { value: string; label: UiText }[];
+  default?: string | number | boolean;
+  placeholder?: string;
+  maxLength?: number;
+  /** Take the full width of the form */
+  wide?: boolean;
+}
+
+/**
+ * What the editor sends besides the form, by payload key:
+ * - "field:<name>": the text of that content field
+ * - "values": all field values, "slug": the entry slug
+ * - "texts": translatable text by field path, "plain-texts": the same without markup and links
+ * - "source-texts" / "draft-texts": original and translation (translation-editor)
+ * - "selected-text": the text field the editor picked in the window
+ */
+export type AdminActionUiSource =
+  | `field:${string}`
+  | 'values'
+  | 'slug'
+  | 'texts'
+  | 'plain-texts'
+  | 'source-texts'
+  | 'draft-texts'
+  | 'selected-text';
+
+/** How the admin shows `response[key]` */
+export type AdminActionUiResult =
+  /** A read-only line with a copy button; format "url" accepts only http(s) links */
+  | { type: 'copy'; key: string; label?: UiText; format?: 'url' }
+  /** Saved as a file named after the entry slug */
+  | { type: 'download'; key: string; extension: string; mime?: string }
+  /** A text preview; with `apply` the editor may put it into the picked field */
+  | { type: 'text'; key: string; label?: UiText; apply?: boolean }
+  /**
+   * A list of rows or a { fieldPath: values } map (rows of { key, value }).
+   * `item` is the row template: "{name}" inserts a value, "{field:name}" the
+   * caption of the content field with that path, "**" toggles emphasis.
+   */
+  | {
+      type: 'list';
+      key: string;
+      item: string;
+      heading?: UiText;
+      empty?: UiText;
+      /** Shown when the boolean `response[key]` is true */
+      more?: { key: string; text: UiText };
+    };
+
+/**
+ * A window the admin draws for an action instead of a plain button, in the
+ * content editor and the translation editor (not in the media library yet).
+ */
+export interface AdminActionUi {
+  title?: UiText;
+  /** Caption of the run button; the action label by default */
+  submit?: UiText;
+  fields?: AdminActionUiField[];
+  send?: Record<string, AdminActionUiSource>;
+  /** Show the window only when the content type has these fields */
+  requires?: { field: string; type?: string }[];
+  result?: AdminActionUiResult;
+}
+
 /**
  * A button the admin renders for this plugin. Clicking it POSTs the payload
  * of the current form to /api/ext/<slug><route> through the admin's apiFetch.
@@ -109,6 +183,8 @@ export interface AdminAction {
   route: string;
   /** Who sees the button, same levels as route auth */
   auth: RouteAuth;
+  /** The plugin's own window: its form, what is sent and how the answer is shown */
+  ui?: AdminActionUi;
 }
 
 /** plugin.json */

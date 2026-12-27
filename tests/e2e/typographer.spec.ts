@@ -38,16 +38,16 @@ test('typography previews the current field, survives disable and retries withou
     const keep = '`"code" - a` ["link" - b](/a-b)';
     const source = '"Текст" - ' + keep;
     await field.fill(source);
-    await page.locator('#typographer-field').selectOption('excerpt');
-    const button = page.getByTestId('typographer-request');
-    const preview = page.locator('#typographer-preview');
+    await page.locator('#typographer-preview-field').selectOption('excerpt');
+    const button = page.getByTestId('typographer-preview-request');
+    const preview = page.locator('#typographer-preview-preview');
     await button.click();
     await expect(preview).toHaveValue('«Текст» — ' + keep);
     await expect(preview).not.toBeEditable();
     await expect(field).toHaveValue(source);
 
     await field.fill('"Новый" -- текст');
-    await expect(page.getByTestId('typographer-stale')).toBeVisible();
+    await expect(page.getByTestId('typographer-preview-stale')).toBeVisible();
     await toggle('disable');
     await button.click();
     await expect(page.getByRole('group', { name: 'Typography' }).getByRole('alert')).toBeVisible();

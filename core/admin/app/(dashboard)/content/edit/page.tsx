@@ -6,11 +6,8 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import ContentFields, { PageBlocksLink } from '@/components/ContentFields';
 import { Discussions } from '@/components/editor-tools/Discussions';
-import MarkdownExport from '@/components/MarkdownExport';
-import BrandDictionary from '@/components/BrandDictionary';
 import PluginActionButtons from '@/components/PluginActionButtons';
-import RewriteField from '@/components/RewriteField';
-import UtmBuilder from '@/components/UtmBuilder';
+import PluginActionPanels from '@/components/PluginActionPanels';
 import { ArrowLeft, FileText, Eye, NotebookPen, Save, Search } from 'lucide-react';
 import ContentSettings, {
   editorGrid,
@@ -389,12 +386,9 @@ export default function EditContentPage() {
                   </Discussions>
                   {schema.name === 'page' &&
                     !schema.fields.some((field) => field.name === 'blocks') && <PageBlocksLink />}
-                  {schema.fields.some(
-                    (field) => field.name === 'body' && field.type === 'richtext'
-                  ) && <MarkdownExport values={values} slug={slug} />}
-                  <BrandDictionary fields={schema.fields} values={values} />
-                  <UtmBuilder />
-                  <RewriteField
+                  <PluginActionPanels
+                    placement="content-editor"
+                    slug={slug}
                     fields={schema.fields}
                     values={values}
                     onApply={(updated, path) => {

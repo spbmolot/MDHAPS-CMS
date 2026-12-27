@@ -22,7 +22,25 @@
       },
       "placement": "content-editor",
       "route": "/export",
-      "auth": "editor"
+      "auth": "editor",
+      "ui": {
+        "requires": [
+          {
+            "field": "body",
+            "type": "richtext"
+          }
+        ],
+        "send": {
+          "title": "field:title",
+          "body": "field:body"
+        },
+        "result": {
+          "type": "download",
+          "key": "markdown",
+          "extension": "md",
+          "mime": "text/markdown"
+        }
+      }
     }
   ]
 }

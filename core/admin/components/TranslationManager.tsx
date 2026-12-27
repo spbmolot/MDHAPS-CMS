@@ -21,7 +21,7 @@ import {
 import { useI18n, useT } from '@/lib/i18n';
 import ContentFields from '@/components/ContentFields';
 import Diff from '@/components/translation-center/Diff';
-import TranslationCheck from '@/components/translation-center/TranslationCheck';
+import PluginActionPanels from '@/components/PluginActionPanels';
 import { diffLabels } from '@/components/translation-center/DiffLabels';
 import PluginActionButtons from '@/components/PluginActionButtons';
 import {
@@ -682,9 +682,11 @@ export default function TranslationManager({
               )}
 
               {!conflict && !sourceConflict && (
-                <TranslationCheck
+                <PluginActionPanels
                   key={editingLocale}
+                  placement="translation-editor"
                   fields={fields}
+                  values={editingFields}
                   source={source.fields}
                   draft={editingFields}
                 />

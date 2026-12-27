@@ -5,7 +5,7 @@ import { btnSmSecondary } from '@/components/ui';
 import { useI18n } from '@/lib/i18n';
 import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 
-const copyLabel = {
+export const copyLabel = {
   en: 'Copy',
   ru: 'Скопировать',
   de: 'Kopieren',
