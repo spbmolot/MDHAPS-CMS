@@ -471,6 +471,10 @@ function PluginActionPanel({
             </div>
           </>
         )}
+        {(current?.type === 'copy' || copied) && (
+          <div className="flex flex-wrap items-center gap-2">{output}</div>
+        )}
+        {list}
       </fieldset>
     );
   }
