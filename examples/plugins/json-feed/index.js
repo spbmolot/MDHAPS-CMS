@@ -28,7 +28,7 @@ const block =
   /<\/?(?:address|article|aside|blockquote|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|li|main|nav|ol|p|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
 
 // Only the rich text body is HTML; titles and excerpts are stored as plain text.
-// Inline tags vanish, block tags break the line and <pre> keeps its line breaks and indentation.
+// Inline tags vanish, media becomes a space, block tags break the line and <pre> keeps its line breaks and indentation.
 /** @param {unknown} value */
 function plain(value) {
   if (typeof value !== 'string') return '';
@@ -42,8 +42,10 @@ function plain(value) {
             part
               .replace(/\s+/g, ' ')
               .replace(block, '\n')
+              .replace(/<(?:img|picture|video|audio|iframe|svg|object|embed)\b[^>]*>/gi, ' ')
               .replace(/<[^>]*>/g, '')
           )
+            .replace(/ {2,}/g, ' ')
             .replace(/ *\n[ \n]*/g, '\n')
             .trim()
     )
