@@ -59,6 +59,18 @@
     {
       "id": "rewrite",
       "label": "Rewrite",
+      "labels": {
+        "en": "Rewrite",
+        "ru": "Переписать",
+        "zh": "改写",
+        "es": "Reescribir",
+        "fr": "Réécrire",
+        "de": "Umschreiben",
+        "pt": "Reescrever",
+        "ja": "書き直す",
+        "ar": "إعادة الصياغة",
+        "hi": "फिर से लिखें"
+      },
       "placement": "content-editor",
       "route": "/rewrite",
       "auth": "editor"
@@ -66,6 +78,18 @@
     {
       "id": "translate",
       "label": "AI translate",
+      "labels": {
+        "en": "AI translate",
+        "ru": "Перевести с ИИ",
+        "zh": "AI 翻译",
+        "es": "Traducir con IA",
+        "fr": "Traduire avec l’IA",
+        "de": "Mit KI übersetzen",
+        "pt": "Traduzir com IA",
+        "ja": "AIで翻訳",
+        "ar": "ترجمة بالذكاء الاصطناعي",
+        "hi": "AI से अनुवाद करें"
+      },
       "placement": "translation-editor",
       "route": "/translate",
       "auth": "editor"
@@ -73,6 +97,18 @@
     {
       "id": "seo",
       "label": "Generate SEO",
+      "labels": {
+        "en": "Generate SEO",
+        "ru": "Сгенерировать SEO",
+        "zh": "生成 SEO",
+        "es": "Generar SEO",
+        "fr": "Générer le SEO",
+        "de": "SEO generieren",
+        "pt": "Gerar SEO",
+        "ja": "SEOを生成",
+        "ar": "إنشاء SEO",
+        "hi": "SEO बनाएँ"
+      },
       "placement": "content-editor",
       "route": "/seo",
       "auth": "editor"
@@ -80,6 +116,18 @@
     {
       "id": "alt-text",
       "label": "Generate alt text",
+      "labels": {
+        "en": "Generate alt text",
+        "ru": "Сгенерировать alt-текст",
+        "zh": "生成替代文本",
+        "es": "Generar texto alternativo",
+        "fr": "Générer le texte alternatif",
+        "de": "Alt-Text generieren",
+        "pt": "Gerar texto alternativo",
+        "ja": "代替テキストを生成",
+        "ar": "إنشاء نص بديل",
+        "hi": "वैकल्पिक टेक्स्ट बनाएँ"
+      },
       "placement": "media-library",
       "route": "/alt-text",
       "auth": "editor"

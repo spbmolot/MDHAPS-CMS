@@ -48,7 +48,7 @@ test('image palette retries, copies both exact HEX codes and can be disabled', a
     const select = page.getByRole('button', { name: filename, exact: true });
     await select.click();
     const details = page.getByRole('complementary', { name: filename });
-    const palette = details.getByRole('button', { name: 'Палитра изображения' });
+    const palette = details.getByRole('button', { name: 'Image palette' });
     await page.route(
       '**/api/ext/image-palette/palette',
       (route) =>

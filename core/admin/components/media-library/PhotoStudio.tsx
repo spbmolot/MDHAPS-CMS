@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { FocalPoint } from '@mdhaps/sdk';
 import { usePluginActions, isPhotoStudio } from '@/components/PluginActionButtons';
 import { btnSmSecondary } from '@/components/ui';
-import { callPluginAction } from '@/lib/pluginActions';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 import { libraryLabels } from './labels';
 import { useI18n } from '@/lib/i18n';
 
@@ -115,7 +115,7 @@ export default function PhotoStudio({
   return (
     <>
       <button type="button" disabled={disabled} onClick={run} className={btnSmSecondary}>
-        {action.label} · 16:9 + 1:1 + WebP
+        {actionLabel(action, locale)} · 16:9 + 1:1 + WebP
       </button>
       {saved > 0 && (
         <span role="status" className="text-sm">

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { loadPlugins } from '../src/loader';
+import { loadPlugins, parseManifest } from '../src/loader';
 import { PluginRunner } from '../src/runner';
 import { createHostServer } from '../src/server';
 
@@ -52,6 +52,38 @@ describe('loading', () => {
     expect(bySlug['dead-action'].error).toMatch(
       /adminActions\[0\]: route "\/translate" is not declared as a POST route/
     );
+  });
+});
+
+describe('admin action captions', () => {
+  const manifest = (labels: unknown) => ({
+    slug: 'captions',
+    name: 'Captions',
+    version: '1.0.0',
+    adminActions: [
+      {
+        id: 'translate',
+        label: 'AI translate',
+        placement: 'translation-editor',
+        route: '/translate',
+        auth: 'editor',
+        ...(labels === undefined ? {} : { labels }),
+      },
+    ],
+  });
+
+  it('keeps translations next to the default caption', () => {
+    expect(parseManifest(manifest(undefined), 'captions').adminActions?.[0].labels).toBeUndefined();
+    const labels = { ru: 'Перевести с ИИ', 'pt-BR': 'Traduzir com IA' };
+    expect(parseManifest(manifest(labels), 'captions').adminActions?.[0].labels).toEqual(labels);
+  });
+
+  it('rejects captions that the admin could not show', () => {
+    for (const labels of [['Ок'], 'Ок', null, { ru: '' }, { ru: 5 }, { 'Русский язык': 'Ок' }]) {
+      expect(() => parseManifest(manifest(labels), 'captions')).toThrow(
+        /adminActions\[0\]: labels/
+      );
+    }
   });
 });
 

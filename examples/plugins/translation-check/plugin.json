@@ -8,6 +8,18 @@
     {
       "id": "check",
       "label": "Сверить перевод",
+      "labels": {
+        "en": "Check translation",
+        "ru": "Сверить перевод",
+        "zh": "检查译文",
+        "es": "Comprobar la traducción",
+        "fr": "Vérifier la traduction",
+        "de": "Übersetzung prüfen",
+        "pt": "Verificar a tradução",
+        "ja": "翻訳を確認",
+        "ar": "التحقق من الترجمة",
+        "hi": "अनुवाद जाँचें"
+      },
       "placement": "translation-editor",
       "route": "/check",
       "auth": "editor"

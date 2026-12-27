@@ -9,6 +9,18 @@
     {
       "id": "build",
       "label": "UTM Builder",
+      "labels": {
+        "en": "UTM Builder",
+        "ru": "Конструктор UTM",
+        "zh": "UTM 生成器",
+        "es": "Generador de UTM",
+        "fr": "Générateur d’UTM",
+        "de": "UTM-Generator",
+        "pt": "Gerador de UTM",
+        "ja": "UTMビルダー",
+        "ar": "منشئ روابط UTM",
+        "hi": "UTM बिल्डर"
+      },
       "placement": "content-editor",
       "route": "/build",
       "auth": "editor"

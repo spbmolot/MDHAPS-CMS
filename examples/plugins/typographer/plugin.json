@@ -8,6 +8,18 @@
     {
       "id": "preview",
       "label": "Типограф",
+      "labels": {
+        "en": "Typography",
+        "ru": "Типограф",
+        "zh": "排版",
+        "es": "Tipografía",
+        "fr": "Typographie",
+        "de": "Typografie",
+        "pt": "Tipografia",
+        "ja": "タイポグラフィ",
+        "ar": "تنسيق النص",
+        "hi": "टाइपोग्राफ़ी"
+      },
       "placement": "content-editor",
       "route": "/preview",
       "auth": "editor"

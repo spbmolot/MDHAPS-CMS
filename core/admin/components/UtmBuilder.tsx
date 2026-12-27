@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { useT } from '@/lib/i18n';
-import { callPluginAction } from '@/lib/pluginActions';
+import { useI18n } from '@/lib/i18n';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 import { isUtmBuilder, usePluginActions } from './PluginActionButtons';
 import { btnSmSecondary, inputSmClass } from './ui';
 
@@ -10,7 +10,7 @@ const fields = ['url', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', '
 
 export default function UtmBuilder() {
   const action = usePluginActions('content-editor').find(isUtmBuilder);
-  const t = useT();
+  const { t, locale } = useI18n();
   const [values, setValues] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
@@ -50,7 +50,9 @@ export default function UtmBuilder() {
 
   return (
     <details className="mt-4 border-t border-border pt-3">
-      <summary className="cursor-pointer text-sm font-semibold">{action.label}</summary>
+      <summary className="cursor-pointer text-sm font-semibold">
+        {actionLabel(action, locale)}
+      </summary>
       <fieldset disabled={busy} className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
         {fields.map((key) => (
           <label key={key} className={key === 'url' ? 'sm:col-span-2' : ''}>

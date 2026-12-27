@@ -49,7 +49,7 @@ test('photo studio retries only missing copies and leaves the source untouched',
       .locator('input[type=file]')
       .setInputFiles({ name: stamp + '.png', mimeType: 'image/png', buffer });
     await page.getByRole('button', { name: stamp + '.png', exact: true }).click();
-    const studio = page.getByRole('button', { name: /Фотостудия/ });
+    const studio = page.getByRole('button', { name: /Photo studio/ });
     let count = 0;
     await page.route('**/api/media/upload', (route) => {
       if (route.request().method() === 'POST' && ++count === 2)

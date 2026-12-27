@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { usePluginActions, isRewrite, isTypographer } from './PluginActionButtons';
-import { callPluginAction } from '@/lib/pluginActions';
+import { actionLabel, callPluginAction } from '@/lib/pluginActions';
 import {
   applyTranslation,
   translationText,
@@ -150,7 +150,11 @@ function RewriteControls({
           onClick={request}
         >
           <Sparkles className="w-4 h-4 text-primary" />
-          {busy ? t('pluginActions.working') : previewOnly ? t('content.preview') : action.label}
+          {busy
+            ? t('pluginActions.working')
+            : previewOnly
+              ? t('content.preview')
+              : actionLabel(action, locale)}
         </button>
       </div>
       {!path && <p className="text-sm text-muted">{t('assistant.noText')}</p>}

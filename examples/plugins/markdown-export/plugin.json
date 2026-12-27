@@ -8,6 +8,18 @@
     {
       "id": "download",
       "label": "Скачать Markdown",
+      "labels": {
+        "en": "Download Markdown",
+        "ru": "Скачать Markdown",
+        "zh": "下载 Markdown",
+        "es": "Descargar Markdown",
+        "fr": "Télécharger en Markdown",
+        "de": "Markdown herunterladen",
+        "pt": "Baixar Markdown",
+        "ja": "Markdownをダウンロード",
+        "ar": "تنزيل Markdown",
+        "hi": "Markdown डाउनलोड करें"
+      },
       "placement": "content-editor",
       "route": "/export",
       "auth": "editor"

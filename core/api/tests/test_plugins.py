@@ -41,8 +41,8 @@ SEO = {
         {"method": "POST", "path": "/suggest", "auth": "user"},
     ],
     "adminActions": [
-        {"id": "translate", "label": "AI translate", "placement": "translation-editor",
-         "route": "/translate", "auth": "editor"},
+        {"id": "translate", "label": "AI translate", "labels": {"ru": "Перевести с ИИ"},
+         "placement": "translation-editor", "route": "/translate", "auth": "editor"},
         {"id": "site-report", "label": "Site report", "placement": "content-editor",
          "route": "/report", "auth": "admin"},
         {"id": "suggest", "label": "Suggest", "placement": "content-editor",
@@ -436,10 +436,14 @@ def test_capabilities_are_filtered_by_the_callers_role(seo, host):
         "plugin_label": "SEO",
         "id": "translate",
         "label": "AI translate",
+        "labels": {"ru": "Перевести с ИИ"},
         "placement": "translation-editor",
         "route": "/translate",
         "auth": "editor",
     }
+    # An action without translations keeps its single caption
+    assert admin_actions.json()["actions"][1]["label"] == "Site report"
+    assert admin_actions.json()["actions"][1]["labels"] == {}
 
     editor = user_headers(client, root, "cap-ed", "editor")
     assert action_ids(client.get("/api/plugins/capabilities", headers=editor)) == ["translate", "suggest"]
@@ -480,6 +484,15 @@ def test_invalid_admin_actions_fail_the_plugin_load(api, host):
     listed = client.post("/api/plugins/sync", headers=root).json()
     plugin = {p["slug"]: p for p in listed["items"]}["bad-actions"]
     assert 'route must start with "/"' in plugin["load_error"]
+
+    for labels in (["Ок"], {"ru": ""}, {"ru": 5}, {"Русский язык": "Ок"}):
+        host.plugins = [SEO, {**bad, "routes": [{"method": "POST", "path": "/ok", "auth": "editor"}],
+                              "adminActions": [{"id": "ok", "label": "Ok", "labels": labels,
+                                                "placement": "content-editor", "route": "/ok",
+                                                "auth": "editor"}]}]
+        listed = client.post("/api/plugins/sync", headers=root).json()
+        plugin = {p["slug"]: p for p in listed["items"]}["bad-actions"]
+        assert "adminActions[0]" in plugin["load_error"] and "labels" in plugin["load_error"]
 
 
 # --- password-format settings -------------------------------------------------------

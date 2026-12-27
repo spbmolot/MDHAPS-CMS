@@ -8,6 +8,18 @@
     {
       "id": "copies",
       "label": "Фотостудия",
+      "labels": {
+        "en": "Photo studio",
+        "ru": "Фотостудия",
+        "zh": "照片工作室",
+        "es": "Estudio fotográfico",
+        "fr": "Studio photo",
+        "de": "Fotostudio",
+        "pt": "Estúdio fotográfico",
+        "ja": "フォトスタジオ",
+        "ar": "استوديو الصور",
+        "hi": "फ़ोटो स्टूडियो"
+      },
       "placement": "media-library",
       "route": "/copies",
       "auth": "editor"

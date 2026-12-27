@@ -8,6 +8,18 @@
     {
       "id": "palette",
       "label": "Палитра изображения",
+      "labels": {
+        "en": "Image palette",
+        "ru": "Палитра изображения",
+        "zh": "图片调色板",
+        "es": "Paleta de la imagen",
+        "fr": "Palette de l’image",
+        "de": "Bildpalette",
+        "pt": "Paleta da imagem",
+        "ja": "画像パレット",
+        "ar": "لوحة ألوان الصورة",
+        "hi": "छवि पैलेट"
+      },
       "placement": "media-library",
       "route": "/palette",
       "auth": "editor"

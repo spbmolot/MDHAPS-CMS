@@ -116,6 +116,7 @@ def get_plugin_host() -> PluginHost | None:
 ADMIN_ACTION_PLACEMENTS = ("translation-editor", "content-editor", "media-library")
 ADMIN_ACTION_AUTH = ("public", "user", "editor", "admin")
 ADMIN_ACTION_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+ADMIN_ACTION_LOCALE = re.compile(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
 
 # Shown instead of a password-format setting value; sending it back keeps the stored secret
 MASKED_SECRET = "********"
@@ -151,6 +152,16 @@ def _admin_action_error(actions: Any, routes: list[dict]) -> str | None:
             return f"invalid {where} in plugin.json: auth must be one of {', '.join(ADMIN_ACTION_AUTH)}"
         if not action["route"].startswith("/"):
             return f'invalid {where} in plugin.json: route must start with "/"'
+        labels = action.get("labels")
+        if labels is not None:
+            if not isinstance(labels, dict):
+                return f'invalid {where} in plugin.json: labels must be {{"language": "caption"}}'
+            for locale, caption in labels.items():
+                if not ADMIN_ACTION_LOCALE.match(locale) or not isinstance(caption, str) or not caption:
+                    return (
+                        f"invalid {where} in plugin.json: labels.{locale} must be a caption "
+                        f'for a language like "ru"'
+                    )
         target = action["route"].rstrip("/") or "/"
         if target not in paths:
             return f"invalid {where} in plugin.json: no route with path {action['route']} declared in routes"
