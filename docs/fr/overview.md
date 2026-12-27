@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Pour un site existant, [effectuez une sauvegarde et testez la restauration](recovery.md) avant la mise à jour. La mise à jour de MDHAPS de `1.0.0` vers `1.0.1` fait passer le schéma de la base de données de la révision `026` à la révision `027`. Si seul le style d’un bloc change, la traduction n’est plus signalée comme obsolète. Le lanceur de développement ne configure pas de serveur web public.
+Pour un site existant, [effectuez une sauvegarde et testez la restauration](recovery.md) avant la mise à jour. La mise à jour de MDHAPS de `1.0.0` vers `1.0.1` fait passer le schéma de la base de données de la révision `026` à la révision `027`. La mise à jour de `1.0.1` vers `1.1.0` ne modifie pas le schéma, qui reste à la révision `027`. Si seul le style d’un bloc change, la traduction n’est plus signalée comme obsolète. Le lanceur de développement ne configure pas de serveur web public.
 
 ## Communauté et licence
 

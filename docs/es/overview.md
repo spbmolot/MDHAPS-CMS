@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Antes de actualizar un sitio existente, [haz una copia de seguridad y ensaya la restauración](recovery.md). Al actualizar MDHAPS de `1.0.0` a `1.0.1`, el esquema de la base de datos pasa de la revisión `026` a la `027`. Si solo cambia el estilo de un bloque, el sistema ya no marca la traducción como desactualizada. El iniciador de desarrollo no configura un servidor web público.
+Antes de actualizar un sitio existente, [haz una copia de seguridad y ensaya la restauración](recovery.md). Al actualizar MDHAPS de `1.0.0` a `1.0.1`, el esquema de la base de datos pasa de la revisión `026` a la `027`. Al actualizar de `1.0.1` a `1.1.0`, el esquema no cambia y permanece en la revisión `027`. Si solo cambia el estilo de un bloque, el sistema ya no marca la traducción como desactualizada. El iniciador de desarrollo no configura un servidor web público.
 
 ## Comunidad y licencias
 

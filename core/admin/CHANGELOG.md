@@ -1,0 +1,21 @@
+# @mdhaps/admin
+
+## 1.1.0
+
+### Minor Changes
+
+- 8d8d70f: Support the optional brand dictionary plugin that checks editor text against preferred brand terms without changing the draft.
+- 8d8d70f: Support the optional image palette plugin for copying the two most frequent colors of an image as HEX codes in the media library.
+- 8d8d70f: Support the optional Markdown export plugin for downloading the current article, including unsaved edits, from the content editor.
+- 94a9f6d: Allow editors to hide selected areas on a separate PNG copy with the optional photo redaction plugin.
+- 8d8d70f: Support the optional Photo Studio plugin that creates a 16:9 cover, a square thumbnail and a WebP copy of a photo in the media library.
+- 5378502: Show plugin action buttons in the admin interface language: an action in `plugin.json` can list `labels` by language next to its `label`, and plugins without translations keep their single caption.
+- 18e9660: Let a plugin describe its own window: an action in `plugin.json` can carry `ui` with the form, what the editor sends and how the answer is shown, so a plugin with a window needs no change in the admin. The UTM, Markdown, brand dictionary, translation check, typographer and AI rewrite windows now come from their manifests.
+- 8d8d70f: Support the optional translation check plugin that finds missing numbers and placeholders in each translated field.
+- 8d8d70f: Support the optional typographer plugin that previews Russian quotation marks and em dashes in the content editor without changing the source field.
+- 8d8d70f: Support the optional UTM builder plugin for previewing and copying campaign links in the content editor.
+- 90b8564: Support the optional watermark plugin for signed WebP copies in the media library.
+
+### Patch Changes
+
+- 8d8d70f: Keep the word order of watermark captions that mix left-to-right and right-to-left text on the signed WebP copy.

@@ -50,7 +50,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Das Update von MDHAPS `1.0.0` auf `1.0.1` hebt das Datenbankschema von Revision `026` auf `027` an. Ändert sich nur die Gestaltung eines Blocks, gilt die Übersetzung nicht mehr als veraltet. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
+Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Das Update von MDHAPS `1.0.0` auf `1.0.1` hebt das Datenbankschema von Revision `026` auf `027` an. Das Update von `1.0.1` auf `1.1.0` ändert das Schema nicht, es bleibt bei Revision `027`. Ändert sich nur die Gestaltung eines Blocks, gilt die Übersetzung nicht mehr als veraltet. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
 
 ## Community und Lizenzierung
 
