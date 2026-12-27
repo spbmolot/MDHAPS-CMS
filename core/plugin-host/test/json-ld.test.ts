@@ -127,10 +127,22 @@ it('uses a published translation and the language prefix of the site', async () 
     inLanguage: 'en',
   });
 
-  const original = await call({ [content]: post }, undefined, { locale: 'en' });
-  expect(original.paths).toEqual([content]);
+  const english = '/api/i18n/content/post/hello%20world/translations/en';
+  const original = await call(
+    { [content]: post, [english]: { status: 'published', fields: { title: 'Hello' } } },
+    undefined,
+    { locale: 'en' }
+  );
+  expect(original.paths).toEqual([content, english]);
   expect(JSON.parse(original.body)).toMatchObject({
     url: 'https://example.com/blog/hello%20world',
+    headline: 'Hello',
+    inLanguage: 'en',
+  });
+
+  const untranslated = await call({ [content]: post }, undefined, { locale: 'en' });
+  expect(JSON.parse(untranslated.body)).toMatchObject({
+    headline: 'Tom & </script><b>Jerry</b>',
     inLanguage: 'en',
   });
 });

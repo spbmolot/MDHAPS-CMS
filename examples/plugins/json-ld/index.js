@@ -63,7 +63,8 @@ module.exports = {
         const fields = { ...post.fields };
         const defaultLocale = text(ctx.settings.defaultLocale) || 'en';
         let language = locale && defaultLocale;
-        if (locale && locale !== defaultLocale) {
+        // The site also overlays a translation saved for the default language.
+        if (locale) {
           const translated = await ctx.api.fetch(
             `/api/i18n/content/post/${slug}/translations/${locale}`
           );
