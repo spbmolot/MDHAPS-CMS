@@ -5,6 +5,7 @@
 
 const REPEAT_MS = 10_000;
 /** A save that publishes fires both content.updated and content.published. */
+/** @type {Map<string, {state: 'live' | 'gone', time: number}>} */
 const sent = new Map();
 
 /** @param {unknown} value @param {boolean} [bare] no query or fragment */
@@ -27,18 +28,17 @@ function target(settings) {
 
 /** @param {'live' | 'gone'} state @param {ContentRecord} content @param {Context} ctx */
 async function notify(state, content, ctx) {
-  if (content.content_type_id !== 'post' || typeof content.slug !== 'string' || !content.slug) {
-    return;
-  }
+  const slug = content.slug;
+  if (content.content_type_id !== 'post' || typeof slug !== 'string' || !slug) return;
   const to = target(ctx.settings);
   if (!to) return;
 
-  const url = `${to.site}/blog/${encodeURIComponent(content.slug)}`;
+  const url = `${to.site}/blog/${encodeURIComponent(slug)}`;
   const now = Date.now();
-  for (const [id, time] of sent) if (now - time >= REPEAT_MS) sent.delete(id);
-  const id = `${state} ${url}`;
-  if (sent.has(id)) return;
-  sent.set(id, now);
+  for (const [key, last] of sent) if (now - last.time >= REPEAT_MS) sent.delete(key);
+  const last = sent.get(url);
+  if (last?.state === state) return;
+  sent.set(url, { state, time: now });
 
   try {
     const response = await fetch(to.endpoint, {
@@ -50,7 +50,8 @@ async function notify(state, content, ctx) {
     });
     if (!response.ok) throw new Error(`IndexNow answered ${response.status}`);
   } catch (error) {
-    sent.delete(id);
+    if (last) sent.set(url, last);
+    else sent.delete(url);
     throw error;
   }
 }

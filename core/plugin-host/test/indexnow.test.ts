@@ -78,6 +78,14 @@ it('sends a publishing save once but still reports a later unpublish', async () 
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
+it('reports a republish that follows an unpublish at once', async () => {
+  const content = post();
+  await run('content.published', content);
+  await run('content.unpublished', { ...content, status: 'draft' });
+  await run('content.published', content);
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});
+
 it('reports a refusal without the key and lets the next event try again', async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
   const content = post();
