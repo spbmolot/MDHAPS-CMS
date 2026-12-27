@@ -28,7 +28,8 @@ function target(settings) {
 
 /** @param {'live' | 'gone'} state @param {ContentRecord} content @param {Context} ctx */
 async function notify(state, content, ctx) {
-  const slug = content.slug;
+  // A save can rename a post and unpublish it: only the old address was ever public.
+  const slug = (state === 'gone' && content.previous_slug) || content.slug;
   if (content.content_type_id !== 'post' || typeof slug !== 'string' || !slug) return;
   const to = target(ctx.settings);
   if (!to) return;

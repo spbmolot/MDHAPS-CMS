@@ -86,6 +86,17 @@ it('reports a republish that follows an unpublish at once', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
+it('reports the public address, not the draft one, when a save renames and unpublishes', async () => {
+  await run(
+    'content.unpublished',
+    post('draft', { slug: 'secret-draft', previous_slug: 'public' })
+  );
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).urlList).toEqual([
+    'https://example.com/blog/public',
+  ]);
+});
+
 it('reports a refusal without the key and lets the next event try again', async () => {
   fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
   const content = post();
