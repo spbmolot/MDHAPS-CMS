@@ -234,6 +234,8 @@ export interface ContentRecord {
   id: string;
   content_type_id: string;
   slug: string;
+  /** In after-hooks, the slug before this save when the save changed it */
+  previous_slug?: string;
   status: 'draft' | 'published';
   fields: Record<string, unknown>;
   meta: Record<string, unknown> | null;

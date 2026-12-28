@@ -10,6 +10,7 @@ import pytest
 from fastapi import BackgroundTasks, HTTPException
 
 import app.core.revalidation as revalidation
+import app.services.events as content_events
 import app.services.scheduling as scheduling
 import app.services.search_indexer as search_indexer
 import app.services.webhook_delivery as webhook_delivery
@@ -201,6 +202,19 @@ def test_update_with_new_slug_revalidates_old_slug(recorded):
 
     assert calls["revalidated"][-1] == ("post", "renamed", "hello")
     assert [event for _, event, _ in calls["sent"]] == ["content.updated", "content.unpublished"]
+
+
+def test_plugins_learn_the_previous_slug_only_when_it_changed(monkeypatch):
+    seen = []
+
+    async def run_after_hook(event, payload):
+        seen.append(payload)
+
+    monkeypatch.setattr(content_events, "run_after_hook", run_after_hook)
+    content = {"id": "1", "slug": "new"}
+    asyncio.run(content_events.handle_content_event({"content.unpublished": []}, content, "old"))
+    asyncio.run(content_events.handle_content_event({"content.updated": []}, content, "new"))
+    assert seen == [{"id": "1", "slug": "new", "previous_slug": "old"}, content]
 
 
 def test_publish_endpoint_sends_only_published(recorded):

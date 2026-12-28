@@ -59,6 +59,9 @@ async def handle_content_event(
     deliveries: dict[str, list[str]], content: dict[str, Any], previous_slug: str | None = None
 ) -> None:
     content_id = content["id"]
+    # Plugins cannot otherwise tell which address a renamed entry had before this save.
+    renamed = previous_slug and previous_slug != content["slug"]
+    payload = {**content, "previous_slug": previous_slug} if renamed else content
 
     await _step("cache", content_cache.delete(content_id), content_id=content_id)
 
@@ -70,7 +73,7 @@ async def handle_content_event(
             content_id=content_id,
             event=event,
         )
-        await _step("plugins", run_after_hook(event, content), content_id=content_id, event=event)
+        await _step("plugins", run_after_hook(event, payload), content_id=content_id, event=event)
 
 
 async def emit_content_event(

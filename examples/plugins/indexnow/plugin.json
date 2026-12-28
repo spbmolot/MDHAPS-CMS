@@ -1,0 +1,33 @@
+{
+  "slug": "indexnow",
+  "name": "IndexNow",
+  "version": "1.0.0",
+  "description": "Tells search engines through IndexNow when a post is published, updated or unpublished",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public site address, e.g. https://example.com"
+      },
+      "key": {
+        "type": "string",
+        "title": "IndexNow key",
+        "description": "8 to 128 Latin letters, digits and hyphens; the site must serve it at /<key>.txt",
+        "maxLength": 128
+      },
+      "endpoint": {
+        "type": "string",
+        "format": "uri",
+        "title": "IndexNow endpoint",
+        "description": "Any participating search engine shares the address with the others",
+        "default": "https://api.indexnow.org/indexnow"
+      }
+    },
+    "required": ["siteUrl", "key"]
+  }
+}

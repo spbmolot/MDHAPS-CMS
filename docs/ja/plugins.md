@@ -48,6 +48,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `atom`              | JavaScript | `GET /api/ext/atom/feed.xml`                             | 公開済みの最新 20 件の投稿を含む Atom 1.0 フィードを配信します。                                                                             |
 | `brand-dictionary`  | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、推奨されるブランド用語と本文を照合します。                                                                               |
 | `image-palette`     | JavaScript | メディアライブラリ                                       | 画像で最も多い 2 色を見つけ、HEX コードとしてコピーします。                                                                                  |
+| `indexnow`          | JavaScript | 公開、更新、公開取り消しの後                             | 変更された投稿のアドレスを IndexNow で検索エンジンに通知します。                                                                             |
 | `json-feed`         | JavaScript | `GET /api/ext/json-feed/feed.json`                       | 公開済みの最新 20 件の投稿を含む JSON Feed 1.1 フィードを配信します。                                                                        |
 | `json-ld`           | JavaScript | `GET /api/ext/json-ld/post/:slug`                        | 公開済みの投稿 1 件について、schema.org Article のマークアップ（見出し、日付、著者、画像）を JSON-LD で配信します。                          |
 | `markdown-export`   | Python     | コンテンツエディター                                     | 変更を保存せずに、現在の記事を Markdown でダウンロードします。                                                                               |
