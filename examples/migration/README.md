@@ -4,7 +4,7 @@
 
 ## Пробный перенос
 
-Эта инструкция описывает версию в разработке после [выпуска 1.2.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.2.0/docs). Убедитесь, что версии API и админки совпадают.
+Примеры рассчитаны на [MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.3.0/docs/ru/transfer.md). Убедитесь, что версии API и админки совпадают.
 
 1. На тестовой копии обновите схему до версии `028` через `python app/db/init_db.py` из `core/api`. Для первой проверки выберите тему Default и войдите с правом `content:write`. Заранее проверьте разрешение на перенос текста, изображений и обработку персональных данных.
 2. Откройте раздел импорта в админке (`/transfer`). Подтвердите полномочия и загрузите [wordpress-rest.json](wordpress-rest.json). Убедитесь, что мастер распознал WordPress REST, проверьте текст, старые адреса и предлагаемые пути. На этом шаге сайт не меняется.
@@ -30,7 +30,7 @@ python -m scripts.export_wordpress https://example.org/blog --output ../../../wp
 
 ## Trial import
 
-These instructions cover development builds after [release 1.2.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.2.0/docs). Check that the API and admin panel versions match.
+These examples use [MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.3.0/docs/en/transfer.md). Check that the API and admin panel versions match.
 
 1. On a test copy, run `python app/db/init_db.py` from `core/api` to upgrade to revision `028`. Choose the Default theme and sign in with `content:write`. Verify that you have authority to transfer the text and pictures and to process any personal data.
 2. Open Import in the admin panel (`/transfer`). Confirm your rights and upload [wordpress-rest.json](wordpress-rest.json). Verify that the wizard detected WordPress REST. Inspect the text, original URLs and suggested paths. Preview makes no changes to the site.

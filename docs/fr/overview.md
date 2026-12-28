@@ -11,7 +11,7 @@
 Utilisez Node.js 24.24.0, pnpm 8.15.0, Python 3.12 et Docker avec Compose pour Redis. Sous Windows, ouvrez PowerShell dans un chemin dont la lettre de lecteur est en majuscule. Si vous disposez d’une archive des sources, extrayez-la et sautez les deux premières commandes.
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Passer à MDHAPS 1.2.0
+## Passer à MDHAPS 1.3.0
 
 Avant de mettre à jour un site existant, [sauvegardez-le et testez la restauration](recovery.md). Lors de la [mise à jour du serveur](production.md), utilisez l’API, l’interface d’administration et le thème actif de la même version. Le passage de `1.0.1` à `1.2.0` fait passer la base de la révision `027` à `028`. Une nouvelle table relie les brouillons à leurs sources. Le retour au schéma précédent supprime ces liens, mais conserve les brouillons et les fichiers téléversés.
+
+Lors du passage de `1.2.0` à `1.3.0`, la base de données reste à la révision `028`. Mettez à jour les dépendances de l’API à partir de `core/api/requirements.txt` pour installer `dnspython`. Si vous utilisez votre propre client d’importation, envoyez `rights: true` pour l’aperçu et l’importation. Ajoutez `confirm: true` pour créer les brouillons après vérification.
 
 Essayez un ensemble de pages dans l’[éditeur visuel](visual-editor.md). Dès leur enregistrement, les styles globaux s’appliquent à tout le thème. L’[assistant d’importation](transfer.md) permet de vérifier les adresses et de créer des brouillons à publier séparément.
 

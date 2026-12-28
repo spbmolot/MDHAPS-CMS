@@ -11,7 +11,7 @@
 Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Falls Sie ein Quellarchiv haben, entpacken Sie es und überspringen Sie die ersten beiden Befehle.
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Auf MDHAPS 1.2.0 aktualisieren
+## Auf MDHAPS 1.3.0 aktualisieren
 
 Erstellen Sie vor dem Update einer bestehenden Website [eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Verwenden Sie beim [Serverupdate](production.md) API, Verwaltungsoberfläche und aktives Theme aus derselben Version. Beim Wechsel von `1.0.1` auf `1.2.0` wechselt die Datenbank von Revision `027` auf `028`. Eine neue Tabelle ordnet Entwürfe ihren Quellen zu. Bei einer Rückkehr zum früheren Schema gehen diese Zuordnungen verloren. Entwürfe und hochgeladene Dateien bleiben erhalten.
+
+Beim Wechsel von `1.2.0` auf `1.3.0` bleibt die Datenbank auf Revision `028`. Aktualisieren Sie die API-Abhängigkeiten aus `core/api/requirements.txt`, um `dnspython` zu installieren. Eigene Importprogramme müssen für Vorschau und Import `rights: true` senden. Fügen Sie beim Erstellen der Entwürfe nach der Prüfung `confirm: true` hinzu.
 
 Probieren Sie im [visuellen Editor](visual-editor.md) ein Seitenpaket aus. Gespeicherte globale Stile gelten sofort für das gesamte Theme. Im [Importassistenten](transfer.md) prüfen Sie Adressen und erstellen Entwürfe, die Sie anschließend separat veröffentlichen können.
 

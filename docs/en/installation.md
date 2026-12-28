@@ -7,7 +7,7 @@ Use the local launcher on a workstation for development. It binds to the loopbac
 Download a [release](https://github.com/spbmolot/MDHAPS-CMS/releases) and verify its checksum before extraction. Alternatively, clone the repository. Use a reviewed release tag for a server. Run the following commands from the repository root or the extracted directory containing `package.json`. Never unpack a new version over a running site.
 
 ```sh
-git clone --branch v1.2.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

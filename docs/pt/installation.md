@@ -7,7 +7,7 @@ Para desenvolver em uma estação de trabalho, use o inicializador local. Ele es
 Baixe uma [versão](https://github.com/spbmolot/MDHAPS-CMS/releases) e verifique a soma de verificação antes de extrair o arquivo. Outra opção é clonar o repositório. No servidor, use uma tag de versão revisada. Execute os comandos a seguir na raiz do repositório ou na pasta extraída que contém `package.json`. Nunca extraia uma nova versão sobre um site em execução.
 
 ```sh
-git clone --branch v1.2.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

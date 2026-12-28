@@ -8,18 +8,18 @@
 
 [Руководство](docs/ru/README.md) · [Установка на сервер](docs/ru/production.md) · [Архивы выпусков](docs/ru/releases.md) · [Сторонние компоненты](THIRD_PARTY_NOTICES.md)
 
-## Скачать MDHAPS 1.2.0
+## Скачать MDHAPS 1.3.0
 
-[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0.tar.gz) · [Автономное руководство на десяти языках](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0-docs.zip) · [Контрольные суммы и описание выпуска](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.2.0)
+[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0.tar.gz) · [Автономное руководство на десяти языках](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0-docs.zip) · [Контрольные суммы и описание выпуска](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0)
 
 В архивах для Windows и Linux одинаковые исходники и сценарии установки. Перед распаковкой [проверьте скачанный архив](docs/ru/releases.md). Для установки нужен интернет. Чтобы читать руководство без подключения к сети, распакуйте весь архив документации и откройте `index.html`.
 
 ## Локальный запуск
 
-Для локальной разработки подготовьте Node.js 24.24.0, pnpm 8.15.0, Python 3.12 и Docker с Compose для Redis. На Windows откройте PowerShell в каталоге с заглавной буквой диска. Если у вас архив с исходниками, распакуйте его, перейдите в каталог `mdhaps-1.2.0` и пропустите первые две команды.
+Для локальной разработки подготовьте Node.js 24.24.0, pnpm 8.15.0, Python 3.12 и Docker с Compose для Redis. На Windows откройте PowerShell в каталоге с заглавной буквой диска. Если у вас архив с исходниками, распакуйте его, перейдите в каталог `mdhaps-1.3.0` и пропустите первые две команды.
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -39,7 +39,7 @@ node start.js
 ## С чего начать
 
 - [Опубликуйте первую страницу](docs/ru/first-site.md) или выберите готовый комплект в [визуальном редакторе](docs/ru/visual-editor.md). Каждый комплект создаёт три черновика. Вложите секции в контейнеры, настройте колонки для телефонов и планшетов и посмотрите, как будут выглядеть общие стили, прежде чем применять их ко всему сайту.
-- [Перенесите записи и страницы](docs/ru/transfer.md) из WordPress, Ghost, Drupal или Joomla. Попробуйте [пример выгрузки](examples/migration/README.md), устраните конфликты адресов и проверьте черновики перед публикацией. При повторном запуске мастер распознает уже перенесённые материалы.
+- [Перенесите записи и страницы](docs/ru/transfer.md) с сайта WordPress или из открытой ленты RSS, Atom или JSON Feed после подтверждения доступа к сайту. Также можно загрузить [файлы экспорта](examples/migration/README.md) из WordPress, Ghost, Drupal и Joomla. Проверьте изображения в закрытом предпросмотре, устраните конфликты адресов и создайте черновики для публикации.
 - Подключите [формы](docs/ru/forms.md), [поиск](docs/ru/search.md) и [аналитику](docs/ru/analytics.md). Для поиска нужен Meilisearch, для аналитики — ClickHouse.
 - Проверьте [переводы](docs/ru/translations.md), [ссылки и SEO](docs/ru/seo.md) и настройте [клиентские сайты](docs/ru/fleet.md).
 - Подключите [клиент через API](docs/ru/api.md), создайте [тему](docs/ru/themes.md) и добавьте [плагины](docs/ru/plugins.md).
@@ -59,7 +59,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Перед обновлением действующего сайта [создайте копию и проверьте восстановление](docs/ru/recovery.md). MDHAPS `1.2.0` обновляет схему базы с ревизии `027` до `028`, чтобы вести учёт перенесённых черновиков. Обновите API, админку и тему вместе. Чтобы включить контейнеры для существующих страниц, откройте настройки типа `page`, нажмите **Добавить недостающие секции**, проверьте изменения и сохраните схему.
+Перед обновлением действующего сайта [создайте копию и проверьте восстановление](docs/ru/recovery.md). Обновите API, зависимости Python (включая `dnspython`) и админку вместе. В MDHAPS 1.3.0 сохраняется ревизия базы данных `028` из версии 1.2.0. Для более ранних установок примените пропущенные миграции штатным обновлением. Клиенты API переноса должны передавать `rights: true` при предпросмотре и импорте, а при импорте ещё и `confirm: true`. [Руководство по переносу](docs/ru/transfer.md) описывает необходимые права, настройку Redis и изменения командной строки WordPress.
 
 ## Участие и лицензия
 

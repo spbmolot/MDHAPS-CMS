@@ -7,7 +7,7 @@
 下载[发行包](https://github.com/spbmolot/MDHAPS-CMS/releases)并在解压前核对校验和，或克隆仓库。服务器请使用经过审核的发行标签。在仓库根目录或解压后包含 `package.json` 的目录执行以下命令。切勿将新版直接解压到正在运行的站点上。
 
 ```sh
-git clone --branch v1.2.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

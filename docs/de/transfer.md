@@ -1,8 +1,54 @@
 # Import und Testumgebung
 
+[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
+
+Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `028` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
+
+## Wer Inhalte übertragen darf
+
+Übertragen Sie Ihre eigene Website oder handeln Sie im Auftrag des Betreibers. Vereinbaren Sie mit dem Auftraggeber Quellen, Ziel, Inhalte, Bilder und Aufbewahrungsdauer. Die Domainprüfung belegt die technische Kontrolle. Prüfen Sie die Zustimmung der Urheber und die Lizenzbedingungen gesondert. Umgehen Sie keine Anmeldungen, CAPTCHAs, Zugriffsbeschränkungen oder Verbote automatisierter Downloads.
+
+Bestätigen Sie Ihre Befugnis nur, wenn folgende Aussage zutrifft.
+
+> Ich darf die ausgewählten Inhalte und Bilder übertragen und die darin enthaltenen personenbezogenen Daten verarbeiten. Ich habe die Nutzungsbedingungen der Quelle und den Umfang meines Auftrags geprüft.
+
+Die Übertragung läuft auf Ihrer MDHAPS-Installation. Speichern Sie Exporte und Berichte außerhalb von Git und öffentlichen Verzeichnissen. Entfernen Sie Passwörter, Schlüssel, Zahlungsdaten, Kundenlisten und unnötige personenbezogene Daten. Prüfen Sie auch Bildunterschriften und Metadaten. Beschränken Sie den Zugriff auf die Beteiligten. Löschen Sie Kopien, sobald sie nicht mehr benötigt werden.
+
+## Übertragung per Domain
+
+Geben Sie `example.org` oder die vollständige Installationsadresse wie `https://example.org/blog` ein. Bestätigen Sie Ihre Befugnis und wählen Sie eine Prüfmethode. Kopieren Sie die Werte aus dem Assistenten genau. In der Tabelle steht `<base>` für die Installationsadresse, `<host>` für den Hostnamen und `<token>` für den ausgegebenen Code. Sie haben 15 Minuten und fünf Versuche. Warten Sie vor dem nächsten Versuch, bis DNS oder der Website-Cache aktualisiert sind.
+
+| Methode | Schritte auf der Quellseite |
+| --- | --- |
+| `dns` | Legen Sie für `_mdhaps.<host>` einen TXT-Eintrag mit dem Wert `mdhaps-site-verification=<token>` an. |
+| `file` | Legen Sie eine Textdatei mit genau dem Namen und Inhalt aus dem Assistenten in `<base>/.well-known/` ab. |
+| `meta` | Fügen Sie `<meta name="mdhaps-site-verification" content="<token>">` in den `<head>` der Startseite der Installation ein. |
+| `wordpress` | Laden Sie `mdhaps-ownership.php` im Assistenten herunter, legen Sie die Datei in `wp-content/plugins/` ab und aktivieren Sie das Plugin. Geben Sie den Code unter Einstellungen → MDHAPS ein. Prüfen Sie `<base>/wp-json/mdhaps/v1/ownership`. |
+| `api` | Liefern Sie unter `<base>/.well-known/mdhaps-verification.json` die Antwort `{"proof":"<token>"}` aus. |
+
+Starten Sie die Prüfung. Bis zur Bestätigung fordert der Assistent nur den Nachweis der Kontrolle an. Fordern Sie bei Ablauf einen neuen Code an. Geben Sie weder Passwörter noch API-Schlüssel oder DNS-Zugänge weiter. Hinterlegen Sie nur einen Code, den Sie selbst für diese Installation angefordert haben.
+
+Liefern Sie die Datei als `text/plain` und die API-Antwort als `application/json` aus. Geben Sie in MDHAPS Ownership nur den Code ein und klicken Sie auf `Publish for 15 minutes`. Zum Widerruf klicken Sie auf `Revoke` oder deaktivieren das Plugin. Starten Sie den Scan binnen 15 Minuten nach Erhalt des Codes. Vor dem Download prüft der Assistent die Kontrolle erneut. Der gesamte Feed muss auch bei kleinerer Auswahl in 8 MiB und 1.000 Einträge passen.
+
+Prüfen Sie nach der Bestätigung die erkannte Quelle. Wählen Sie ein Limit von 1 bis 1.000 öffentlichen WordPress-Beiträgen und -Seiten oder einen einzelnen öffentlichen RSS-, Atom- oder JSON-Feed. Geben Sie für den Feed den Pfad innerhalb der Installation ab der Domainwurzel an, etwa `/blog/feed/`, ohne Abfrageparameter oder Fragment. Nur bei WordPress werden Bilder auf Wunsch automatisch geladen. Wenn die Erkennung scheitert, prüfen Sie den Pfad oder laden Sie einen autorisierten Export manuell hoch. Warten Sie, bis der Scan abgeschlossen ist, entfernen Sie den Prüfwert und deaktivieren Sie das temporäre Plugin.
+
+Der Assistent nutzt öffentliches HTTPS auf Port 443, prüft Adressen, sperrt interne Netze, Anmeldungen und Weiterleitungen und beachtet `robots.txt`. Pro Host ist eine Anfrage pro Sekunde erlaubt, insgesamt bis zu 240 Anfragen in fünf Minuten. Verkleinern Sie bei Überschreitung die Auswahl. Untersagt die Website Downloads, bitten Sie den Betreiber um einen Export.
+
+## Temporäre Kopien
+
+Redis hält pro Konto einen privaten Arbeitsbereich für 30 Minuten ab der Domainprüfung oder der Erstellung beim Dateiimport vor. Ein neuer Bereich ersetzt den vorherigen. Bei Abbruch oder Ablauf wird die temporäre Kopie gelöscht. Bereits erstellte Entwürfe und Medien bleiben erhalten. Beschränken Sie den Redis-Zugriff auf Ihrem Server. Snapshots und Sicherungen können Daten länger enthalten. Legen Sie auch hierfür Aufbewahrungsfristen fest.
+
+Der Bereich fasst bis zu 100 private Bilder mit insgesamt 32 MiB, je höchstens 8 MiB und 25 MP. Der Assistent akzeptiert statische JPEG-, PNG-, WebP- und GIF-Dateien und entfernt Metadaten.
+
+Das Prüfprotokoll erfasst Methode, Host, Vorgangs-ID, Ereignisse und Zähler. Prüfcodes und Beitragstexte bleiben außen vor. Beschränken Sie den Zugriff auf das Protokoll und die Proxy-Protokolle.
+
 ## Export vorbereiten
 
-Sichern Sie die Website und führen Sie `init_db.py` für die Migration `028` aus. Öffnen Sie `/transfer` mit `content:write`. Für den gesamten Upload in UTF-8 gelten maximal 8 MiB, 1.000 Quelldatensätze einschließlich übersprungener Zeilen und 120.000 Zeichen pro Feld. Teilen Sie größere Exporte nach Datum oder API-Seite auf. Die bisherige API ohne `migration: true` erlaubt 2 MiB und 200 Datensätze.
+Bestätigen Sie bei lokalen Dateien Ihre Berechtigung vor der Vorschau. Die API verlangt für `/api/transfer/preview` und `/api/transfer/apply` auch bei älteren Clients `rights: true`. Senden Sie `confirm: true` nur zum Speichern der geprüften Auswahl. Beispiele finden Sie in `examples/migration/README.md`.
+
+Für den gesamten Upload in UTF-8 gelten maximal 8 MiB, 1.000 Quelldatensätze einschließlich übersprungener Zeilen und 120.000 Zeichen pro Feld. Teilen Sie größere Exporte nach Datum oder API-Seite auf. Die bisherige API ohne `migration: true` erlaubt 2 MiB und 200 Datensätze.
+
+Die Serverinstallationsskripte setzen in Nginx und IIS eine Grenze von 12 MiB für den gesamten Anfragekörper. Beim Hochladen lokaler Dateien erhöht die Maskierung von Anführungszeichen und Zeilenumbrüchen in JSON den Umfang. Lehnt der Server die Anfrage wegen ihrer Größe ab, teilen Sie den Export in kleinere Teile, auch wenn die Datei höchstens 8 MiB groß ist.
 
 Exportieren Sie nur Inhalte, die Sie weitergeben dürfen. Entfernen Sie vor dem Hochladen Geheimnisse und persönliche Daten. Der Assistent erkennt das Format an der Struktur und überspringt erkannte private, passwortgeschützte und systeminterne Einträge. Vermeiden Sie gemischte Formate, DTDs und Entitätsdeklarationen in XML. Neue Beispiele finden Sie in `examples/migration/`.
 
@@ -31,8 +77,10 @@ page,services,Services,What we do,
 Starten Sie den Befehl in `core/api` und ersetzen Sie die Beispieladresse durch die öffentliche Basisadresse der Website. Unterstützt werden öffentliche Beiträge und Seiten ohne Passwort über HTTPS auf Port 443. Anmeldungen, Proxys und Weiterleitungen werden nicht unterstützt.
 
 ```sh
-python -m scripts.export_wordpress https://example.org/blog --output ./wp-export --media
+python -m scripts.export_wordpress https://example.org/blog --output ../../../wp-export --media --confirm-rights --verify file
 ```
+
+Jeder Aufruf, auch mit `--resume`, erfordert `--confirm-rights` und `--verify`. Wählen Sie eine der fünf Methoden oben. Hinterlegen Sie den neuen Code wie angezeigt und drücken Sie innerhalb von 15 Minuten die Eingabetaste. Entfernen Sie den Code nach dem Export. Speichern Sie die Daten in einem privaten Ordner außerhalb von Git und dem Webstammverzeichnis. Bei längeren Exporten prüft das Werkzeug den Code und `robots.txt` alle fünf Minuten erneut. Für Exporte über 15 Minuten eignet sich eine Methode, bei der der Code länger verfügbar bleibt, etwa eine Datei.
 
 Wiederholen Sie bei einer Unterbrechung den Befehl mit `--resume`. Verwenden Sie für andere Filter oder Daten einen neuen Ordner. Wählen Sie `--types posts pages`, einen UTC-Zeitraum wie `--after 2024-01-01 --before 2025-01-01` oder eine Grenze wie `--limit 500`. Weitere Optionen bietet `--help`. Wählen Sie für die Inhalte eine oder mehrere Dateien `part-*.json` aus demselben Exportlauf. Der Assistent führt sie nach Nummern zusammen. Die gesamte Auswahl darf 8 MiB und 1.000 Einträge nicht überschreiten.
 
@@ -43,11 +91,17 @@ Mit `--media` kann das Werkzeug JPEG-, PNG-, WebP- und GIF-Bilder aus `wp-conten
 1. Prüfen Sie bereinigtes HTML, Warnungen und Pflichtfelder. Titel und Inhalt dürfen nicht leer sein. Skripte, nicht unterstützte Auszeichnungen und unsichere Links werden entfernt.
 2. Prüfen Sie die Umschrift kyrillischer Zeichen und reservierte Adressen. Wählen Sie bei Konflikten einen freien Namen. Der Assistent überschreibt keine vorhandenen Inhalte.
 3. Bereits importierte Inhalte werden auch nach Umbenennungen übersprungen. Bei WordPress-Exporten über WXR und CLI bilden die Website-Adresse und die Datensatz-ID einen stabilen Schlüssel, sofern beide vorliegen. Andernfalls dient die alte absolute URL oder bei fehlender URL ein Fingerabdruck zum Abgleich. Vergleichen Sie mit `changed` markierte Versionen manuell.
-4. Um zugeordnete Bilder zu kopieren, wählen Sie den gesamten Exportordner separat aus und bestätigen Sie den Upload mit `media:write:own`. Der Server ruft keine externen URLs ab. Bei Abbruch bleiben hochgeladene Dateien in der gemeinsamen Mediathek.
+4. Für Bilder benötigen Sie `media:write:own`. Wählen Sie beim Dateiimport den ganzen Exportordner separat aus. Prüfen Sie die zugeordneten Bilder, bevor Sie die Erstellung der Entwürfe bestätigen. Bilder in der Mediathek sind per URL öffentlich erreichbar, auch wenn der Text noch ein Entwurf ist.
 5. Importieren Sie die ausgewählten Entwürfe in Gruppen von 50. Wiederholen Sie die Vorschau bei Änderungen am Ziel. Für Default werden URL-Verweise auf ausgewählte und bereits importierte Inhalte für Beiträge auf `/blog/slug` und für Seiten auf `/slug` umgestellt. Prüfen Sie andere Links manuell.
 6. Laden Sie den URL-Bericht als CSV oder JSON herunter. Prüfen und veröffentlichen Sie die Entwürfe separat, bevor Sie Weiterleitungen einrichten. Prüfen Sie eigene Themes und Studio gesondert. Studio erfordert `blocks` für Seiten und hat keinen Blog.
 
-Planen Sie Dateien, Benutzer, Themes, Kommentare, Übersetzungen und Einstellungen separat ein. Sie werden nicht automatisch übertragen.
+Planen Sie die Übernahme weiterer Dateien, Konten, Themes, Plugins, Kommentare, Übersetzungsverknüpfungen und Einstellungen separat.
+
+## Widerruf und Meldungen von Rechteinhabern
+
+Wenden Sie sich als Rechteinhaber vertraulich an den Betreiber der Zielwebsite. Nennen Sie die URLs von Original und Kopie, die betroffenen Inhalte, Ihre Berechtigung, die gewünschte Maßnahme und einen sicheren Rückkanal. Veröffentlichen Sie keine persönlichen Dokumente oder Passwörter in öffentlichen Diskussionen.
+
+Geben Sie als Betreiber eine Kontaktmöglichkeit an. Stoppen Sie den Import, löschen Sie die temporäre Kopie, bitten Sie die Administration der Quelle um Entfernung des Codes und entziehen Sie gegebenenfalls den Zugriff. Beschränken Sie während der Prüfung den Zugriff auf betroffene Seiten, Bilder und zwischengespeicherte Kopien. Prüfen Sie Auftrag, Lizenzen und relevante Protokolle. Dokumentieren Sie das Ergebnis, korrigieren oder entfernen Sie betroffene Kopien und antworten Sie vertraulich. Das Entfernen des Codes allein macht den Import nicht rückgängig.
 
 ## Ausgewählte Änderungen vorbereiten
 

@@ -11,7 +11,7 @@ O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com 
 Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Se tiver um pacote de código-fonte, extraia-o e pule os dois primeiros comandos.
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Atualizar para o MDHAPS 1.2.0
+## Atualizar para o MDHAPS 1.3.0
 
 Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). Ao [atualizar o servidor](production.md), use a API, o painel de administração e o tema ativo da mesma versão. Na atualização de `1.0.1` para `1.2.0`, o banco de dados passa da revisão `027` para a `028`. Uma nova tabela vincula os rascunhos às respectivas fontes. A reversão do esquema remove esses vínculos, mas mantém os rascunhos e os arquivos enviados.
+
+Na atualização de `1.2.0` para `1.3.0`, o banco de dados permanece na revisão `028`. Atualize as dependências da API a partir de `core/api/requirements.txt` para instalar `dnspython`. Se você usa um cliente de importação próprio, envie `rights: true` na prévia e na importação. Acrescente `confirm: true` ao criar os rascunhos após a revisão.
 
 Experimente um conjunto de páginas no [editor visual](visual-editor.md). Ao salvar os estilos globais, eles passam a valer imediatamente para todo o tema. O [assistente de importação](transfer.md) permite conferir os endereços e criar rascunhos para publicar separadamente.
 

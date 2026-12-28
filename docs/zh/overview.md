@@ -11,7 +11,7 @@
 使用 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 以及带 Compose 的 Docker 来运行 Redis。在 Windows 上，请在盘符大写的路径中打开 PowerShell。若已有源码包，请先解压并跳过前两条命令。
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## 升级到 MDHAPS 1.2.0
+## 升级到 MDHAPS 1.3.0
 
 更新已有站点前，请[备份站点并演练恢复](recovery.md)。[更新服务器](production.md)时，API、管理后台和当前主题应使用同一发行版。从 `1.0.1` 升级到 `1.2.0` 后，数据库修订号从 `027` 变为 `028`。新增的数据表记录了草稿与导入来源之间的对应关系。回退数据库结构会删除这些对应关系，但会保留草稿和已上传的文件。
+
+从 `1.2.0` 升级到 `1.3.0` 后，数据库修订号仍为 `028`。请根据 `core/api/requirements.txt` 更新 API 依赖项以安装 `dnspython`。如果使用自建的导入客户端，请在预览和导入时均发送 `rights: true`。审核完成后，创建草稿时还需发送 `confirm: true`。
 
 在[可视化编辑器](visual-editor.md)中试用成套页面模板。全局样式保存后立即应用到整个主题。使用[导入向导](transfer.md)核对网址并创建草稿，确认后再单独发布。
 
