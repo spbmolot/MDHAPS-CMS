@@ -1,0 +1,33 @@
+{
+  "slug": "json-ld",
+  "name": "JSON-LD",
+  "version": "1.0.0",
+  "description": "schema.org Article markup for a published post at /api/ext/json-ld/post/:slug",
+  "author": "MDHAPS",
+  "main": "index.js",
+  "settings": {
+    "type": "object",
+    "properties": {
+      "siteUrl": {
+        "type": "string",
+        "format": "uri",
+        "title": "Site URL",
+        "description": "Public site address, e.g. https://example.com"
+      },
+      "publisher": {
+        "type": "string",
+        "title": "Publisher",
+        "description": "Organization name for the publisher property; left empty: no publisher",
+        "maxLength": 200
+      },
+      "defaultLocale": {
+        "type": "string",
+        "title": "Default language",
+        "description": "Language served without a URL prefix, e.g. en",
+        "default": "en",
+        "maxLength": 2
+      }
+    },
+    "required": ["siteUrl"]
+  }
+}

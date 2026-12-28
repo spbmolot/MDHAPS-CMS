@@ -47,6 +47,7 @@ curl -fsS http://127.0.0.1:8020/api/ext/reading-time/estimate \
 | `ai-assistant`      | JavaScript | コンテンツエディター、翻訳エディター、メディアライブラリ | Ollama または OpenAI 互換 API を使って、翻訳、書き換え、SEO と Open Graph のテキスト、画像の説明を提案します。結果は人が確認して保存します。 |
 | `brand-dictionary`  | JavaScript | コンテンツエディター                                     | 下書きを変更せずに、推奨されるブランド用語と本文を照合します。                                                                               |
 | `image-palette`     | JavaScript | メディアライブラリ                                       | 画像で最も多い 2 色を見つけ、HEX コードとしてコピーします。                                                                                  |
+| `json-ld`           | JavaScript | `GET /api/ext/json-ld/post/:slug`                        | 公開済みの投稿 1 件について、schema.org Article のマークアップ（見出し、日付、著者、画像）を JSON-LD で配信します。                          |
 | `markdown-export`   | Python     | コンテンツエディター                                     | 変更を保存せずに、現在の記事を Markdown でダウンロードします。                                                                               |
 | `photo-redaction`   | JavaScript | メディアライブラリ                                       | 新しい PNG コピー上で、選択した領域を不透明な黒い長方形で覆います。                                                                          |
 | `photo-studio`      | JavaScript | メディアライブラリ                                       | メディアライブラリに 16:9 のカバー、正方形のサムネイル、WebP コピーを作成します。                                                            |
