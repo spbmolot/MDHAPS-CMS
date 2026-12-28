@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { loadPlugins } from '../src/loader';
 import { PluginRunner } from '../src/runner';
 
+// Each of the eight requests starts a Python process. The route limit still applies to each one.
 it('exports editor HTML, including nested lists, and rejects empty or invalid articles', async () => {
   const loaded = await loadPlugins(path.resolve(__dirname, '../../../examples/plugins'));
   const runner = new PluginRunner(loaded, {
@@ -41,4 +42,4 @@ it('exports editor HTML, including nested lists, and rejects empty or invalid ar
   for (const value of [null, '<p></p>', 'x'.repeat(500001), '<div>'.repeat(70)]) {
     expect((await download(value)).status).toBe(400);
   }
-});
+}, 20000);
