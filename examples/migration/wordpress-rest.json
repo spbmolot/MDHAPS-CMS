@@ -1,0 +1,38 @@
+[
+  {
+    "id": 184,
+    "slug": "reading-corner",
+    "type": "post",
+    "status": "publish",
+    "link": "https://archive.example.org/2025/reading-corner/",
+    "title": {
+      "rendered": "Книги &amp; свет"
+    },
+    "content": {
+      "rendered": "<p>Новый читальный уголок открыли у большого окна.</p>",
+      "protected": false
+    },
+    "excerpt": {
+      "rendered": "<p>Что изменилось в библиотеке.</p>",
+      "protected": false
+    }
+  },
+  {
+    "id": 196,
+    "slug": "library-access",
+    "type": "page",
+    "status": "publish",
+    "link": "https://archive.example.org/library-access/",
+    "title": {
+      "rendered": "Library access"
+    },
+    "content": {
+      "rendered": "<p>The accessible entrance is on Maple Street, next to the courtyard gate.</p>",
+      "protected": false
+    },
+    "excerpt": {
+      "rendered": "",
+      "protected": false
+    }
+  }
+]

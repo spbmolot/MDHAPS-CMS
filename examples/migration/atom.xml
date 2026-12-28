@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="de">
+  <title>Werkstattnotizen</title>
+  <id>https://archive.example.org/notes</id>
+  <updated>2025-04-13T16:00:00Z</updated>
+  <author><name>Redaktion</name></author>
+  <entry>
+    <title>Ein Platz am Fenster</title>
+    <id>urn:uuid:be97a676-f472-43f1-9012-d106a9471ae5</id>
+    <updated>2025-04-13T16:00:00Z</updated>
+    <link rel="alternate" href="https://archive.example.org/notes/fensterplatz"/>
+    <content type="html">&lt;p&gt;Die neue Bank ist aus dem Holz der alten Tür gebaut.&lt;/p&gt;</content>
+  </entry>
+</feed>

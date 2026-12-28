@@ -9,6 +9,19 @@ from app.core.datetimes import utc_now
 from app.db.base import Base, JSONType, UUIDMixin
 
 
+class ImportedSource(Base):
+    """Private source identities survive editing and renaming a migrated draft."""
+
+    __tablename__ = "imported_sources"
+
+    source_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    content_id: Mapped[str] = mapped_column(
+        ForeignKey("content.id", ondelete="CASCADE"), index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
 class ContentSandbox(Base, UUIDMixin):
     __tablename__ = "content_sandboxes"
 

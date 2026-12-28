@@ -12,6 +12,8 @@ from xml.etree import ElementTree
 
 from fastapi import HTTPException
 
+from app.services.cms_sources import restricted
+
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 200
 MAX_FIELD = 120_000
@@ -38,14 +40,14 @@ HIDDEN = {"script", "style", "iframe", "object", "svg", "template", "noscript"}
 
 
 class Article(HTMLParser):
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.html = []
-        self.text = []
-        self.hidden = []
-        self.tags = []
+        self.html: list[str] = []
+        self.text: list[str] = []
+        self.hidden: list[str] = []
+        self.tags: list[str] = []
 
-    def handle_starttag(self, tag, attrs):
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in HIDDEN:
             self.hidden.append(tag)
         elif not self.hidden and tag in ALLOWED and len(self.tags) < 48:
@@ -53,7 +55,7 @@ class Article(HTMLParser):
             if tag != "br":
                 self.tags.append(tag)
 
-    def handle_endtag(self, tag):
+    def handle_endtag(self, tag: str) -> None:
         if self.hidden:
             if self.hidden[-1] == tag:
                 self.hidden.pop()
@@ -64,12 +66,12 @@ class Article(HTMLParser):
                 if close == tag:
                     break
 
-    def handle_data(self, data):
+    def handle_data(self, data: str) -> None:
         if not self.hidden:
             self.html.append(escape(data, quote=False))
             self.text.append(data)
 
-    def render(self, raw):
+    def render(self, raw: str) -> str:
         self.feed(raw)
         self.close()
         if self.tags:
@@ -114,6 +116,12 @@ def _wxr(source: str):
         yield {
             "type": kind or "",
             "slug": item.findtext(version + "post_name") or "",
+            "url": item.findtext("link") or "",
+            "source_status": status,
+            "source_id": item.findtext(version + "post_id") or "",
+            "source_site": channel.findtext(version + "base_blog_url")
+            or channel.findtext("link")
+            or "",
             "title": item.findtext("title") or "",
             "body": item.findtext("{http://purl.org/rss/1.0/modules/content/}encoded") or "",
             "excerpt": item.findtext(version[:-1] + "excerpt/}encoded") or "",
@@ -158,11 +166,13 @@ def _candidate(item: object, index: int) -> dict:
     if not item:
         return {"index": index, "issue": "skipped"}
     kind = item.get("type") or item.get("content_type_id") or "post"
-    if kind not in ("post", "page") or item.get("status") in ("private", "trash", "auto-draft"):
+    if kind not in ("post", "page") or restricted(item):
         return {"index": index, "issue": "skipped"}
     fields = item.get("fields", item)
     if not isinstance(fields, dict):
         return rejected
+    if fields is not item and restricted(fields):
+        return {"index": index, "issue": "skipped"}
     title = fields.get("title")
     body = fields.get("body", fields.get("content"))
     excerpt = fields.get("excerpt", "")

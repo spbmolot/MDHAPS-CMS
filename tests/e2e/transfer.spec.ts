@@ -21,7 +21,9 @@ test('import a draft, edit an isolated copy and transfer only approved fields', 
     buffer: Buffer.from('type,slug,title,body\npost,' + slug + ',Original title,Initial text'),
   });
   await expect(testId('transfer-plan')).toContainText('Original title');
-  await testId('transfer-row-0').locator('summary').click();
+  await expect(testId('transfer-filter-ready')).toContainText('1');
+  await expect(testId('transfer-apply')).toBeEnabled();
+  await testId('transfer-row-0').locator('summary').first().click();
   await expect(testId('transfer-preview')).toContainText('Initial text');
   expect((await request.get(url, { headers })).status()).toBe(404);
   await testId('transfer-apply').click();

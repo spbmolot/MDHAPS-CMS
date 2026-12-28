@@ -2,25 +2,29 @@
 
 import json
 from copy import deepcopy
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import delete, func, select, true
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import ColumnElement
 from starlette.concurrency import run_in_threadpool
 
 from app.api import content
 from app.api.editorial import CLOSED
 from app.config import get_settings
 from app.core.datetimes import utc_now
-from app.db.core_models import Content
-from app.db.models.content_transfer import ContentSandbox, SandboxEntry
+from app.db.core_models import Content, Media
+from app.db.models.content_transfer import ContentSandbox, ImportedSource, SandboxEntry
 from app.db.models.editorial import EditorialRevision
+from app.db.models.media_library import MediaFingerprint
 from app.db.session import get_session
 from app.security.auth import TokenData, bearer_token, require_human_user, require_permission
+from app.services import cms_sources
 from app.services.audit import record_audit, request_ip
+from app.services.cms_migration import LIMIT, MAX_IMAGES, MAX_RECORDS, prepare_migration
 from app.services.content_import import MAX_BYTES, MAX_ROWS, parse_export
 from app.services.content_types import ensure_content_types_initialized, validate_content_fields
 from app.services.editor_search import title_match
@@ -40,30 +44,75 @@ class StrictInput(BaseModel):
 
 
 class Pick(StrictInput):
-    index: int = Field(ge=0, lt=MAX_ROWS, strict=True)
+    index: int = Field(ge=0, lt=MAX_RECORDS, strict=True)
     slug: str = Field(min_length=1, max_length=255)
+
+
+SourceFormat = Literal[
+    "wxr", "csv", "json", "auto", "ghost", "drupal", "joomla", "wp_rest", "jsonfeed", "rss", "atom"
+]
 
 
 class ImportFile(StrictInput):
     data: str
-    format: Literal["wxr", "csv", "json", "auto"] = "auto"
-    selection: list[Pick] = Field(default_factory=list, max_length=MAX_ROWS)
+    format: SourceFormat = "auto"
+    migration: bool = Field(False, strict=True)
+    selection: list[Pick] = Field(default_factory=list, max_length=MAX_RECORDS)
+    plan: list[Pick] = Field(default_factory=list, max_length=MAX_RECORDS)
+    media: dict[str, str] = Field(default_factory=dict, max_length=MAX_IMAGES)
+
+
+class MediaLookup(StrictInput):
+    digests: list[Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]] = Field(max_length=MAX_IMAGES)
+
+
+@router.post("/transfer/media-lookup")
+async def migration_media_lookup(
+    body: MediaLookup, session: Session, user: Editor
+) -> dict[str, Any]:
+    """Reuse byte-identical local originals, with the same access as the media browser."""
+    if not user.can("media:write:own"):
+        raise HTTPException(403, "forbidden")
+    query = (
+        select(MediaFingerprint.digest, Media.url)
+        .join(Media, Media.id == MediaFingerprint.media_id)
+        .where(
+            MediaFingerprint.digest.in_(body.digests),
+            Media.mime_type.in_(("image/jpeg", "image/png", "image/webp", "image/gif")),
+            Media.url.startswith("/uploads/"),
+        )
+        .order_by(Media.created_at, Media.id)
+    )
+    if not user.can("media:read"):
+        query = query.where(Media.uploaded_by == user.user_id)
+    return {"items": {row.digest: row.url for row in await session.execute(query)}}
 
 
 async def _export(request: Request) -> ImportFile:
     # The JSON envelope can include escaped quotes and newlines in a UTF-8 file.
     body = bytearray()
     async for chunk in request.stream():
-        if len(body) + len(chunk) > 2 * MAX_BYTES + 128_000:
+        if len(body) + len(chunk) > 2 * LIMIT + 3 * 1024 * 1024:
             raise HTTPException(413, "too_large")
         body.extend(chunk)
     try:
-        return ImportFile.model_validate_json(body)
-    except ValidationError as exc:
+        source = await run_in_threadpool(ImportFile.model_validate_json, body)
+        if not source.migration:
+            if len(source.data.encode()) > MAX_BYTES:
+                raise HTTPException(413, "too_large")
+            if source.media or source.plan or len(source.selection) > MAX_ROWS:
+                raise HTTPException(422, "invalid_selection")
+            if source.format == "auto":
+                source.format = cast(
+                    SourceFormat, await run_in_threadpool(cms_sources.detect, source.data)
+                )
+            source.migration = source.format not in ("csv", "json", "wxr")
+        return source
+    except (ValueError, RecursionError) as exc:
         raise HTTPException(422, "invalid_export") from exc
 
 
-async def _prepare(session: AsyncSession, source: ImportFile):
+async def _prepare(session: AsyncSession, source: ImportFile) -> tuple[str, list[dict[str, Any]]]:
     kind, items = await run_in_threadpool(parse_export, source.data, source.format)
     definitions = {
         name: await content.content_type_definition(session, get_settings(), name)
@@ -79,8 +128,16 @@ async def _prepare(session: AsyncSession, source: ImportFile):
 
 
 @router.post("/transfer/preview")
-async def preview_transfer(request: Request, session: Session, user: Editor):
-    kind, items = await _prepare(session, await _export(request))
+async def preview_transfer(request: Request, session: Session, user: Editor) -> dict[str, Any]:
+    source = await _export(request)
+    if source.media and not user.can("media:read"):
+        raise HTTPException(403, "forbidden")
+    if source.migration:
+        kind, theme, converted = await prepare_migration(
+            session, source.data, source.format, source.plan, source.media
+        )
+        return {"format": kind, "theme": theme, "items": [c.row for c in converted]}
+    kind, items = await _prepare(session, source)
     candidates = [item for item in items if "issue" not in item]
     occupied = {
         (row.content_type_id, row.slug)
@@ -102,12 +159,16 @@ async def preview_transfer(request: Request, session: Session, user: Editor):
 @router.post("/transfer/apply", status_code=201)
 async def apply_transfer(
     request: Request, background: BackgroundTasks, session: Session, user: Editor, token: Token
-):
+) -> dict[str, Any]:
     source = await _export(request)
     if not source.selection or len({row.index for row in source.selection}) != len(
         source.selection
     ):
         raise HTTPException(422, "invalid_selection")
+    if source.media and not user.can("media:read"):
+        raise HTTPException(403, "forbidden")
+    if source.migration:
+        return await _apply_migration(source, request, background, session, user, token)
     kind, items = await _prepare(session, source)
     # Treat the selection as untrusted. Rebuild every draft, ignoring source status and metadata.
     drafts = {}
@@ -119,7 +180,7 @@ async def apply_transfer(
         if key in drafts:
             raise HTTPException(409, "duplicate")
         try:
-            drafts[key] = ContentCreate(slug=row.slug, fields=item["fields"])
+            drafts[key] = ContentCreate.model_validate({"slug": row.slug, "fields": item["fields"]})
         except ValidationError as exc:
             raise HTTPException(422, "invalid_slug") from exc
 
@@ -153,6 +214,78 @@ async def apply_transfer(
     return {"items": imported}
 
 
+async def _apply_migration(
+    source: ImportFile,
+    request: Request,
+    background: BackgroundTasks,
+    session: AsyncSession,
+    user: TokenData,
+    token: str | None,
+) -> dict[str, Any]:
+    kind, theme, candidates = await prepare_migration(
+        session,
+        source.data,
+        source.format,
+        source.plan or source.selection,
+        source.media,
+        source.selection,
+    )
+    created = []
+    try:
+        # A deleted destination releases its receipt, even on older SQLite databases
+        # where foreign-key cascades were disabled. A live receipt is never replaced.
+        await session.execute(
+            delete(ImportedSource)
+            .where(
+                ImportedSource.source_key.in_(
+                    [key for r in source.selection for key in candidates[r.index].keys]
+                ),
+                ~select(Content.id).where(Content.id == ImportedSource.content_id).exists(),
+            )
+            .execution_options(synchronize_session=False)
+        )
+        for pick in source.selection:
+            candidate = candidates[pick.index]
+            row = candidate.row
+            saved = await content.create_content(
+                row["type"],
+                ContentCreate.model_validate({"slug": pick.slug, "fields": row["fields"]}),
+                background,
+                request,
+                session,
+                get_settings(),
+                user,
+                token,
+            )
+            session.add_all(
+                ImportedSource(
+                    source_key=key, fingerprint=candidate.fingerprint, content_id=saved.id
+                )
+                for key in candidate.keys
+            )
+            await session.flush()
+            created.append(
+                {
+                    key: row[key]
+                    for key in ("type", "index", "slug", "source_url", "target_url", "warnings")
+                    if key in row
+                }
+                | {"id": saved.id}
+            )
+    except IntegrityError as exc:
+        raise HTTPException(409, "duplicate") from exc
+    record_audit(
+        session,
+        user,
+        "transfer.import",
+        "content",
+        None,
+        {"format": kind, "count": len(created), "migration": True},
+        ip=request_ip(request),
+    )
+    return {"format": kind, "theme": theme, "items": created}
+
+
 class CreateSandbox(StrictInput):
     name: str = Field(min_length=1, max_length=100)
     q: str | None = Field(default=None, max_length=200)
@@ -164,7 +297,7 @@ class CopyVersion(StrictInput):
 
 
 class SaveCopy(CopyVersion):
-    fields: dict
+    fields: dict[str, Any]
 
 
 class Selected(CopyVersion):
@@ -175,7 +308,7 @@ class ApplyCopies(StrictInput):
     entries: list[Selected] = Field(min_length=1, max_length=100)
 
 
-def _box(box: ContentSandbox) -> dict:
+def _box(box: ContentSandbox) -> dict[str, Any]:
     return {
         "id": box.id,
         "name": box.name,
@@ -191,7 +324,7 @@ async def _workspace(session: AsyncSession, box_id: str, *, lock: bool = False) 
     return box
 
 
-def _size(fields) -> int:
+def _size(fields: dict[str, Any]) -> int:
     try:
         raw = json.dumps(fields, ensure_ascii=False, allow_nan=False)
         if "\\u0000" in raw:
@@ -202,31 +335,34 @@ def _size(fields) -> int:
 
 
 @router.get("/sandbox")
-async def list_sandboxes(session: Session, user: Editor):
+async def list_sandboxes(session: Session, user: Editor) -> dict[str, Any]:
     result = await session.scalars(
         select(ContentSandbox).order_by(ContentSandbox.created_at.desc(), ContentSandbox.id)
     )
     return {"items": [_box(box) for box in result]}
 
 
-async def _source_filter(session: AsyncSession, q: str | None):
+async def _source_filter(session: AsyncSession, q: str | None) -> ColumnElement[bool]:
     if q is None:
         return true()
     if not q.strip():
         raise HTTPException(422, "empty_selection")
-    return await title_match(session, q.strip(), Content.fields["title"].as_string(), Content.slug)
+    return cast(
+        ColumnElement[bool],
+        await title_match(session, q.strip(), Content.fields["title"].as_string(), Content.slug),
+    )
 
 
 @router.get("/sandbox/count")
 async def count_sources(
     session: Session, user: Editor, q: str | None = Query(None, max_length=200)
-):
+) -> dict[str, Any]:
     query = select(func.count()).select_from(Content).where(await _source_filter(session, q))
     return {"count": await session.scalar(query)}
 
 
 @router.post("/sandbox", status_code=201)
-async def create_sandbox(body: CreateSandbox, session: Session, user: Editor):
+async def create_sandbox(body: CreateSandbox, session: Session, user: Editor) -> dict[str, Any]:
     name = body.name.strip()
     if not name or not name.isprintable():
         raise HTTPException(422, "invalid")
@@ -284,7 +420,7 @@ async def create_sandbox(body: CreateSandbox, session: Session, user: Editor):
 
 
 @router.delete("/sandbox/{box_id}", status_code=204, response_class=Response)
-async def remove_sandbox(box_id: str, session: Session, user: Editor):
+async def remove_sandbox(box_id: str, session: Session, user: Editor) -> Response:
     box = await _workspace(session, box_id, lock=True)
     if box.created_by != user.user_id and not user.can("content:publish"):
         raise HTTPException(403, "forbidden")
@@ -294,7 +430,7 @@ async def remove_sandbox(box_id: str, session: Session, user: Editor):
     return Response(status_code=204)
 
 
-def _active_revision():
+def _active_revision() -> ColumnElement[bool]:
     return (
         select(EditorialRevision.id)
         .where(EditorialRevision.content_id == Content.id, EditorialRevision.state.not_in(CLOSED))
@@ -304,7 +440,7 @@ def _active_revision():
 
 
 @router.get("/sandbox/{box_id}")
-async def sandbox_entries(box_id: str, session: Session, user: Editor):
+async def sandbox_entries(box_id: str, session: Session, user: Editor) -> dict[str, Any]:
     box = await _workspace(session, box_id)
     rows = await session.execute(
         select(
@@ -357,7 +493,9 @@ async def sandbox_entries(box_id: str, session: Session, user: Editor):
     }
 
 
-async def _entry(session: AsyncSession, box_id: str, entry_id: str, lock: int | None = None):
+async def _entry(
+    session: AsyncSession, box_id: str, entry_id: str, lock: int | None = None
+) -> SandboxEntry:
     query = select(SandboxEntry).where(
         SandboxEntry.id == entry_id,
         SandboxEntry.sandbox_id == box_id,
@@ -399,14 +537,14 @@ async def _original(session: AsyncSession, row: SandboxEntry) -> Content:
     return original
 
 
-async def _check_fields(session: AsyncSession, kind: str, fields: dict) -> dict:
+async def _check_fields(session: AsyncSession, kind: str, fields: dict[str, Any]) -> dict[str, Any]:
     if _size(fields) > MAX_BYTES:
         raise HTTPException(413, "too_large")
     definition = await content.content_type_definition(session, get_settings(), kind)
     return validate_fields_or_422(definition, fields)
 
 
-def _detail(row: SandboxEntry) -> dict:
+def _detail(row: SandboxEntry) -> dict[str, Any]:
     return {
         "id": row.id,
         "lock": row.lock,
@@ -417,12 +555,14 @@ def _detail(row: SandboxEntry) -> dict:
 
 
 @router.get("/sandbox/{box_id}/entries/{entry_id}")
-async def get_entry(box_id: str, entry_id: str, session: Session, user: Editor):
+async def get_entry(box_id: str, entry_id: str, session: Session, user: Editor) -> dict[str, Any]:
     return _detail(await _entry(session, box_id, entry_id))
 
 
 @router.put("/sandbox/{box_id}/entries/{entry_id}")
-async def save_copy(box_id: str, entry_id: str, body: SaveCopy, session: Session, user: Editor):
+async def save_copy(
+    box_id: str, entry_id: str, body: SaveCopy, session: Session, user: Editor
+) -> dict[str, Any]:
     await ensure_content_types_initialized(session, get_settings())
     row = await _entry(session, box_id, entry_id, body.lock)
     # The regular update API merges top-level keys. Keep the preview identical.
@@ -439,7 +579,7 @@ async def save_copy(box_id: str, entry_id: str, body: SaveCopy, session: Session
 @router.post("/sandbox/{box_id}/entries/{entry_id}/approve")
 async def approve_copy(
     box_id: str, entry_id: str, body: CopyVersion, session: Session, user: Publisher
-):
+) -> dict[str, Any]:
     await ensure_content_types_initialized(session, get_settings())
     row = await _entry(session, box_id, entry_id, body.lock)
     if row.state != "changed":
@@ -464,7 +604,7 @@ async def apply_copies(
     session: Session,
     user: Publisher,
     token: Token,
-):
+) -> dict[str, Any]:
     await ensure_content_types_initialized(session, get_settings())
     await _workspace(session, box_id, lock=True)
     selected = {item.id: item.lock for item in body.entries}
@@ -497,7 +637,9 @@ async def apply_copies(
         saved = await content.update_content(
             row.kind,
             row.slug,
-            ContentUpdate(fields=deepcopy(row.fields), expected_version=row.base_version),
+            ContentUpdate.model_validate(
+                {"fields": deepcopy(row.fields), "expected_version": row.base_version}
+            ),
             background,
             request,
             session,

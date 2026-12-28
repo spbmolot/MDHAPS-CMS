@@ -1,0 +1,48 @@
+{
+  "jsonapi": {
+    "version": "1.0"
+  },
+  "data": [
+    {
+      "type": "node--article",
+      "id": "c2ba21e8-25f2-482c-a94f-5000cd259b31",
+      "attributes": {
+        "drupal_internal__nid": 21,
+        "title": "Un jardin sur le toit",
+        "langcode": "fr",
+        "status": true,
+        "path": {
+          "alias": "/journal/jardin-sur-le-toit",
+          "pid": 14,
+          "langcode": "fr"
+        },
+        "body": {
+          "value": "En avril, les voisins ont planté du thym et de la menthe sur le toit.",
+          "processed": "<p>En avril, les voisins ont planté du thym et de la menthe sur le toit.</p>",
+          "format": "basic_html",
+          "summary": "Un espace partagé au-dessus de la ville."
+        }
+      }
+    },
+    {
+      "type": "node--page",
+      "id": "cecd23b5-d76c-422d-b318-f3eb15123157",
+      "attributes": {
+        "drupal_internal__nid": 34,
+        "title": "Путь к саду",
+        "langcode": "ru",
+        "status": true,
+        "path": {
+          "alias": "/garden/visit",
+          "pid": 27,
+          "langcode": "ru"
+        },
+        "body": {
+          "value": "Поднимитесь на четвёртый этаж. Вход со стороны внутреннего двора.",
+          "format": "plain_text",
+          "summary": ""
+        }
+      }
+    }
+  ]
+}

@@ -59,6 +59,7 @@ export default function Preview({ fields, page = false }: { fields: FieldValues;
       onEdit={readOnly}
       onMove={readOnly}
       labels={{
+        hidden: labels.hidden,
         empty: labels.empty,
         move: labels.move,
         edit: t('common.edit'),

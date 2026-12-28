@@ -79,7 +79,7 @@ def command(site: Path, args: list[str], *, cwd: Path | None = None,
 
 
 def check_index(site: Path, schema: str) -> None:
-    if schema in {"025", "026", "027"}:
+    if schema in {"025", "026", "027", "028"}:
         with closing(sqlite3.connect(site / "site.db")) as db:
             indexes = {row[1] for row in db.execute("PRAGMA index_list('content')")}
         assert ("ix_content_editor_order" in indexes) == (schema != "025")

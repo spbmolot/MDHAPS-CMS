@@ -1,8 +1,20 @@
 # Imports and sandbox
 
-## Prepare a small batch
+## Prepare the export
 
-Open `/transfer` in a user session with `content:write`. Export posts or pages from WordPress using Tools → Export in WXR format. The sample in `examples/studio/wordpress-demo.xml` contains two records. Both become drafts, even if one was published in WordPress. You can also supply UTF-8 CSV or a JSON array.
+Back up the site and run `init_db.py` for migration `028`. Open `/transfer` with `content:write`. For each UTF-8 upload the combined limits are 8 MiB, 1,000 source records including skipped rows and 120,000 characters per field. Split larger exports by date or API page. The legacy API without `migration: true` accepts up to 2 MiB and 200 records.
+
+Export only content you can share. Remove secrets and personal data before upload. The wizard detects the format from the structure and skips recognized private, password-protected and system records. Avoid mixed formats, XML DTDs and entity declarations. Find the new samples in `examples/migration/`.
+
+| Source | What to save | Sample |
+| --- | --- | --- |
+| [WordPress WXR](https://wordpress.org/documentation/article/tools-export-screen/) | Tools → Export. Choose posts or pages in XML. | `examples/studio/wordpress-demo.xml` |
+| WordPress REST [posts](https://developer.wordpress.org/rest-api/reference/posts/) / [pages](https://developer.wordpress.org/rest-api/reference/pages/) | Save the JSON response with `type`, `link`, `title.rendered` and `content.rendered`. | `wordpress-rest.json` |
+| [Ghost](https://ghost.org/help/exports/) · [JSON](https://docs.ghost.org/migration/custom) | Use `data.posts` or `db[0].data.posts`. HTML takes priority. Check simplified Lexical, Mobiledoc and text for missing cards. | `ghost.json` |
+| [Drupal JSON:API](https://www.drupal.org/docs/core-modules-and-themes/core-modules/jsonapi-module/fetching-resources-get) | Save `data` for `node--article` or `node--page` with `attributes.body` and `path.alias`. Prefer processed text. | `drupal.json` |
+| [Joomla Web Services](https://manual.joomla.org/docs/next/web-services-api/) | Use `data` from `/api/index.php/v1/content/articles` with `attributes.text` or `introtext` and `fulltext`. Include only public articles. | `joomla.json` |
+| [JSON Feed](https://www.jsonfeed.org/version/1.1/) / [RSS 2.0](https://www.rssboard.org/rss-specification) / [Atom](https://www.rfc-editor.org/rfc/rfc4287.html) | Use `items` with `content_html` or `content_text`, RSS `item` with `content:encoded`, or Atom `entry` with `content`. Check summary fallbacks and inferred titles. | `jsonfeed.json` / `rss.xml` / `atom.xml` |
+| CSV / JSON | Provide `title` and `body` or `content`. Use a CSV header, a JSON array or an `items` wrapper. Include the old `url` when available. | ↓ |
 
 ```csv
 type,slug,title,body,excerpt
@@ -14,12 +26,28 @@ page,services,Services,What we do,
 [{ "type": "page", "slug": "team", "fields": { "title": "Team", "body": "About us" } }]
 ```
 
-Provide a nonempty title and body and satisfy any extra required fields in the target schema. Keep each file under 2 MiB, with at most 200 records including skipped rows and at most 120,000 characters per field. Split a large export by date.
+## Optional WordPress export by command line
 
-## Inspect the preview
+From `core/api`, replace the example address with the public site root. Only public, unprotected posts and pages over HTTPS on port 443 are supported. Logins, proxies and redirects are unsupported.
 
-1. Check cleaned text and addresses. The wizard retains basic formatting, removes attributes, scripts, image embeds and link destinations. Restore media and links manually. Authors, comments, schedules, credentials and taxonomies need a separate migration plan.
-2. Resolve conflicts, select the intended rows and import. Confirm the new records in Content, review their translations and publish separately. If the target changed between preview and import, repeat the preview.
+```sh
+python -m scripts.export_wordpress https://example.org/blog --output ./wp-export --media
+```
+
+After an interruption, repeat the same command with `--resume`. Use a fresh directory for different filters or data. Select `--types posts pages`, a UTC range such as `--after 2024-01-01 --before 2025-01-01` or a cap such as `--limit 500`. See `--help`. For content, select one or more `part-*.json` files from the same run. The wizard combines them in numerical order. The entire selection must fit within 8 MiB and 1,000 records.
+
+With `--media`, the tool can save JPEG, PNG, WebP and GIF images from the same site's `wp-content/uploads` for `img src` and `featured_media`. Each file is limited to 8 MiB and 25 MP. Use `--media-limit` for 1–1,000 URLs. Keep `media-map.json` and `media/` together.
+
+## Review and import
+
+1. Check the sanitized HTML, warnings and required fields. Make sure the title and body are not empty. Scripts, unsupported markup and unsafe links are removed.
+2. Review Cyrillic transliteration and reserved slugs. Choose an available name for conflicts. The wizard never overwrites existing content.
+3. Previously imported items are skipped even after renaming. For WordPress WXR and CLI exports, the site address and record ID form a stable key when both are present. Matching otherwise uses the old absolute URL or a fingerprint when it is missing. Compare `changed` items manually.
+4. To copy matched images, select the entire export folder separately and confirm the upload with `media:write:own`. The server never fetches remote URLs. Canceling the import leaves uploaded files in the shared library.
+5. Import selected drafts in batches of 50. If the destination changes, preview again. For Default, links by URL to selected and previously imported content map to `/blog/slug` for posts and `/slug` for pages. Check other links manually.
+6. Download the URL report as CSV or JSON. Verify drafts and publish separately before setting up redirects. Check custom themes and Studio separately. Studio pages require `blocks` and Studio has no blog.
+
+Plan separately for files, users, themes, comments, translations and settings. None migrate automatically.
 
 ## Stage selected edits
 

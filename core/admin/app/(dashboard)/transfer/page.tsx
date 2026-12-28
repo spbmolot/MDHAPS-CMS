@@ -1,304 +1,377 @@
 'use client';
 
-import Link from 'next/link';
-import { useRef, useState } from 'react';
-import { ArrowUpRight, CheckCircle2, FileUp, FileText, Import } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Check, FileCheck2, FileUp, RotateCcw } from 'lucide-react';
 
 import { request, useTools } from '@/components/transfer/client';
-import { PreviewToggle } from '@/components/transfer/PreviewToggle';
+import MediaTransfer from '@/components/transfer/MediaTransfer';
+import MigrationReport from '@/components/transfer/MigrationReport';
+import MigrationReview from '@/components/transfer/MigrationReview';
+import {
+  batchSize,
+  formats,
+  importPlan,
+  inspect,
+  readExport,
+  review,
+  type Created,
+  type Plan,
+  type Review,
+  type Source,
+} from '@/components/transfer/migration';
 import {
   alertError,
   badgeMuted,
-  badgeWarning,
   btnPrimary,
   btnSecondary,
   cardClass,
   cardTitleClass,
-  checkboxClass,
   inputSmClass,
   labelClass,
   pageDescriptionClass,
   pageTitleClass,
 } from '@/components/ui';
 
-type Item = {
-  index: number;
-  type?: string;
-  fields?: { title: string; body: string; excerpt?: string };
-  slug?: string;
-  issue?: 'duplicate' | 'skipped' | 'invalid' | 'schema';
-  errors?: { field: string }[];
-};
-type Plan = { format: 'wxr' | 'csv' | 'json'; items: Item[] };
-type Row = { id: string; type: string; slug: string };
-const formats = { wxr: 'WordPress WXR', csv: 'CSV', json: 'JSON' };
-const selectable = (row: Item) => !row.issue || row.issue === 'duplicate';
-const validSlug = (value: string) =>
-  /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(value) && value.length <= 255;
+const empty: Created[] = [];
+const noMedia: Record<string, string> = {};
 
 export default function ImportPage() {
   const { l, t, errorMessage } = useTools();
   const input = useRef<HTMLInputElement>(null);
+  const [format, setFormat] = useState<Source['format']>('auto');
+  const [dragging, setDragging] = useState(false);
+  const [source, setSource] = useState<Source>();
+  const [state, setState] = useState<Review>();
   const [busy, setBusy] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [media, setMedia] = useState(noMedia);
+  const [saved, setSaved] = useState<Created[]>(empty);
   const [error, setError] = useState('');
-  const [data, setData] = useState('');
-  const [name, setName] = useState('');
-  const [plan, setPlan] = useState<Plan>();
-  const [created, setCreated] = useState<Row[]>([]);
-  const [slugs, setSlugs] = useState<string[]>([]);
-  const [picked, setPicked] = useState<Set<number>>(new Set());
-  const ready = plan?.items.filter((row) => selectable(row) && row.issue !== 'duplicate') ?? [];
-  const selection =
-    plan?.items
-      .filter((row) => picked.has(row.index))
-      .map(({ index }) => ({ index, slug: slugs[index] })) ?? [];
-  const clashes = (row: Item) =>
-    (row.issue === 'duplicate' && row.slug === slugs[row.index]) ||
-    selection.some(
-      (s) =>
-        s.index !== row.index &&
-        row.type === plan?.items[s.index]?.type &&
-        s.slug === slugs[row.index]
-    );
-  const blocked = selection.some(
-    ({ index, slug }) => !validSlug(slug) || (plan && clashes(plan.items[index]))
+  const [interrupted, setInterrupted] = useState(false);
+  const [progress, setProgress] = useState<{ count: number; total: number }>();
+  const [done, setDone] = useState(false);
+  const disabled = busy || mediaBusy;
+  const rows = useMemo(() => (state ? inspect(state) : []), [state]);
+  const urls = useMemo(
+    () => [...new Set(state?.plan.items.flatMap((row) => row.media ?? []))],
+    [state?.plan]
   );
+  const step = done ? 2 : state ? 1 : 0;
 
-  async function read(file?: File) {
-    if (!file || busy) return;
+  function reset() {
+    setSource(undefined);
+    setState(undefined);
+    setMedia(noMedia);
+    setSaved(empty);
     setError('');
+    setDone(false);
+    setInterrupted(false);
+    setFormat('auto');
+  }
+
+  async function preview(file: Source, previous?: Review, uploads = noMedia) {
+    const proposed = previous ? importPlan(inspect(previous)) : undefined;
+    const plan = await request<Plan>('transfer/preview', 'POST', {
+      migration: true,
+      data: file.data,
+      format: file.format,
+      media: uploads,
+      plan: proposed,
+    });
+    const next = review(plan, previous);
+    setSource({ ...file, format: plan.format });
+    setState(next);
+    setInterrupted(false);
+    return next;
+  }
+
+  async function read(list: FileList | null) {
+    if (disabled || !list?.length) return;
+    const files = Array.from(list);
     setBusy(true);
-    setCreated([]);
-    setPlan(undefined);
-    setName(file.name);
+    setError('');
+    setSource(undefined);
+    setMedia(noMedia);
     try {
-      if (file.size > 2 * 1024 * 1024) throw new Error('too_large');
-      let source = '';
-      try {
-        source = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      } catch {
-        throw new Error('invalid_export');
-      }
-      const preview = await request<Plan>('transfer/preview', 'POST', { data: source });
-      setPlan(preview);
-      setData(source);
-      setSlugs(preview.items.map((row) => row.slug || ''));
-      setPicked(new Set(preview.items.filter((row) => !row.issue).map((row) => row.index)));
+      const next = await readExport(files, format);
+      setSource(next);
+      await preview(next);
     } catch (err) {
-      setError(errorMessage(err));
+      setError(
+        err instanceof Error && err.message === 'invalid_batch' ? l.parts : errorMessage(err)
+      );
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
     }
   }
 
-  async function apply() {
-    if (!plan || !selection.length || blocked || busy) return;
-    setError('');
+  async function recheck(uploads = media, override = format) {
+    if (!source || busy) return;
     setBusy(true);
+    setError('');
+    setMedia(uploads);
     try {
-      const result = await request<{ items: Row[] }>('transfer/apply', 'POST', {
-        format: plan.format,
-        data,
-        selection,
-      });
-      setCreated(result.items);
-      setPlan(undefined);
-      setData('');
-      setPicked(new Set());
+      await preview(state ? source : { ...source, format: override }, state, uploads);
     } catch (err) {
       setError(errorMessage(err));
+      if (state) setInterrupted(true);
     } finally {
       setBusy(false);
     }
   }
 
+  async function apply() {
+    if (!state || !source || disabled || interrupted || !state.picked.size) return;
+    setBusy(true);
+    setError('');
+    try {
+      // Recalculate links and validate edited destinations before any writes.
+      const changed = rows.some(
+        (row) => (row.slug !== row.item.slug && row.selected) || (!row.selected && !row.item.issue)
+      );
+      const current = changed ? inspect(await preview(source, state, media)) : rows;
+      const selection = current.filter((row) => row.selected);
+      if (!selection.length || selection.some((row) => row.status !== 'ready')) return;
+      const plan = importPlan(current);
+      const total = selection.length;
+      setProgress({ count: 0, total });
+      for (let start = 0; start < total; start += batchSize) {
+        const part = selection
+          .slice(start, start + batchSize)
+          .map(({ item, slug }) => ({ index: item.index, slug }));
+        const { items } = await request<{ items: Created[] }>('transfer/apply', 'POST', {
+          migration: true,
+          data: source.data,
+          format: source.format,
+          selection: part,
+          plan,
+          media,
+        });
+        setSaved((previous) => [...previous, ...items]);
+        setProgress({ count: start + items.length, total });
+      }
+      setDone(true);
+      setSource(undefined);
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message === 'invalid_slug'
+          ? t('contentForm.slugInvalid')
+          : errorMessage(err)
+      );
+      // A disconnected request may have committed on the server. Reconcile with
+      // the same export before permitting any further write or address change.
+      setInterrupted(true);
+    } finally {
+      setProgress(undefined);
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 min-w-0 [overflow-wrap:anywhere]">
       <header>
         <h1 className={pageTitleClass}>{t('nav.transfer')}</h1>
         <p className={pageDescriptionClass}>{l.intro}</p>
       </header>
-      <section
-        className={cardClass + ' p-4 sm:p-6 flex flex-wrap gap-4 items-center'}
-        onDragOver={(event) => event.preventDefault()}
-        onDrop={(event) => {
-          event.preventDefault();
-          void read(event.dataTransfer.files[0]);
-        }}
-      >
-        <span className="rounded-xl p-3 text-primary bg-primary/10">
-          <FileUp size={24} />
-        </span>
-        <div className="flex-1 min-w-[12rem] space-y-1">
-          <h2 className={cardTitleClass + ' [overflow-wrap:anywhere]'}>
-            {name || 'WordPress WXR · CSV · JSON'}
-          </h2>
-          <p className="text-sm text-muted">{l.fileHint}</p>
-          <p className="text-sm text-muted">
-            <code dir="ltr" className="[overflow-wrap:anywhere]">
-              type,slug,title,body,excerpt
-            </code>
-          </p>
-        </div>
-        <input
-          className="hidden"
-          type="file"
-          accept=".xml,.wxr,.json,.csv"
-          ref={input}
-          aria-label={l.upload}
-          disabled={busy}
-          data-testid="transfer-file"
-          onChange={(event) => void read(event.target.files?.[0])}
-        />
-        <button
-          type="button"
-          className={btnSecondary}
-          disabled={busy}
-          onClick={() => input.current?.click()}
-        >
-          {l.upload}
-        </button>
-      </section>
-      {busy && (
-        <p role="status" className="text-muted">
-          {t('common.loading')}
-        </p>
-      )}
-      {error && (
-        <p role="alert" className={alertError}>
-          {error}
-        </p>
-      )}
-      {plan && (
-        <section className={cardClass + ' min-w-0'} data-testid="transfer-plan">
-          <div className="flex items-center flex-wrap gap-4 p-4 sm:p-6 border-b border-border">
-            <div className="flex-1 space-y-3 min-w-[12rem]">
-              <h2 className={cardTitleClass}>
-                {l.review} <span className={badgeMuted}>{formats[plan.format]}</span>
-              </h2>
-              <label className="text-sm flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className={checkboxClass}
-                  disabled={busy || !ready.length}
-                  checked={ready.length > 0 && ready.every((row) => picked.has(row.index))}
-                  onChange={(e) =>
-                    setPicked(new Set(e.target.checked ? ready.map((row) => row.index) : []))
-                  }
-                />
-                {l.select}
-              </label>
+      <ol className="flex items-start gap-2 sm:gap-5 text-sm">
+        {[l.file, l.reviewStep, l.report].map((label, i) => (
+          <li
+            key={i}
+            aria-current={step === i ? 'step' : undefined}
+            className={
+              'min-w-0 flex items-center gap-1.5 sm:gap-2 ' +
+              (step === i ? 'font-semibold text-foreground' : 'text-muted') +
+              (i < 2 ? ' flex-1 after:flex-1 after:border-t after:border-border' : '')
+            }
+          >
+            <span
+              className={
+                'flex shrink-0 items-center justify-center rounded-full h-6 w-6 text-xs font-semibold ' +
+                (i === step
+                  ? 'bg-primary text-primary-foreground'
+                  : i < step
+                    ? 'text-success bg-success/10'
+                    : 'bg-surface border border-border')
+              }
+            >
+              {step > i ? <Check size={14} aria-hidden="true" /> : i + 1}
+            </span>
+            <span className={step === i ? '' : 'hidden sm:inline'}>{label}</span>
+          </li>
+        ))}
+      </ol>
+      {!state && (
+        <section className={cardClass + ' p-4 sm:p-6 space-y-5'}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="min-w-0 basis-64 grow">
+              <h2 className={cardTitleClass}>{l.file}</h2>
+              <p className="text-sm text-muted mt-1">{l.fileHint}</p>
             </div>
+            <label className="block min-w-0 grow sm:max-w-[18rem]">
+              <span className={labelClass}>{l.format}</span>
+              <select
+                className={inputSmClass}
+                data-testid="transfer-format"
+                value={format}
+                disabled={disabled}
+                onChange={(event) => {
+                  const next = event.target.value as Source['format'];
+                  setFormat(next);
+                  if (source) void recheck(noMedia, next);
+                }}
+              >
+                <option value="auto">{l.auto}</option>
+                {Object.entries(formats).map(([key, title]) => (
+                  <option value={key} key={key}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div
+            className={
+              'flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-5 sm:py-10 text-center transition-colors ' +
+              (dragging
+                ? 'border-primary bg-primary/10'
+                : 'border-border-strong bg-surface-muted/50')
+            }
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              void read(event.dataTransfer.files);
+            }}
+          >
+            <span className="rounded-2xl bg-primary/10 text-primary p-4">
+              <FileUp size={28} aria-hidden="true" />
+            </span>
+            <h3 className="font-semibold">{source?.name || l.drop}</h3>
+            <p className="text-sm text-muted">{l.parts}</p>
+            <input
+              className="hidden"
+              type="file"
+              multiple
+              ref={input}
+              data-testid="transfer-file"
+              aria-label={l.upload}
+              accept=".xml,.wxr,.csv,.json,.rss,.atom,.jsonfeed"
+              disabled={disabled}
+              onChange={(e) => void read(e.currentTarget.files)}
+            />
             <button
               type="button"
               className={btnPrimary}
-              data-testid="transfer-apply"
-              onClick={apply}
-              disabled={busy || blocked || !picked.size}
+              disabled={disabled}
+              onClick={() => input.current?.click()}
             >
-              <Import size={17} />
-              {l.import} · {picked.size}
+              {l.upload}
             </button>
+            {source && error && (
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={disabled}
+                onClick={() => void recheck()}
+              >
+                {l.recheck}
+              </button>
+            )}
           </div>
-          <div className="divide-y divide-border">
-            {plan.items.map((row) => {
-              const i = row.index;
-              const slug = slugs[i];
-              const duplicate = selectable(row) && clashes(row);
-              return (
-                <div
-                  key={i}
-                  data-testid={'transfer-row-' + i}
-                  className="flex items-start gap-3 p-4 sm:px-6"
-                >
-                  <input
-                    type="checkbox"
-                    className={checkboxClass + ' mt-1 shrink-0'}
-                    aria-label={row.fields?.title || String(i + 1)}
-                    checked={picked.has(i)}
-                    disabled={!selectable(row) || busy}
-                    onChange={(e) => {
-                      const next = new Set(picked);
-                      if (e.target.checked) next.add(i);
-                      else next.delete(i);
-                      setPicked(next);
-                    }}
-                  />
-                  <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,42%)]">
-                    <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <div className="text-sm font-semibold flex flex-wrap gap-2 items-center">
-                        {row.type && (
-                          <span dir="ltr" className={badgeMuted}>
-                            {row.type}
-                          </span>
-                        )}
-                        {row.fields?.title || '#' + (i + 1)}
-                      </div>
-                      {row.issue && row.issue !== 'duplicate' && (
-                        <p className="text-sm text-muted mt-1">
-                          {l[row.issue]} {row.errors?.map((item) => item.field).join(', ')}
-                        </p>
-                      )}
-                      {row.fields && <PreviewToggle fields={row.fields} />}
-                    </div>
-                    {selectable(row) && (
-                      <div>
-                        <label className={labelClass} htmlFor={'import-slug-' + i}>
-                          {t('contentForm.slug')}
-                        </label>
-                        <input
-                          className={inputSmClass}
-                          id={'import-slug-' + i}
-                          dir="ltr"
-                          maxLength={255}
-                          disabled={busy}
-                          value={slug}
-                          aria-invalid={duplicate || !validSlug(slug)}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            setSlugs((old) => old.map((s, j) => (j === i ? value : s)));
-                            setError('');
-                          }}
-                        />
-                        {duplicate && (
-                          <p className={badgeWarning + ' mt-2 !whitespace-normal'}>{l.duplicate}</p>
-                        )}
-                        {!validSlug(slug) && (
-                          <p className="mt-1 text-sm text-danger" dir="ltr">
-                            a–z · 0–9 · example-slug
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-      {created.length > 0 && (
-        <section className={cardClass + ' p-4 sm:p-6 space-y-4'} data-testid="transfer-complete">
-          <h2 className={cardTitleClass + ' flex items-center gap-2'} role="status">
-            <CheckCircle2 size={19} className="text-success" />
-            {l.done} · {created.length}
-          </h2>
-          {created.map((row) => (
-            <Link
-              key={row.id}
-              href={'/content/edit?' + new URLSearchParams({ type: row.type, slug: row.slug })}
-              className="flex gap-2 text-sm text-primary items-center hover:underline"
-            >
-              <FileText size={16} className="shrink-0" />
-              <span dir="ltr" className="[overflow-wrap:anywhere]">
-                {row.type}/{row.slug}
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(formats).map(([key, title]) => (
+              <span dir="ltr" className={badgeMuted} key={key}>
+                {title}
               </span>
-              <ArrowUpRight size={15} />
-            </Link>
-          ))}
+            ))}
+          </div>
+          {(format === 'auto' || format === 'csv') && (
+            <p className="text-xs text-muted">
+              CSV · <code dir="ltr">type,slug,title,body,excerpt</code>
+            </p>
+          )}
         </section>
       )}
+      {state && source && (
+        <div className={cardClass + ' flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6'}>
+          <FileCheck2 size={21} aria-hidden="true" className="text-success shrink-0" />
+          <span className="min-w-0 flex-1 basis-44 text-sm font-semibold">{source.name}</span>
+          <span dir="ltr" className={badgeMuted}>
+            {formats[state.plan.format]}
+          </span>
+          <button
+            type="button"
+            className={btnSecondary}
+            data-testid="transfer-restart"
+            onClick={reset}
+            disabled={disabled}
+          >
+            <RotateCcw size={15} aria-hidden="true" />
+            {l.restart}
+          </button>
+        </div>
+      )}
+      {busy && (
+        <div role="status" className="text-sm text-muted space-y-2">
+          {progress ? (
+            <>
+              <span>
+                {l.progress} · {progress.count} / {progress.total}
+              </span>
+              <progress
+                className="w-full accent-primary block h-2"
+                aria-label={l.progress}
+                data-testid="transfer-progress"
+                value={progress.count}
+                max={progress.total}
+              />
+            </>
+          ) : (
+            t('common.loading')
+          )}
+        </div>
+      )}
+      {error && (
+        <div role="alert" className={alertError + ' space-y-2'}>
+          <p>{error}</p>
+          {interrupted && <p>{l.interrupted}</p>}
+        </div>
+      )}
+      {state && !done && (
+        <>
+          {!!urls.length && (
+            <MediaTransfer
+              urls={urls}
+              disabled={
+                busy || interrupted || rows.some((row) => row.selected && row.status !== 'ready')
+              }
+              value={media}
+              onBusy={setMediaBusy}
+              onChange={(value: Record<string, string>) => void recheck(value)}
+            />
+          )}
+          <MigrationReview
+            review={state}
+            rows={rows}
+            disabled={disabled}
+            interrupted={interrupted}
+            media={media}
+            saved={saved}
+            update={(next) => {
+              setError('');
+              setState(next);
+            }}
+            submit={() => void apply()}
+            recheck={() => void recheck()}
+          />
+        </>
+      )}
+      {done && <MigrationReport rows={rows} saved={saved} media={media} restart={reset} />}
     </div>
   );
 }

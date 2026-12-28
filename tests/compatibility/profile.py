@@ -57,10 +57,10 @@ def verify_schema(env, phase, expected):
     indexed, _, projection = flags.partition("|")
     if revision != expected or indexed not in ("t", "f") or projection not in ("t", "f"):
         raise RuntimeError(f"{phase}: expected PostgreSQL revision {expected}, got {result!r}")
-    if revision in ("025", "026", "027"):
+    if revision in ("025", "026", "027", "028"):
         if (indexed == "t") != (revision != "025"):
             raise RuntimeError(f"{phase}: incorrect editor order index for revision {revision}")
-        if (projection == "t") != (revision == "027"):
+        if (projection == "t") != (revision in ("027", "028")):
             raise RuntimeError(f"{phase}: incorrect translation function for revision {revision}")
     print(f"PostgreSQL {phase} revision {revision}, editor order index {indexed}, "
           f"translation function {projection}", flush=True)

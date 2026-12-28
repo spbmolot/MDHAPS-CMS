@@ -1,0 +1,14 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Notes from the coast",
+  "home_page_url": "https://archive.example.org/",
+  "items": [
+    {
+      "id": "coast-17",
+      "url": "https://archive.example.org/log/low-tide",
+      "title": "海辺の観察会",
+      "content_text": "朝の干潮時に岩場を歩き、小さなカニや貝を観察しました。",
+      "summary": "海辺の生き物を探す朝。"
+    }
+  ]
+}

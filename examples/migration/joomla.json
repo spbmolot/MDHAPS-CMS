@@ -1,0 +1,21 @@
+{
+  "links": {
+    "self": "https://archive.example.org/api/index.php/v1/content/articles"
+  },
+  "data": [
+    {
+      "type": "articles",
+      "id": "42",
+      "attributes": {
+        "id": 42,
+        "title": "Un taller de madera",
+        "alias": "taller-de-madera",
+        "text": "<p>El sábado abrimos el taller a las familias del barrio.</p><p>Los niños construyeron su primer comedero para pájaros.</p>",
+        "state": 1,
+        "access": 1,
+        "language": "es-ES",
+        "metadesc": "Una mañana de carpintería en familia."
+      }
+    }
+  ]
+}

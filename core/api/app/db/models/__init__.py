@@ -6,7 +6,7 @@ from app.db.form_models import Form, FormChallenge, FormRate, Lead, LeadFile
 from app.db.models.api_key import APIKey
 from app.db.models.audit import AuditLog
 from app.db.models.comment import Comment
-from app.db.models.content_transfer import ContentSandbox, SandboxEntry
+from app.db.models.content_transfer import ContentSandbox, ImportedSource, SandboxEntry
 from app.db.models.content_type import ContentType
 from app.db.models.content_version import ContentVersion
 from app.db.models.editor_tools import Discussion, DiscussionReply
@@ -31,6 +31,7 @@ __all__ = [
     "AuditLog",
     "Comment",
     "ContentSandbox",
+    "ImportedSource",
     "SandboxEntry",
     "MediaCollectionItem",
     "MediaFingerprint",

@@ -184,6 +184,7 @@
 | `PUT` | `/api/themes/active` | `dry_run` |
 | `GET` | `/api/themes/blocks` | `—` |
 | `POST` | `/api/transfer/apply` | `—` |
+| `POST` | `/api/transfer/media-lookup` | `—` |
 | `POST` | `/api/transfer/preview` | `—` |
 | `GET` | `/api/webhooks` | `page, limit` |
 | `POST` | `/api/webhooks` | `—` |
