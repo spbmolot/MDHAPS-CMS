@@ -1,42 +1,19 @@
-# Multi-stage build for MDHAPS API
-FROM python:3.11-slim as builder
-
-WORKDIR /build
-
-# Install build dependencies
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends gcc && \
-    rm -rf /var/lib/apt/lists/*
-
-# Copy requirements
-COPY requirements.txt .
-
-# Install Python dependencies system-wide
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Production stage
-FROM python:3.11-slim
-
-WORKDIR /app
-
-# Create non-root user first
-RUN useradd -m -u 1000 mdhaps
-
-# Copy Python dependencies from builder (system-wide)
-COPY --from=builder /usr/local/lib/python3.11/site-packages /usr/local/lib/python3.11/site-packages
-COPY --from=builder /usr/local/bin /usr/local/bin
-
-# Copy application code
-COPY --chown=mdhaps:mdhaps . .
-
+# Build from the repository root with -f core/api/Dockerfile.
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ENVIRONMENT=production API_PORT=8000 API_WORKERS=1
+WORKDIR /app/core/api
+COPY core/api/requirements.txt ./
+RUN python -m pip install --no-cache-dir -r requirements.txt
+RUN useradd --no-create-home --uid 1000 mdhaps && \
+    install -d -o mdhaps -g mdhaps /app/config /app/content/uploads /app/backups /app/data
+COPY themes/default/theme.json /app/themes/default/
+COPY themes/studio/theme.json /app/themes/studio/
+COPY core/api/app app
+COPY core/api/scripts scripts
+COPY core/api/alembic alembic
+COPY core/api/alembic.ini core/api/gunicorn.conf.py core/api/start.sh core/api/healthcheck.sh ./
 USER mdhaps
-
-# Expose port
 EXPOSE 8000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD python -c "import httpx; httpx.get('http://localhost:8000/api/health')"
-
-# Run with Gunicorn
-CMD ["gunicorn", "-c", "gunicorn.conf.py", "app.main:app"]
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD ["bash", "healthcheck.sh"]
+CMD ["bash", "start.sh"]

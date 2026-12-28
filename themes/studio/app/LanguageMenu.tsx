@@ -5,10 +5,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { locales, messages, nativeNames, type Locale } from './i18n';
 
 export function LanguageMenu({
+  active,
   value,
   disabled,
   onSelect,
 }: {
+  active: Locale[];
   value: Locale;
   disabled: boolean;
   onSelect: (locale: Locale) => void;
@@ -95,23 +97,25 @@ export function LanguageMenu({
       </button>
       {open && (
         <div id={id} role="listbox" aria-label={label}>
-          {locales.map((code) => (
-            <button
-              key={code}
-              lang={code}
-              type="button"
-              role="option"
-              tabIndex={-1}
-              aria-selected={value === code}
-              onClick={() => {
-                close();
-                onSelect(code);
-              }}
-            >
-              <bdi>{nativeNames[code]}</bdi>
-              {value === code && <span aria-hidden="true">✓</span>}
-            </button>
-          ))}
+          {locales
+            .filter((code) => active.includes(code))
+            .map((code) => (
+              <button
+                key={code}
+                lang={code}
+                type="button"
+                role="option"
+                tabIndex={-1}
+                aria-selected={value === code}
+                onClick={() => {
+                  close();
+                  onSelect(code);
+                }}
+              >
+                <bdi>{nativeNames[code]}</bdi>
+                {value === code && <span aria-hidden="true">✓</span>}
+              </button>
+            ))}
         </div>
       )}
     </div>

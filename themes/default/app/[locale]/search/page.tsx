@@ -13,7 +13,8 @@ import { Pagination } from '@/components/pagination';
 import { formatDateShort } from '@/lib/posts';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { format } from '@/lib/i18n/format';
-import { localizedHref, type Locale } from '@/lib/i18n/config';
+import type { Locale } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 import type { Dictionary } from '@/lib/i18n/dictionaries/en';
 
@@ -44,7 +45,8 @@ function Highlighted({ text }: { text: string }) {
   return <>{parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))}</>;
 }
 
-function Hit({ hit, locale }: { hit: SearchHit; locale: Locale }) {
+async function Hit({ hit, locale }: { hit: SearchHit; locale: Locale }) {
+  const { localizedHref } = await getRouting();
   const formatted = hit._formatted || {};
   const title = formatted.title || hit.title || hit.slug;
   // the field where the words were found, else the excerpt
@@ -78,6 +80,7 @@ function Hit({ hit, locale }: { hit: SearchHit; locale: Locale }) {
 
 /** "Recent posts" links for the empty states — what to read while thinking of a query */
 async function RecentPosts({ locale, dict }: { locale: Locale; dict: Dictionary }) {
+  const { localizedHref } = await getRouting();
   try {
     const response = await getContent('post', {
       locale,
@@ -140,6 +143,7 @@ export default async function SearchPage({ params: route, searchParams: queryPar
   const params = await route;
   const searchParams = await queryParams;
   const locale = requireLocale(params.locale);
+  const { localizedHref } = await getRouting();
   const dict = await getDictionary(locale);
 
   const raw = Array.isArray(searchParams.q) ? searchParams.q[0] : searchParams.q;

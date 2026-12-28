@@ -11,7 +11,8 @@ import { getImageMetadata } from '@/lib/media';
 import { Comments } from '@/components/comments';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { localizedContent } from '@/lib/i18n/translated-content';
-import { localeAlternates, localeOg, localizedHref } from '@/lib/i18n/config';
+import { localeOg } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 
 export const revalidate = 60;
@@ -37,14 +38,15 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
   ).catch(() => null);
   if (!post) return {};
   const { title, description, ogTitle, ogDescription } = (await localizedContent(post, locale)).seo;
-  const canonicalPath = localizedHref(locale, `/blog/${post.slug}`);
+
   return {
     title,
     description,
-    alternates: {
-      canonical: canonicalPath,
-      languages: localeAlternates(`/blog/${post.slug}`),
-    },
+    alternates: (await getRouting()).metadata(
+      locale,
+      `/blog/${post.slug}`,
+      post.published_locales ?? []
+    ),
     openGraph: {
       type: 'article',
       title: ogTitle ?? title,
@@ -60,6 +62,7 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
 export default async function PostPage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
+  const { localizedHref } = await getRouting();
   const dict = await getDictionary(locale);
   const config = createServerConfig({ revalidate: 60 });
   const post = await getContentBySlug('post', params.slug, config);

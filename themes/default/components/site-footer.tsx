@@ -1,6 +1,7 @@
 import { BrandMark } from './BrandMark';
 import Link from 'next/link';
-import { localizedHref, type Locale } from '@/lib/i18n/config';
+import type { Locale } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import type { Dictionary } from '@/lib/i18n/dictionaries/en';
 import type { ThemeSettings } from '@/lib/site-settings';
 import { format } from '@/lib/i18n/format';
@@ -18,7 +19,8 @@ interface SiteFooterProps {
  * below them. Social links and the copyright line come from the theme
  * settings when the admin configured them.
  */
-export function SiteFooter({ locale, dict, settings }: SiteFooterProps) {
+export async function SiteFooter({ locale, dict, settings }: SiteFooterProps) {
+  const { localizedHref } = await getRouting();
   const socialLinks = settings?.socialLinks ?? [];
   const footerText = settings?.footerText;
   const siteName = settings?.siteName || 'MDHAPS';

@@ -538,9 +538,8 @@ def validate_content_fields(
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """Normalize a copy, preserving undeclared keys and reporting dotted paths.
 
-    Translations can omit whole fields. Preserve the existing scalar overlay
-    contract (e.g. legacy array-valued tags), but check nonempty composites
-    as complete replacements, including required children and defaults.
+    Translations can inherit omitted or empty fields. Validate supplied
+    overrides, including required children of nonempty composite values.
     """
     normalized = copy.deepcopy(values)
     errors: list[dict[str, str]] = []
@@ -601,7 +600,21 @@ def _validate_fields(
                 normalized.pop(name, None)
                 continue
             value = normalized.get(name)
-            if field_type not in COMPOSITE_TYPES or value is None:
+            if value is None:
+                continue
+            if field_type not in COMPOSITE_TYPES:
+                # Empty strings and nulls inherit the source. Earlier clients
+                # also used lists of strings for the comma-separated tags field.
+                if isinstance(value, str) and not value.strip():
+                    continue
+                if (
+                    name == "tags" and field_type == "text" and isinstance(value, list)
+                    and all(isinstance(tag, str) for tag in value)
+                ):
+                    continue
+                message = _scalar_error(field, value)
+                if message:
+                    errors.append({"field": path, "type": field_type, "message": message})
                 continue
             if value == ({} if field_type == "object" else []):
                 continue

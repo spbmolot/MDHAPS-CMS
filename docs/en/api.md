@@ -12,6 +12,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 Read `items` and follow `page` through `pages`. Use the item’s `slug` for `GET /api/content/{content_type}/{slug}`. The content type determines the structure of `fields`. Public reads return published material. An empty list can mean that only drafts exist. For a localized listing pass `locale=ru` after enabling that language.
 
+On `GET /api/content/{content_type}/{slug}`, `published_locales` lists the active languages with published translations. Do not rely on this field for draft previews. For `hreflang`, include the primary language and verify each page is available.
+
 ## Choose credentials
 
 - For a service, an administrator with `api_keys:manage` creates a key in Settings → API Keys. Copy the secret once to a server secret store, set an expiry and grant only the [permissions](roles.md) required. Pass `X-API-Key` or `Authorization: Bearer`. A machine key cannot manage users or issue more keys.

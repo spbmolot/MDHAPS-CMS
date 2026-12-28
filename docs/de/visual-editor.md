@@ -48,3 +48,5 @@ Mit `settings:manage` können Sie die Gestaltung eines Pakets in der Vorschau te
 ## Wiederverwenden und rückgängig machen
 
 Nutzen Sie beim Bearbeiten Rückgängig und Wiederholen. Speichern Sie häufig verwendete Abschnitte in der Bibliothek und fügen Sie eine Kopie auf einer anderen Seite ein. Prüfen Sie darin Links, Übersetzungen und Alternativtexte. Für bereits gespeicherte Änderungen nutzen Sie den [Versionsverlauf](content.md). Prüfen Sie vor dem Vorlagenwechsel die Theme-Kompatibilität.
+
+In Studio laden Editor und Website veröffentlichte Leistungen über `POST /api/public/studio/services` mit bis zu 100 Slugs je Anfrage. Der Katalog liefert die lokalisierte Dauer. Fehlt eine Leistung, prüfen Sie Slug und Veröffentlichungsstatus.

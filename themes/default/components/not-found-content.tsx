@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { localizedHref, stripLocalePrefix } from '@/lib/i18n/config';
+import { useRouting } from '@/lib/i18n/client-routing';
 import { useDictionary } from '@/lib/i18n/use-dictionary';
 
 /**
@@ -12,6 +12,7 @@ import { useDictionary } from '@/lib/i18n/use-dictionary';
  * The dictionary lazy-loads; English renders immediately as the fallback.
  */
 export function NotFoundContent() {
+  const { localizedHref, stripLocalePrefix } = useRouting();
   const pathname = usePathname();
   const { locale } = stripLocalePrefix(pathname || '/');
   const dict = useDictionary(locale);

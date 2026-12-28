@@ -12,6 +12,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 Lesen Sie `items` und durchlaufen Sie `page` bis `pages`. Nutzen Sie den `slug` des Eintrags für `GET /api/content/{content_type}/{slug}`. Der Inhaltstyp bestimmt die Struktur von `fields`. Öffentliche Lesezugriffe liefern veröffentlichte Inhalte. Eine leere Liste kann bedeuten, dass nur Entwürfe existieren. Für eine lokalisierte Liste übergeben Sie nach Aktivierung der Sprache `locale=ru`.
 
+In der Antwort auf `GET /api/content/{content_type}/{slug}` enthält `published_locales` die aktiven Sprachen mit veröffentlichten Übersetzungen. Verlassen Sie sich bei Entwürfen nicht auf dieses Feld. Ergänzen Sie für `hreflang` die Hauptsprache und prüfen Sie die Erreichbarkeit jeder Seite.
+
 ## Zugangsdaten wählen
 
 - Für einen Dienst erstellt ein Administrator mit `api_keys:manage` unter Einstellungen → API-Schlüssel einen Schlüssel. Kopieren Sie das Geheimnis einmal in einen serverseitigen Geheimnisspeicher, setzen Sie ein Ablaufdatum und gewähren Sie nur erforderliche [Berechtigungen](roles.md). Übergeben Sie `X-API-Key` oder `Authorization: Bearer`. Maschinenschlüssel können weder Benutzer verwalten noch weitere Schlüssel ausstellen.

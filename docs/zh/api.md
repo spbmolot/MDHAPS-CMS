@@ -12,6 +12,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 读取 `items`，根据 `page` 逐页读取至 `pages`。使用条目的 `slug` 调用 `GET /api/content/{content_type}/{slug}`。内容类型决定 `fields` 的结构。公开读取返回已发布内容，空列表可能表示只有草稿。启用相应语言后传入 `locale=ru` 可获取本地化列表。
 
+在 `GET /api/content/{content_type}/{slug}` 的响应中，`published_locales` 列出已有公开译文的启用语言。预览草稿时请勿依赖此字段。生成 `hreflang` 时请加上主语言，并确认各页面均可访问。
+
 ## 选择凭据
 
 - 服务集成时，由拥有 `api_keys:manage` 权限的管理员在设置 → API 密钥中创建密钥。将只显示一次的密钥复制到服务器密钥库，设置有效期，仅授予必要的[权限](roles.md)。传入 `X-API-Key` 或 `Authorization: Bearer`。机器密钥无法管理用户或签发更多密钥。

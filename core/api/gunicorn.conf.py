@@ -1,6 +1,5 @@
 """Gunicorn configuration for production"""
 
-import multiprocessing
 import os
 
 # Server socket
@@ -8,12 +7,13 @@ bind = f"{os.getenv('API_HOST', '0.0.0.0')}:{os.getenv('API_PORT', '8000')}"
 backlog = 2048
 
 # Worker processes
-workers = int(os.getenv("API_WORKERS", multiprocessing.cpu_count() * 2 + 1))
+workers = int(os.getenv("API_WORKERS", "1"))
 worker_class = "uvicorn.workers.UvicornWorker"
 worker_connections = 1000
 max_requests = 10000
 max_requests_jitter = 1000
-timeout = 30
+# Allow a cold worker to import dependencies on constrained Docker hosts.
+timeout = int(os.getenv("API_WORKER_TIMEOUT", "180"))
 keepalive = 2
 
 # Logging
@@ -49,7 +49,7 @@ def on_reload(server):
 
 def when_ready(server):
     """Called just after the server is started"""
-    server.log.info("MDHAPS API is ready to serve requests")
+    server.log.info("Gunicorn listening. Verify /api/health/ready before routing traffic.")
 
 
 def on_exit(server):

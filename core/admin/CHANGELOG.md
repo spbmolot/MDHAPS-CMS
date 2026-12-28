@@ -1,5 +1,15 @@
 # @mdhaps/admin
 
+## 1.3.1
+
+### Patch Changes
+
+- Check translated scalar types and flag outdated service durations in localized copy.
+  Measure completion using translatable text fields. Deploy the API, admin and theme
+  together for localized service previews and published language links.
+- Select WordPress posts or pages and compare totals before creating drafts.
+  Existing clients default to both types. Database revision 028 is unchanged.
+
 ## 1.3.0
 
 ### Minor Changes

@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { defaultLocale } from './app/i18n';
 import { routeLocale } from './app/routes';
 
 // The root layout has no access to nested page params or the detail query.
@@ -8,7 +7,7 @@ import { routeLocale } from './app/routes';
 export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
   const headers = new Headers(request.headers);
-  headers.set('x-studio-locale', routeLocale(pathname, searchParams.get('lang')) ?? defaultLocale);
+  headers.set('x-studio-locale', routeLocale(pathname, searchParams.get('lang')) ?? '');
   return NextResponse.next({ request: { headers } });
 }
 

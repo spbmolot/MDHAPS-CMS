@@ -7,7 +7,7 @@ Pour le développement sur poste de travail, utilisez le lanceur local. Il écou
 Téléchargez une [version](https://github.com/spbmolot/MDHAPS-CMS/releases) et vérifiez sa somme de contrôle avant extraction. Vous pouvez aussi cloner le dépôt. Sur un serveur, utilisez un tag de version vérifié. Exécutez les commandes ci-dessous à la racine du dépôt ou dans le répertoire extrait contenant `package.json`. N’extrayez jamais une nouvelle version par-dessus un site en service.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

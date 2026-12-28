@@ -17,25 +17,9 @@ interface ThemeConfig {
   description: string;
   author: string;
   license: string;
-  template: 'minimal' | 'blog' | 'ecommerce';
   typescript: boolean;
   tailwind: boolean;
 }
-
-const TEMPLATES = {
-  minimal: {
-    name: 'Minimal',
-    description: 'Простая тема с базовыми компонентами',
-  },
-  blog: {
-    name: 'Blog',
-    description: 'Тема для блога с постами и категориями',
-  },
-  ecommerce: {
-    name: 'E-commerce',
-    description: 'Тема для интернет-магазина',
-  },
-};
 
 async function main() {
   console.log(chalk.bold.cyan('\n🎨 MDHAPS Theme Generator\n'));
@@ -52,7 +36,6 @@ async function main() {
         description: 'A new MDHAPS theme',
         author: '',
         license: 'MIT',
-        template: 'minimal',
         typescript: !process.argv.includes('--javascript'),
         tailwind: !process.argv.includes('--no-tailwind'),
       });
@@ -92,14 +75,6 @@ async function main() {
           { name: 'GPL-3.0', value: 'GPL-3.0' },
           { name: 'ISC', value: 'ISC' },
         ],
-      }),
-
-      template: await select({
-        message: 'Select template:',
-        choices: Object.entries(TEMPLATES).map(([value, { name, description }]) => ({
-          name: `${name} - ${description}`,
-          value: value as ThemeConfig['template'],
-        })),
       }),
 
       typescript: await confirm({

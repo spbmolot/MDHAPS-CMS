@@ -21,6 +21,7 @@ import type { FieldDefinition } from '../../core/admin/lib/contentTypes';
 import standard from '../../examples/page-builder/content-types.json';
 import studio from '../../examples/studio/site.json';
 import { isBlockDesign, resolveDesign } from '../../packages/visual/design';
+import { readServiceCards } from '../../packages/visual/services';
 import { readStyles } from '../../packages/visual/global';
 import defaultTheme from '../../themes/default/theme.json';
 import studioTheme from '../../themes/studio/theme.json';
@@ -345,4 +346,35 @@ test('install a site kit as drafts, follow a draft link and preview styles only 
     for (const slug of created) await request.delete(endpoint + slug, { headers });
     expect((await request.put(schema, { headers, data: { fields: original } })).ok()).toBeTruthy();
   }
+});
+
+test('Studio and canvas share localized service cards and bounded lookups', async () => {
+  const calls: string[][] = [];
+  const addresses = Array.from({ length: 100 }, (_, i) => 'house-' + i);
+  const page = async ({ slugs, locale }: { slugs: string[]; locale: string }) => {
+    calls.push(slugs);
+    expect(locale).toBe('ru');
+    return {
+      items: slugs.map((slug) =>
+        slug === 'house-99'
+          ? null
+          : {
+              slug,
+              title: 'Дом',
+              duration: 'от 12 недель',
+            }
+      ),
+    };
+  };
+  const result = await readServiceCards(
+    [...addresses, '-invalid', 'house-0', 'x'.repeat(256)],
+    'ru',
+    page
+  );
+  expect(calls).toEqual([addresses]);
+  expect(result.get('house-0')?.duration).toBe('от 12 недель');
+  expect(result.has('house-99')).toBe(false);
+  calls.length = 0;
+  await readServiceCards([...addresses, 'extra'], 'ru', page);
+  expect(calls).toEqual([addresses, ['extra']]);
 });

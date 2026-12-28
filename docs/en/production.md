@@ -151,3 +151,9 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 ```
 
 For an installation that tracks Git directly, unset `MDHAPS_SOURCE_DIR` and use the same updater with `--ref` on Linux or `-Ref` on Windows followed by a reviewed tag or commit. A local copy uses its saved source path when no new path is supplied. To change the public URL used by the update checks, set `MDHAPS_SITE_URL`.
+
+For a standalone API build the image from the project root. The example below uses Python 3.12. Mount persistent storage for data, configuration, uploads and backups. Pass connection settings and both secret keys through the environment. The Linux service example runs `core/api/start.sh` with `ENVIRONMENT=production`. After restart check `GET /api/health/ready`. Expect HTTP 503 when the database is unavailable.
+
+```sh
+docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+```

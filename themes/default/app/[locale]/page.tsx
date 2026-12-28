@@ -6,7 +6,7 @@ import { Illustration } from '@/components/illustration';
 import { PostCard } from '@/components/post-card';
 import { getImageMetadata } from '@/lib/media';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
-import { localeAlternates, localizedHref } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 
 import { adminUrl } from '@/lib/admin-url';
@@ -19,16 +19,14 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
   const params = await route;
   const locale = localeOrDefault(params.locale);
   return {
-    alternates: {
-      canonical: localizedHref(locale, '/'),
-      languages: localeAlternates('/'),
-    },
+    alternates: (await getRouting()).metadata(locale, '/'),
   };
 }
 
 export default async function HomePage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
+  const { localizedHref } = await getRouting();
   const dict = await getDictionary(locale);
   const config = createServerConfig({ revalidate: 60 });
 

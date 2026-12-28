@@ -7,7 +7,7 @@
 [リリース](https://github.com/spbmolot/MDHAPS-CMS/releases)をダウンロードして展開前にチェックサムを確認するか、リポジトリをクローンします。サーバーにはレビュー済みのリリースタグを使います。以下はリポジトリのルートまたは展開先の `package.json` があるディレクトリで実行します。稼働中のサイトに新版を上書き展開しないでください。
 
 ```sh
-git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

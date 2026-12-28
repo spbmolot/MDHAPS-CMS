@@ -4,6 +4,7 @@ import asyncio
 import io
 import json
 from unittest.mock import Mock
+from urllib.parse import parse_qs
 
 import pytest
 from fastapi import HTTPException
@@ -100,6 +101,33 @@ def origin(monkeypatch):
             return html, {"content-type": "text/html"}
         if path == "/blog/feed/":
             return source["feed"], {"content-type": "application/rss+xml"}
+        if "catalog" in source and path.startswith("/blog/wp-json/wp/v2/"):
+            endpoint, raw_query = path.rsplit("/", 1)[-1].split("?", 1)
+            params = parse_qs(raw_query)
+            assert params["status"] == ["publish"] and params["context"] == ["view"]
+            total = source["catalog"][endpoint]
+            size = int(params["per_page"][0])
+            start = (int(params["page"][0]) - 1) * size
+            rows = [
+                {
+                    "id": i + (0 if endpoint == "posts" else 10000),
+                    "type": endpoint[:-1],
+                    "status": "publish",
+                    "slug": f"{endpoint}-{i}",
+                    "title": {"rendered": f"{endpoint} {i}"},
+                    "content": {
+                        "rendered": "<p>Text</p>",
+                        "protected": i in source.get("protected", ()),
+                    },
+                }
+                for i in range(start + 1, min(start + size, total) + 1)
+            ]
+            return json.dumps(rows).encode(), {
+                "x-wp-total": str(total),
+                "x-wp-totalpages": str((total + size - 1) // size),
+            }
+        if path.startswith("/blog/wp-json/wp/v2/pages?"):
+            return b"[]", {"x-wp-total": "0", "x-wp-totalpages": "0"}
         if path.startswith("/blog/wp-json/wp/v2/posts?"):
             row = {
                 "id": 1,
@@ -182,7 +210,7 @@ def test_domain_private_selection_and_no_remote_replay(api, origin):
     assert post(api, DOMAIN + "/" + identifier + "/scan", **SCAN).status_code == 202
     status = get(api, status_path).json()
     assert status["state"] == "ready", status
-    assert status["requests"] == len(origin["calls"]) == 7
+    assert status["requests"] == len(origin["calls"]) == 8
     assert origin["token"] not in str(status)
     origin["calls"].clear()
     body = payload(identifier)
@@ -224,6 +252,72 @@ def test_domain_private_selection_and_no_remote_replay(api, origin):
     records = asyncio.run(events())
     assert "transfer.scan_ready" in str(records)
     assert origin["token"] not in str(records) and PHOTO not in str(records)
+
+
+def test_wordpress_large_collection_includes_pages_and_reports_remaining(api, origin):
+    origin["catalog"] = {"posts": 1000, "pages": 30}
+    identifier = verified(api, origin)
+    path = DOMAIN + "/" + identifier + "/scan"
+    assert post(api, path, kind="wordpress", limit=1000).status_code == 202
+    status = get(api, STAGE + "/" + identifier).json()
+    assert status["state"] == "ready"
+    assert status["wp_counts"] == {
+        "posts": {"total": 1000, "included": 970, "skipped": 0, "remaining": 30},
+        "pages": {"total": 30, "included": 30, "skipped": 0, "remaining": 0},
+    }
+    origin["calls"].clear()
+    preview = post(api, PREVIEW, **payload(identifier)).json()
+    assert preview["wp_counts"] == status["wp_counts"]
+    items = preview["items"]
+    assert len(items) == 1000
+    assert sum(r.get("type") == "page" for r in items) == 30
+    assert [r["type"] for r in items[:4]] == ["post", "page", "post", "page"]
+    assert not origin["calls"]
+
+
+@pytest.mark.parametrize("wp_type", ["posts", "pages"])
+def test_single_wordpress_type_omits_other_endpoint_and_counts_protected(api, origin, wp_type):
+    origin["catalog"] = {wp_type: 6}
+    origin["protected"] = {1, 3}
+    identifier = verified(api, origin)
+    path = DOMAIN + "/" + identifier + "/scan"
+    assert post(api, path, kind="wordpress", wp_type=wp_type, limit=3).status_code == 202
+    status = get(api, STAGE + "/" + identifier).json()
+    assert status["wp_counts"] == {
+        wp_type: {"total": 6, "included": 3, "skipped": 2, "remaining": 1}
+    }
+    items = post(api, PREVIEW, **payload(identifier)).json()["items"]
+    assert [r["slug"] for r in items] == [f"{wp_type}-{i}" for i in (2, 4, 5)]
+    assert all(r["type"] == wp_type[:-1] for r in items)
+
+
+def test_wordpress_limit_one_still_reports_both_collections(api, origin):
+    origin["catalog"] = {"posts": 10, "pages": 8}
+    identifier = verified(api, origin)
+    path = DOMAIN + "/" + identifier + "/scan"
+    assert post(api, path, kind="wordpress", wp_type="both", limit=1).status_code == 202
+    status = get(api, STAGE + "/" + identifier).json()
+    assert status["wp_counts"] == {
+        "posts": {"total": 10, "included": 1, "skipped": 0, "remaining": 9},
+        "pages": {"total": 8, "included": 0, "skipped": 0, "remaining": 8},
+    }
+
+
+def test_wordpress_empty_and_invalid_selections(api, origin):
+    identifier = verified(api, origin)
+    origin["calls"].clear()
+    path = DOMAIN + "/" + identifier + "/scan"
+    for invalid in ("drafts", "media/1", ["pages"], ""):
+        assert post(api, path, kind="wordpress", wp_type=invalid).status_code == 422
+    assert post(api, path, kind="feed", wp_type="pages", feed_path="/blog/feed/").status_code == 422
+    assert not origin["calls"]
+    assert post(api, path, kind="wordpress", wp_type="pages").status_code == 202
+    status = get(api, STAGE + "/" + identifier).json()
+    assert status["state"] == "failed" and status["error"] == "wp_empty"
+    assert status["wp_counts"] == {
+        "pages": {"total": 0, "included": 0, "skipped": 0, "remaining": 0}
+    }
+    assert post(api, PREVIEW, **payload(identifier)).status_code == 409
 
 
 def test_feed_rejects_cross_scope_and_truncates_review_and_apply(api, origin):

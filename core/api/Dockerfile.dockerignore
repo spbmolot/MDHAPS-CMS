@@ -1,0 +1,17 @@
+**
+!core/api/requirements.txt
+!core/api/app/**
+!core/api/alembic/**
+!core/api/alembic.ini
+!core/api/scripts/**
+!core/api/start.sh
+!core/api/healthcheck.sh
+!core/api/gunicorn.conf.py
+!themes/default/theme.json
+!themes/studio/theme.json
+**/__pycache__
+**/*.pyc
+**/.env*
+**/*.db
+**/*.sqlite*
+**/wp-export

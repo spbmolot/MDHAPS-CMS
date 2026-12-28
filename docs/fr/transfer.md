@@ -1,6 +1,6 @@
 # Importations et bac à sable
 
-[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
+[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
 
 Sauvegardez le site et exécutez les migrations jusqu’à `028` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
 
@@ -31,6 +31,8 @@ Lancez la vérification. Tant qu’elle n’a pas abouti, l’assistant demande 
 Servez le fichier en `text/plain` et la réponse de l’API en `application/json`. Dans MDHAPS Ownership, collez uniquement le code et cliquez sur `Publish for 15 minutes`. Pour le révoquer, cliquez sur `Revoke` ou désactivez l’extension. Lancez l’analyse dans les 15 minutes suivant la réception du code. L’assistant le vérifie de nouveau avant le téléchargement. Le flux entier doit tenir dans 8 Mio et 1 000 entrées, même pour une sélection plus petite.
 
 Vérifiez ensuite la source détectée. Choisissez une limite de 1 à 1 000 articles et pages publics WordPress ou un seul flux public RSS, Atom ou JSON Feed. Indiquez le chemin du flux dans l’installation à partir de la racine du domaine, par exemple `/blog/feed/`, sans paramètres ni fragment. Le téléchargement automatique des images est réservé à WordPress. Si la détection échoue, vérifiez le chemin ou chargez manuellement un export autorisé. Attendez la fin de l’analyse, puis retirez la preuve et désactivez l’extension temporaire.
+
+Dans l’assistant WordPress, `wp_type` sélectionne les articles (`posts`), les pages (`pages`) ou les deux (`both` par défaut). Dans ce dernier cas, ils alternent dans la limite globale. Pour chaque type, comparez dans `wp_counts` (`total`, `included`, `skipped`, `remaining`) le total déclaré et les nombres d’éléments inclus, ignorés et restants. Pour la suite, choisissez un type ou exportez par période en ligne de commande. Omettez cette option pour les flux.
 
 L’assistant utilise HTTPS public sur le port 443, vérifie les adresses, exclut les réseaux internes, les connexions authentifiées et les redirections et respecte `robots.txt`. L’analyse autorise une requête par seconde et par hôte, jusqu’à 240 requêtes en cinq minutes. Réduisez la sélection en cas de dépassement. Si le site interdit les téléchargements, demandez un export au propriétaire.
 

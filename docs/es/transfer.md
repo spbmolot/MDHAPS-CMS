@@ -1,6 +1,6 @@
 # Importaciones y entorno de pruebas
 
-[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
+[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
 
 Haz una copia de seguridad y aplica las migraciones hasta la `028` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
 
@@ -31,6 +31,8 @@ Inicia la verificación. Hasta que se complete, el asistente solo solicita la pr
 Sirve el archivo como `text/plain` y la respuesta de la API como `application/json`. En MDHAPS Ownership pega solo el código y pulsa `Publish for 15 minutes`. Para revocarlo, pulsa `Revoke` o desactiva el complemento. Inicia el análisis en los 15 minutos siguientes a la recepción del código. El asistente volverá a verificarlo antes de descargar. El canal completo debe ajustarse a 8 MiB y 1000 entradas aunque selecciones menos.
 
 Tras la verificación, revisa el origen detectado. Elige un límite de 1 a 1000 entradas y páginas públicas de WordPress o un único canal público RSS, Atom o JSON Feed. Indica la ruta del canal dentro de la instalación desde la raíz del dominio, por ejemplo `/blog/feed/`, sin parámetros ni fragmentos. Solo WordPress admite la descarga automática de imágenes. Si falla la detección, comprueba la ruta o carga manualmente una exportación autorizada. Espera a que termine el análisis, retira la prueba y desactiva el complemento temporal.
+
+En el asistente de WordPress, `wp_type` permite elegir entradas (`posts`), páginas (`pages`) o ambas (`both`, valor predeterminado). En este último caso se alternan hasta el límite conjunto. Compare en `wp_counts` (`total`, `included`, `skipped`, `remaining`) el total declarado por tipo y las cantidades incluidas, omitidas y pendientes. Para el resto elija un tipo o exporte por fechas desde la consola. Omita la opción para fuentes de noticias.
 
 El asistente usa HTTPS público en el puerto 443, valida las direcciones, bloquea redes internas, inicios de sesión y redirecciones y respeta `robots.txt`. Se permite una solicitud por segundo y por servidor, hasta 240 solicitudes en cinco minutos. Si superas el límite, reduce la selección. Si el sitio prohíbe las descargas, pide una exportación al titular.
 

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
-import { localizedHref, stripLocalePrefix } from '@/lib/i18n/config';
+import { useRouting } from '@/lib/i18n/client-routing';
 import { useDictionary } from '@/lib/i18n/use-dictionary';
 
 /**
@@ -22,6 +22,7 @@ export default function Error({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const { localizedHref, stripLocalePrefix } = useRouting();
   const pathname = usePathname();
   const { locale } = stripLocalePrefix(pathname || '/');
   const dict = useDictionary(locale);

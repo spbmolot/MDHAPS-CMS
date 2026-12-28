@@ -5,11 +5,12 @@ import { readForm } from '@mdhaps/forms/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import { defaultLocale, isLocale, messages } from './i18n';
+import { siteLanguages } from './api';
+import { isLocale, messages } from './i18n';
 import { localizedHref } from './routes';
 
 export async function FormPage({
-  language = defaultLocale,
+  language,
   slug,
   query,
 }: {
@@ -17,6 +18,7 @@ export async function FormPage({
   slug: string;
   query: Prefill;
 }) {
+  language ??= (await siteLanguages()).primary;
   if (!isLocale(language)) notFound();
   const form = await readForm(slug, language, { offer: query.offer });
   if (!form) notFound();

@@ -6,6 +6,7 @@ import { useAccess } from '@/lib/access';
 import { apiFetch } from '@/lib/api';
 import {
   alertError,
+  alertWarning,
   badgeSuccess,
   btnPrimary,
   btnSecondary,
@@ -17,10 +18,12 @@ import {
   labelClass,
 } from '@/components/ui';
 import { request, useTools } from './client';
+import type { WordPressCounts } from './migration';
 
 const methods = ['dns', 'file', 'meta', 'wordpress', 'api'] as const;
 type Method = (typeof methods)[number];
 type Kind = 'wordpress' | 'feed';
+type WordPressType = 'both' | 'posts' | 'pages';
 type Challenge = {
   id: string;
   site: string;
@@ -34,6 +37,7 @@ type Status = {
   state: 'scanning' | 'ready' | 'failed';
   error?: string;
   requests: number;
+  wp_counts?: WordPressCounts;
   expires_in: number;
 };
 export type Stage = { id: string; until: number };
@@ -49,6 +53,42 @@ export function Expiry({ stage }: { stage: Stage }) {
     <span className="text-sm text-muted">
       {d.until} <bdi>{new Date(stage.until).toLocaleTimeString(locale)}</bdi>
     </span>
+  );
+}
+
+export function WordPressSummary({ counts }: { counts: WordPressCounts }) {
+  const { d, locale } = useTools();
+  const metrics = {
+    total: d.wpTotal,
+    included: d.wpIncluded,
+    skipped: d.wpSkipped,
+    remaining: d.wpRemaining,
+  };
+  return (
+    <section className={cardClass + ' p-4 sm:p-6 space-y-3 text-sm'} aria-label="WordPress">
+      {(['posts', 'pages'] as const).map((kind) => {
+        const row = counts[kind];
+        if (!row) return null;
+        return (
+          <div key={kind} data-testid={'transfer-counts-' + kind}>
+            <h3 className="font-semibold">{kind === 'posts' ? d.wpPosts : d.wpPages}</h3>
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-1">
+              {(['total', 'included', 'skipped', 'remaining'] as const).map((key) => (
+                <div key={key}>
+                  <dt className="text-muted">{metrics[key]}</dt>
+                  <dd className="font-semibold tabular-nums">{row[key].toLocaleString(locale)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        );
+      })}
+      {Object.values(counts).some((row) => row.remaining > 0) && (
+        <p className={alertWarning} role="alert" data-testid="transfer-incomplete">
+          {d.wpIncomplete}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -130,6 +170,8 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
   const [challenge, setChallenge] = useState<Challenge>();
   const [proof, setProof] = useState<Proof>();
   const [kind, setKind] = useState<Kind>('wordpress');
+  const [wpType, setWpType] = useState<WordPressType>('both');
+  const [emptyCounts, setEmptyCounts] = useState<WordPressCounts>();
   const [path, setPath] = useState('');
   const [limit, setLimit] = useState('100');
   const [media, setMedia] = useState(false);
@@ -163,6 +205,8 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
     setChallenge(undefined);
     setError(undefined);
     setRequests(0);
+    setEmptyCounts(undefined);
+    setWpType('both');
     setMedia(false);
     setRights(false);
   }
@@ -207,7 +251,7 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
         kind,
         limit: Number(limit),
         media: kind === 'wordpress' && canUpload && media,
-        ...(kind === 'feed' ? { feed_path: path.trim() } : {}),
+        ...(kind === 'feed' ? { feed_path: path.trim() } : { wp_type: wpType }),
       });
       setScanning(true);
     }
@@ -223,7 +267,10 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
       if (controller.signal.aborted) return;
       setRequests(status.requests);
       onStage(stageInfo({ id, expires_in: status.expires_in }));
-      if (status.state === 'failed') throw new Error(status.error || 'source_unavailable');
+      if (status.state === 'failed') {
+        setEmptyCounts(status.wp_counts);
+        throw new Error(status.error || 'source_unavailable');
+      }
       if (status.state === 'ready') {
         await onReady(challenge.site, id, controller.signal);
         return;
@@ -392,19 +439,35 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
                   />
                 </label>
               ) : (
-                canUpload && (
-                  <label className="flex gap-2 items-start text-sm">
-                    <input
-                      type="checkbox"
-                      className={checkboxClass + ' mt-0.5 shrink-0'}
-                      data-testid="transfer-photo"
-                      checked={media}
+                <>
+                  <label className="block">
+                    <span className={labelClass}>{d.wpType}</span>
+                    <select
+                      data-testid="transfer-wp-type"
+                      className={inputSmClass}
+                      value={wpType}
                       disabled={busy}
-                      onChange={(e) => setMedia(e.target.checked)}
-                    />
-                    {d.photo}
+                      onChange={(event) => setWpType(event.target.value as WordPressType)}
+                    >
+                      <option value="both">{d.wpBoth}</option>
+                      <option value="posts">{d.wpPosts}</option>
+                      <option value="pages">{d.wpPages}</option>
+                    </select>
                   </label>
-                )
+                  {canUpload && (
+                    <label className="flex gap-2 items-start text-sm">
+                      <input
+                        type="checkbox"
+                        className={checkboxClass + ' mt-0.5 shrink-0'}
+                        data-testid="transfer-photo"
+                        checked={media}
+                        disabled={busy}
+                        onChange={(e) => setMedia(e.target.checked)}
+                      />
+                      {d.photo}
+                    </label>
+                  )}
+                </>
               )}
             </form>
           )}
@@ -429,7 +492,8 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
                 {d.scan}
               </button>
             ) : (
-              !!error && (
+              !!error &&
+              !emptyCounts && (
                 <button
                   className={btnSecondary}
                   type="button"
@@ -458,6 +522,7 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
           {t('common.loading')}
         </p>
       )}
+      {emptyCounts && <WordPressSummary counts={emptyCounts} />}
       {!!error && (
         <p role="alert" className={alertError}>
           {errorMessage(error)}

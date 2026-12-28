@@ -1,6 +1,6 @@
 # 导入与沙箱
 
-[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) 在按域名导入前会验证您对源站的控制权。审核内容期间，图片不会公开。请安装同一版本的 API 和管理后台。
+[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) 在按域名导入前会验证您对源站的控制权。审核内容期间，图片不会公开。请安装同一版本的 API 和管理后台。
 
 请先备份站点，运行 `init_db.py` 应用截至 `028` 的所有迁移。使用具有 `content:write` 权限的账号打开 `/transfer`。通过域名导入还需要 `settings:manage` 权限和 Redis。暂存来自文件的图片也需要 Redis。
 
@@ -31,6 +31,8 @@
 文件的响应类型应为 `text/plain`，API 的响应类型应为 `application/json`。在 MDHAPS Ownership 中只粘贴验证码，然后点击 `Publish for 15 minutes`。如需撤销，请点击 `Revoke` 或停用插件。请在收到验证码后 15 分钟内开始扫描。向导会在下载前再次验证权限。即使选取的条目较少，整个订阅源也不得超过 8 MiB 和 1,000 条。
 
 验证后请核对识别的来源。可将 WordPress 公开文章和页面的上限设为 1 至 1,000 条，或选择一个公开的 RSS、Atom 或 JSON Feed 订阅源。请输入从域名根目录开始且位于安装路径内的订阅源路径，例如 `/blog/feed/`，不要包含查询参数或片段。仅 WordPress 支持自动下载图片。识别失败时请检查路径或手动上传已获授权的导出文件。扫描结束后请移除验证信息并停用临时插件。
+
+在 WordPress 向导中，`wp_type` 可选文章（`posts`）、页面（`pages`）或两者（默认的 `both`）。同时选择时，两类内容交替读取，共用同一个数量上限。请在 `wp_counts` (`total`, `included`, `skipped`, `remaining`) 中逐类核对来源报告的总数以及已纳入、已跳过和尚未检查的数量。如有剩余，可单选一类，或通过命令行按日期分批导出。导入订阅源时请省略此参数。
 
 向导使用公共 HTTPS 的 443 端口，检查地址，阻止访问内部网络、登录和重定向，并遵守 `robots.txt`。每台主机每秒最多一个请求，每次扫描限五分钟，最多 240 个请求。超限时请减少选择的数量。若站点禁止下载，请向站点所有者索取导出文件。
 

@@ -12,6 +12,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 Lisez `items` et parcourez `page` jusqu’à `pages`. Utilisez le `slug` de l’élément pour `GET /api/content/{content_type}/{slug}`. Le type de contenu détermine la structure de `fields`. La lecture publique renvoie les contenus publiés. Une liste vide peut indiquer que seuls des brouillons existent. Pour une liste localisée, passez `locale=ru` après activation de cette langue.
 
+Dans la réponse à `GET /api/content/{content_type}/{slug}`, `published_locales` indique les langues actives disposant d’une traduction publiée. Ne vous fiez pas à ce champ pour les brouillons. Pour `hreflang`, ajoutez la langue principale et vérifiez que chaque page est accessible.
+
 ## Choisir les identifiants
 
 - Pour un service, un administrateur disposant de `api_keys:manage` crée une clé dans Paramètres → Clés API. Copiez le secret une seule fois dans un coffre sur le serveur, fixez une expiration et accordez uniquement les [autorisations](roles.md) nécessaires. Transmettez `X-API-Key` ou `Authorization: Bearer`. Une clé machine ne peut ni gérer les utilisateurs ni émettre d’autres clés.

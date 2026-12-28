@@ -100,29 +100,33 @@ pytest-watch
 
 ## 🐳 Docker
 
-### Build
+Собирайте из корня репозитория. В образ входят API на Python 3.12 и манифесты двух тем.
+Публичный сайт и панель запускаются отдельно. Укажите в закрытом файле окружения
+`DATABASE_URL`, `REDIS_URL`, разные случайные `SECRET_KEY` и `JWT_SECRET_KEY` длиной
+от 32 символов. Для PostgreSQL и Redis укажите адреса, доступные из контейнера.
+Задайте разрешённые адреса панели и сайта. Создайте резервную копию базы до запуска.
 
 ```bash
-docker build -t mdhaps-api:latest .
+docker build -f core/api/Dockerfile -t mdhaps-api:1.3.1 .
+docker run -d --name mdhaps-api -p 127.0.0.1:8000:8000 \
+  --env-file /etc/mdhaps/api.env \
+  -v mdhaps-config:/app/config -v mdhaps-uploads:/app/content/uploads \
+  -v mdhaps-backups:/app/backups -v mdhaps-data:/app/data mdhaps-api:1.3.1
+curl -fsS http://127.0.0.1:8000/api/health/ready
 ```
 
-### Run
+Для SQLite используйте `sqlite+aiosqlite:////app/data/site.db`. При старте
+`start.sh` обновляет схему и роли, затем запускает Gunicorn. Администратора
+создают отдельно через `app/db/init_db.py`. По умолчанию запускается один процесс.
+`API_WORKERS` задаёт число процессов, `API_WORKER_TIMEOUT` задаёт срок ожидания
+ответа от процесса Gunicorn в секундах (по умолчанию 180). Не запускайте несколько миграций
+одновременно. Если меняете `API_PORT`, поменяйте внутренний порт в параметре
+`-p`. Проверка готовности использует тот же `API_PORT` и учитывает HTTP 503.
 
-При запуске с настройками порта по умолчанию Gunicorn слушает порт 8000. При переопределении `API_PORT` укажите этот порт внутри контейнера и согласуйте проверку состояния. Укажите доступные контейнеру адреса базы данных и Redis.
-
-```bash
-docker run -d \
-  --name mdhaps-api \
-  -p 127.0.0.1:8000:8000 \
-  --env-file .env \
-  mdhaps-api:latest
-```
-
-### Health Check
-
-```bash
-curl http://localhost:8000/api/health
-```
+Пример `infra/systemd/mdhaps-api.service` рассчитан на установку в `/opt/mdhaps`
+с окружением `core/api/venv` и файлом `/etc/mdhaps/api.env`. Подготовьте каталоги
+из `ReadWritePaths` с правами для пользователя `mdhaps`. Штатный установщик
+создаёт собственную службу Uvicorn. Устанавливать вторую службу рядом не нужно.
 
 ---
 

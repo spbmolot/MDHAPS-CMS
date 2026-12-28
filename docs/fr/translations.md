@@ -10,6 +10,8 @@ Dans `/settings/locales`, activez les langues et choisissez la langue par défau
 2. Ouvrez une cellule. Comparez l’ancien original, le nouveau et la valeur traduite. Corrigez le texte et toute valeur répétée dans les blocs. Confirmez la traduction par rapport à la source actuelle et soumettez-la ou publiez-la selon vos droits.
 3. Revenez au même filtre. La seconde langue doit encore demander une intervention. Répétez l’opération pour cette langue et vérifiez la page publique et le [rapport SEO](seo.md).
 
+Quand `minimum_weeks` passe de 12 à 16, Studio actualise automatiquement le libellé. Relisez les descriptions où figure encore l’ancien délai. L’exemple précédent suppose que les deux traductions le mentionnent. Modifier un champ partagé ne suffit pas à justifier une révision de toutes les langues.
+
 ## Lire la matrice
 
 | État        | Action                                                                     |
@@ -24,3 +26,9 @@ Dans `/settings/locales`, activez les langues et choisissez la langue par défau
 La matrice compte les cellules par langue. Chaque page de résultats présente des originaux distincts. En cas de modifications simultanées, rouvrez la dernière traduction et résolvez les différences avant d’enregistrer. Le serveur utilise l’identifiant de révision et la version pour distinguer le remplacement d’une traduction de sa modification. La première requête après redémarrage construit un index des états en mémoire.
 
 Pour comparer les champs traduisibles, PostgreSQL nécessite la migration `027`. Appliquez toutes les migrations en attente jusqu’à `028` incluse. La matrice ignore les styles de bloc `_design` et les champs de premier niveau marqués `shared: true`. L’historique conserve toutes les modifications. Si le texte traduit contient encore un ancien nombre, corrigez-le ou confirmez l’écart. Dans l’API, envoyez `confirm_numbers` avec la valeur actuelle de `expected_source_version`.
+
+Le pourcentage mesure le remplissage des champs de texte traduisibles, y compris les champs imbriqués. Les champs partagés et les médias sont exclus. Les chaînes vides et les copies à l’identique dans un brouillon ne comptent pas. La publication permet de valider un texte identique. Vous pouvez omettre un champ, mais toute valeur transmise doit respecter son type. En cas d’écart, vérifiez les anciennes données.
+
+Dans `core/api`, exécutez `python -m scripts.translation_quality` pour un contrôle en lecture seule. Après sauvegarde, lancez `python -m scripts.translation_quality --apply` pour recalculer les pourcentages enregistrés sans modifier le texte.
+
+Le contrôle recherche des chiffres à côté du mot désignant les semaines. Vérifiez manuellement les délais écrits en toutes lettres. Si l’ancien nombre concerne un autre service, confirmez l’écart après vérification.

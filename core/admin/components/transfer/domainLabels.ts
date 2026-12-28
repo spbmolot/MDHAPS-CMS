@@ -2,6 +2,18 @@ import type { LocaleCode } from '@/lib/i18n';
 
 export const domainLabels = {
   en: {
+    wpType: 'WordPress content',
+    wpBoth: 'Posts and pages',
+    wpPosts: 'Posts',
+    wpPages: 'Pages',
+    wpTotal: 'WordPress total',
+    wpIncluded: 'In preview',
+    wpSkipped: 'Skipped',
+    wpRemaining: 'Not yet checked',
+    wpIncomplete:
+      'The preview limit was reached. Run a separate scan for each type or use the command line to export by date. Repeating the same scan starts from the beginning.',
+    wpEmpty:
+      'No public items of this type were found. Remove the verification code and start a new transfer to change your selection.',
     copy: 'Copy',
     cleanupFailed:
       'Could not confirm deletion of private files. The session expires automatically.',
@@ -54,6 +66,18 @@ export const domainLabels = {
     invalidMedia: 'Image unavailable or invalid. Check its format and size.',
   },
   ru: {
+    wpType: 'Материалы WordPress',
+    wpBoth: 'Записи и страницы',
+    wpPosts: 'Записи',
+    wpPages: 'Страницы',
+    wpTotal: 'Всего в WordPress',
+    wpIncluded: 'В предпросмотре',
+    wpSkipped: 'Пропущено',
+    wpRemaining: 'Вне проверки',
+    wpIncomplete:
+      'Достигнут лимит предпросмотра. Проверьте каждый тип отдельно или выгрузите материалы по датам через командную строку. Повтор с теми же настройками начнётся с первого материала.',
+    wpEmpty:
+      'Открытых материалов выбранного типа нет. Удалите код подтверждения и начните новый перенос, чтобы изменить выбор.',
     copy: 'Скопировать',
     cleanupFailed:
       'Не удалось подтвердить удаление временных файлов. Сеанс завершится автоматически.',
@@ -109,6 +133,18 @@ export const domainLabels = {
     invalidMedia: 'Изображение недоступно или повреждено. Проверьте формат и размер.',
   },
   de: {
+    wpType: 'WordPress-Inhalte',
+    wpBoth: 'Beiträge und Seiten',
+    wpPosts: 'Beiträge',
+    wpPages: 'Seiten',
+    wpTotal: 'In WordPress insgesamt',
+    wpIncluded: 'In der Vorschau',
+    wpSkipped: 'Übersprungen',
+    wpRemaining: 'Noch nicht geprüft',
+    wpIncomplete:
+      'Das Vorschaulimit ist erreicht. Prüfen Sie jeden Typ einzeln oder exportieren Sie die Inhalte über die Befehlszeile nach Datum. Dieselbe Abfrage beginnt erneut beim ersten Eintrag.',
+    wpEmpty:
+      'Keine öffentlichen Inhalte dieses Typs gefunden. Entfernen Sie den Bestätigungscode und starten Sie für eine andere Auswahl einen neuen Import.',
     copy: 'Kopieren',
     cleanupFailed:
       'Löschen der privaten Dateien nicht bestätigt. Die Sitzung läuft automatisch ab.',
@@ -165,6 +201,18 @@ export const domainLabels = {
     invalidMedia: 'Bild nicht verfügbar oder ungültig. Prüfen Sie Format und Größe.',
   },
   es: {
+    wpType: 'Contenido de WordPress',
+    wpBoth: 'Entradas y páginas',
+    wpPosts: 'Entradas',
+    wpPages: 'Páginas',
+    wpTotal: 'Total en WordPress',
+    wpIncluded: 'En la vista previa',
+    wpSkipped: 'Omitidos',
+    wpRemaining: 'Sin revisar',
+    wpIncomplete:
+      'Se alcanzó el límite de la vista previa. Revise cada tipo por separado o exporte por fecha desde la línea de comandos. Si repite la consulta, volverá al principio.',
+    wpEmpty:
+      'No se encontraron contenidos públicos del tipo seleccionado. Quite el código de verificación e inicie otra migración para cambiar la selección.',
     copy: 'Copiar',
     cleanupFailed:
       'No se pudo confirmar la eliminación de los archivos privados. La sesión caducará automáticamente.',
@@ -220,6 +268,18 @@ export const domainLabels = {
     invalidMedia: 'Imagen no disponible o no válida. Revisa el formato y el tamaño.',
   },
   fr: {
+    wpType: 'Contenus WordPress',
+    wpBoth: 'Articles et pages',
+    wpPosts: 'Articles',
+    wpPages: 'Pages',
+    wpTotal: 'Total dans WordPress',
+    wpIncluded: 'Dans l’aperçu',
+    wpSkipped: 'Ignorés',
+    wpRemaining: 'Non vérifiés',
+    wpIncomplete:
+      'La limite de l’aperçu est atteinte. Vérifiez chaque type séparément ou exportez par date en ligne de commande. Relancer la même analyse reprend au début.',
+    wpEmpty:
+      'Aucun contenu public de ce type. Retirez le code de vérification et démarrez un nouveau transfert pour changer de sélection.',
     copy: 'Copier',
     cleanupFailed:
       'La suppression des fichiers privés n’a pas pu être confirmée. La session expirera automatiquement.',
@@ -275,6 +335,18 @@ export const domainLabels = {
     invalidMedia: 'Image indisponible ou non valide. Vérifiez son format et sa taille.',
   },
   pt: {
+    wpType: 'Conteúdo do WordPress',
+    wpBoth: 'Posts e páginas',
+    wpPosts: 'Posts',
+    wpPages: 'Páginas',
+    wpTotal: 'Total no WordPress',
+    wpIncluded: 'Na prévia',
+    wpSkipped: 'Ignorados',
+    wpRemaining: 'Não verificados',
+    wpIncomplete:
+      'O limite da prévia foi atingido. Verifique cada tipo separadamente ou exporte por data na linha de comando. Repetir a mesma verificação volta ao início.',
+    wpEmpty:
+      'Nenhum conteúdo público desse tipo foi encontrado. Remova o código de verificação e inicie uma nova transferência para alterar a seleção.',
     copy: 'Copiar',
     cleanupFailed:
       'Não foi possível confirmar a remoção dos arquivos privados. A sessão expirará automaticamente.',
@@ -329,6 +401,17 @@ export const domainLabels = {
     invalidMedia: 'Imagem indisponível ou inválida. Confira o formato e o tamanho.',
   },
   zh: {
+    wpType: 'WordPress 内容',
+    wpBoth: '文章和页面',
+    wpPosts: '文章',
+    wpPages: '页面',
+    wpTotal: 'WordPress 总数',
+    wpIncluded: '已纳入预览',
+    wpSkipped: '已跳过',
+    wpRemaining: '尚未检查',
+    wpIncomplete:
+      '已达到预览上限。请分别检查各类内容，或通过命令行按日期导出。使用相同设置重新检查会从头开始。',
+    wpEmpty: '未找到所选类型的公开内容。请移除验证码并重新开始迁移，以更改选择。',
     copy: '复制',
     cleanupFailed: '无法确认私密文件已删除。会话将自动过期。',
     source: '来源',
@@ -374,6 +457,18 @@ export const domainLabels = {
     invalidMedia: '图片不可用或无效。请检查格式和大小。',
   },
   ja: {
+    wpType: 'WordPress のコンテンツ',
+    wpBoth: '投稿と固定ページ',
+    wpPosts: '投稿',
+    wpPages: '固定ページ',
+    wpTotal: 'WordPress の合計',
+    wpIncluded: 'プレビュー対象',
+    wpSkipped: 'スキップ',
+    wpRemaining: '未確認',
+    wpIncomplete:
+      'プレビュー件数の上限に達しました。種類ごとに確認するか、コマンドラインで日付別にエクスポートしてください。同じ条件で再実行すると先頭から始まります。',
+    wpEmpty:
+      '選択した種類の公開コンテンツはありません。確認コードを削除し、新しい移行を開始して選択を変更してください。',
     copy: 'コピー',
     cleanupFailed: '非公開ファイルの削除を確認できません。セッションは自動的に終了します。',
     source: '移行元',
@@ -426,6 +521,18 @@ export const domainLabels = {
     invalidMedia: '画像を読み込めません。形式とサイズを確認してください。',
   },
   ar: {
+    wpType: 'محتوى ووردبريس',
+    wpBoth: 'المقالات والصفحات',
+    wpPosts: 'المقالات',
+    wpPages: 'الصفحات',
+    wpTotal: 'الإجمالي في ووردبريس',
+    wpIncluded: 'في المعاينة',
+    wpSkipped: 'تم تخطيها',
+    wpRemaining: 'لم تُفحص بعد',
+    wpIncomplete:
+      'بلغت المعاينة الحد الأقصى. افحص كل نوع على حدة أو صدّر المحتوى حسب التاريخ من سطر الأوامر. تكرار الفحص بالإعدادات نفسها يبدأ من أول عنصر.',
+    wpEmpty:
+      'لم نعثر على محتوى عام من النوع المحدد. أزل رمز التحقق وابدأ عملية نقل جديدة لتغيير اختيارك.',
     copy: 'نسخ',
     cleanupFailed: 'تعذّر تأكيد حذف الملفات الخاصة. ستنتهي الجلسة تلقائيًا.',
     source: 'المصدر',
@@ -473,6 +580,18 @@ export const domainLabels = {
     invalidMedia: 'الصورة غير متاحة أو غير صالحة. تحقق من التنسيق والحجم.',
   },
   hi: {
+    wpType: 'WordPress सामग्री',
+    wpBoth: 'पोस्ट और पेज',
+    wpPosts: 'पोस्ट',
+    wpPages: 'पेज',
+    wpTotal: 'WordPress में कुल',
+    wpIncluded: 'पूर्वावलोकन में',
+    wpSkipped: 'छोड़े गए',
+    wpRemaining: 'जाँच शेष',
+    wpIncomplete:
+      'पूर्वावलोकन की सीमा पूरी हो गई है। हर प्रकार की अलग से जाँच करें या कमांड लाइन से तारीख के अनुसार निर्यात करें। उन्हीं सेटिंग के साथ दोबारा जाँच शुरू से होगी।',
+    wpEmpty:
+      'चुने गए प्रकार की कोई सार्वजनिक सामग्री नहीं मिली। चयन बदलने के लिए पुष्टि कोड हटाएँ और नया स्थानांतरण शुरू करें।',
     copy: 'कॉपी करें',
     cleanupFailed: 'निजी फ़ाइलें हटने की पुष्टि नहीं हो सकी। सत्र अपने आप समाप्त हो जाएगा।',
     source: 'स्रोत',

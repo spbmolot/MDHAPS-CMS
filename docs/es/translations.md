@@ -10,6 +10,8 @@ Activa los idiomas y elige el predeterminado en `/settings/locales`. La interfaz
 2. Abre una celda. Compara el original anterior, el nuevo y el valor traducido. Corrige el texto y los valores repetidos en bloques. Confirma la traducción frente al original actual y envíala o publícala según tus permisos.
 3. Vuelve al mismo filtro. El segundo idioma debe seguir pendiente. Repite el proceso para ese idioma y comprueba la página pública y el [informe SEO](seo.md).
 
+Al cambiar `minimum_weeks` de 12 a 16, Studio actualiza la etiqueta automáticamente. Revise las descripciones que aún mencionan el plazo anterior. El ejemplo anterior supone que ambas traducciones lo incluyen. Cambiar un campo compartido por sí solo no obliga a revisar todos los idiomas.
+
 ## Cómo leer la matriz
 
 | Estado      | Qué hacer                                                                         |
@@ -24,3 +26,9 @@ Activa los idiomas y elige el predeterminado en `/settings/locales`. La interfaz
 La matriz cuenta celdas de idioma. Cada página de resultados contiene originales distintos. Si hay ediciones simultáneas, vuelve a abrir la traducción más reciente y concilia las diferencias antes de guardar. El servidor usa el identificador y la versión de la revisión para distinguir una traducción sustituida de una edición. La primera solicitud tras reiniciar crea un índice de estados en memoria.
 
 PostgreSQL necesita la migración `027` para comparar los campos traducibles. Aplica todas las migraciones pendientes hasta la `028` inclusive. La matriz omite los estilos de los bloques en `_design` y los campos de primer nivel con `shared: true`. El historial conserva todos los cambios. Si queda una cifra anterior en la traducción, corríjala o confirme la diferencia. En la API envíe `confirm_numbers` junto con el valor actual de `expected_source_version`.
+
+El porcentaje mide los campos de texto traducibles completados, incluidos los anidados. Excluye los campos compartidos y multimedia. Las cadenas vacías y las copias literales del original en borradores no cuentan. Al publicar se puede aprobar un texto idéntico. Puede omitir campos, pero los valores enviados deben respetar su tipo. Revise los datos antiguos si el editor indica una discrepancia.
+
+Desde `core/api` ejecute `python -m scripts.translation_quality` para revisar sin escribir. Tras hacer una copia de seguridad, use `python -m scripts.translation_quality --apply` para recalcular los porcentajes guardados sin cambiar el texto.
+
+La comprobación busca cifras junto a la palabra que indica semanas. Revise manualmente los plazos escritos con letras. Si la cifra anterior se refiere a otro servicio, confirme la diferencia tras revisarla.

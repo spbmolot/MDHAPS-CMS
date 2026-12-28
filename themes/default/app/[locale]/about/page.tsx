@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Illustration } from '@/components/illustration';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
-import { localeAlternates, localizedHref } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 
 interface PageProps {
@@ -16,16 +16,14 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
   return {
     title: dict.about.metaTitle,
     description: dict.about.metaDescription,
-    alternates: {
-      canonical: localizedHref(locale, '/about'),
-      languages: localeAlternates('/about'),
-    },
+    alternates: (await getRouting()).metadata(locale, '/about'),
   };
 }
 
 export default async function AboutPage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
+  const { localizedHref } = await getRouting();
   const dict = await getDictionary(locale);
 
   return (

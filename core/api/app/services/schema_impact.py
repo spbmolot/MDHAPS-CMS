@@ -116,15 +116,7 @@ def _lost_field(old: Fields, new: Fields, values: dict, prefix: str = "") -> str
 
 
 def _errors(fields: Fields, values: dict, translated: bool) -> list[dict[str, str]]:
-    if translated:
-        # Overlays may omit fields. Type-check supplied scalar values too, without
-        # treating legacy mismatches on an unchanged field as new breakage.
-        fields = [
-            {**f, "required": False}
-            for f in fields
-            if values.get(f["name"]) not in (None, "", [], {})
-        ]
-    return validate_content_fields({"fields": fields}, values)[1]
+    return validate_content_fields({"fields": fields}, values, translation=translated)[1]
 
 
 def _conflict(

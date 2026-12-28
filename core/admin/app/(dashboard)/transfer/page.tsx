@@ -8,6 +8,7 @@ import { useAccess } from '@/lib/access';
 import DomainTransfer, {
   Expiry,
   Rights,
+  WordPressSummary,
   stageInfo,
   type Stage,
 } from '@/components/transfer/DomainTransfer';
@@ -501,6 +502,7 @@ export default function ImportPage() {
           {d.expired}
         </div>
       )}
+      {state?.plan.wp_counts && !expired && <WordPressSummary counts={state.plan.wp_counts} />}
       {state && !done && !expired && (
         <>
           {domain && <p className="text-sm text-muted">{d.cleanup}</p>}

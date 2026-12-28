@@ -337,8 +337,10 @@ async def save(session, c, last, user, change):
             ensure((prev["id"], prev["version"], prev["locale_id"]) == (*identity(t), loc.id))
         if change.fields is None:
             raise HTTPException(422, "Translation fields required")
+        definition = await content_type_definition(session, get_settings(), c.content_type_id)
+        fields = validate_fields_or_422(definition, change.fields, translation=True)
         data["translations"][change.locale] = translation_snapshot(
-            t, loc, change.fields, data, user, meta=t.meta if t else None
+            t, loc, fields, data, user, meta=t.meta if t else None
         )
     else:
         require(can_edit(user, c))
@@ -400,18 +402,15 @@ async def validate(session, c, row, *, check_numbers=False):
             "Translation changed: " + code,
         )
         translated = validate_fields_or_422(definition, part["fields"], translation=True)
-        if check_numbers and t:
+        if check_numbers:
             original = c.fields
-            if t.source_version and t.source_version != c.version:
+            if t and t.source_version and t.source_version != c.version:
                 original = await session.scalar(select(ContentVersion.fields).where(
                     ContentVersion.content_id == c.id,
                     ContentVersion.version == t.source_version,
                 )) or c.fields
-            shared = shared_names(definition["fields"])
             paths = retained_numbers(
-                translation_fields(original, shared),
-                translation_fields(row.data["fields"], shared),
-                translated,
+                original, row.data["fields"], translated, shared_names(definition["fields"])
             )
             if paths:
                 raise HTTPException(422, detail={
@@ -485,7 +484,9 @@ async def publish(session, background, c, row, actor, *, scheduled=False):
         t.translated_by = part["author"]
         t.status = part["status"]
         t.source_version = c.version
-        t.progress = translation_progress(definition, c.fields, t.fields)
+        t.progress = translation_progress(
+            definition, c.fields, t.fields, published=t.status == "published"
+        )
         await session.flush()
         await emit_translation_changed(
             session, background, c, t, code, event, old, notify_parent=False

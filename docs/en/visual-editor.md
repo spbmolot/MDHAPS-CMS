@@ -48,3 +48,5 @@ With `settings:manage` you can preview a kit’s styles and adjust the palette, 
 ## Reuse and undo
 
 Use undo and redo during editing. Save a frequently used section in the library and insert a copy on another page. Review links, translations and image alternatives in the copy. For previously saved changes use [revision history](content.md). Check theme compatibility before switching templates.
+
+In Studio the editor and site fetch published services through `POST /api/public/studio/services`, up to 100 slugs per request. The catalog supplies the localized duration. If a service is missing, check its slug and publication status.

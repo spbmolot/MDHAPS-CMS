@@ -1,6 +1,6 @@
-# MDHAPS · Documentation · 1.3.0
+# MDHAPS · Documentation · 1.3.1
 
-[ZIP · 10 languages / 10 языков](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0-docs.zip) · [SHA-256](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0-docs.zip.sha256)
+[ZIP · 10 languages / 10 языков](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.1/mdhaps-1.3.1-docs.zip) · [SHA-256](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.1/mdhaps-1.3.1-docs.zip.sha256)
 
 ## Handbook / Руководство
 

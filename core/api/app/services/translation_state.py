@@ -2,10 +2,12 @@
 
 import json
 import re
+from collections.abc import Iterator
+from html import unescape
 from typing import Any
 
-from sqlalchemy import Connection, Text, and_, case, cast, func, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import Connection, Text, and_, case, cast, func, literal, select
+from sqlalchemy.dialects.postgresql import ARRAY, JSONPATH
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.core_models import Content
@@ -46,9 +48,56 @@ def shared_names(fields: list[dict]) -> tuple[str, ...]:
     return tuple(sorted(field["name"] for field in fields if field.get("shared")))
 
 
-def translation_progress(definition: dict, original: dict, translated: dict) -> int:
-    names = original.keys() - set(shared_names(definition.get("fields", [])))
-    return int(100 * len(names & translated.keys()) / len(names)) if names else 100
+def _text(value: Any, field: dict) -> str:
+    if isinstance(value, list) and field.get("name") == "tags":
+        value = ", ".join(tag for tag in value if isinstance(tag, str))
+    if not isinstance(value, str):
+        return ""
+    if field.get("type") == "richtext":
+        value = unescape(re.sub(r"</?[a-zA-Z][^<>]*>", " ", value))
+    return " ".join(value.split())
+
+
+def _text_pairs(field: dict, original: Any, translated: Any) -> Iterator[tuple[str, str]]:
+    """Count text leaves using the schema rather than layout keys or media."""
+    kind = field.get("type", "object")
+    if field.get("shared"):
+        return
+    if kind in ("text", "textarea", "richtext"):
+        if source := _text(original, field):
+            yield source, _text(translated, field)
+    elif kind == "object" and isinstance(original, dict):
+        values = translated if isinstance(translated, dict) else {}
+        for child in field.get("children") or []:
+            name = child["name"]
+            yield from _text_pairs(child, original.get(name), values.get(name))
+    elif kind in ("blocks", "array") and isinstance(original, list):
+        blocks = {block["name"]: block for block in field.get("block_types") or []}
+        for i, item in enumerate(original):
+            target = translated[i] if isinstance(translated, list) and i < len(translated) else None
+            child = field.get("item") or {}
+            if kind == "blocks":
+                if not isinstance(item, dict) or not isinstance(item.get("type"), str):
+                    continue
+                child = blocks.get(item["type"], {})
+                if not isinstance(target, dict) or target.get("type") != item["type"]:
+                    target = None
+            yield from _text_pairs(child, item, target)
+
+
+def translation_progress(
+    definition: dict, original: dict, translated: dict, *, published: bool = False
+) -> int:
+    """Copied text is a starting point. Publication approves deliberate matches."""
+    fields = definition.get("fields")
+    if fields is None:
+        fields = [{"name": key, "type": "text"} for key in original]
+    total = completed = 0
+    for source, target in _text_pairs({"children": fields}, original, translated):
+        total += 1
+        if target and (published or source != target):
+            completed += 1
+    return 100 * completed // total if total else 0
 
 
 async def shared_schema(session: AsyncSession) -> dict[str, tuple[str, ...]]:
@@ -70,13 +119,86 @@ def translation_fields(value: Any, shared: tuple[str, ...] = ()) -> Any:
     return value
 
 
-def retained_numbers(old: dict, new: dict, translated: dict) -> list[str]:
+# Keep a shared duration out of the translation queue unless the old number
+# occurs next to a week unit in text. Both database paths use the same pattern.
+_DIGITS = "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹०१२३४५६७८९０１２３４５６７８９"
+_ASCII = "0123456789" * 4
+_MARKUP = r"</?[a-zA-Z][^<>]*>|&(?:nbsp|#160|#xA0);"
+_WEEK_START = r"(^|[^0-9.,])"
+_WEEK_END = (
+    "[\\s\u00a0\u202f-]*"
+    r"(?:周|週|星期|週間|(?:weeks?|недел(?:ь|я|и|ю|е|ей|ями|ях)|semaines?|semanas?|"
+    r"wochen?|أسابيع|أسبوعًا|أسبوعا?|सप्ताह|हफ्ते|हफ़्ते)(?:$|[^a-zа-яё0-9]))"
+)
+
+
+def _strings(value: Any, path: str = "") -> Iterator[tuple[str, str]]:
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict | list):
+        entries = value.items() if isinstance(value, dict) else enumerate(value)
+        for key, item in entries:
+            if key != "_design":
+                yield from _strings(item, f"{path}.{key}" if path else str(key))
+
+
+def repeated_weeks(
+    old: dict, new: dict, translated: dict, shared: tuple[str, ...]
+) -> Iterator[tuple[str, str]]:
+    """Locate the original translated phrases for the side-by-side comparison."""
+    weeks = old.get("minimum_weeks")
+    if (
+        "minimum_weeks" not in shared
+        or type(weeks) not in (int, float)
+        or not 1 <= weeks <= 9999
+        or int(weeks) != weeks
+        or weeks == new.get("minimum_weeks")
+    ):
+        return
+    pattern = re.compile(_WEEK_START + str(int(weeks)) + _WEEK_END, re.I)
+    digits = str.maketrans(_DIGITS, _ASCII)
+    for path, text in _strings(translated):
+        if pattern.search(re.sub(_MARKUP, " ", text, flags=re.I).translate(digits)):
+            yield path, text
+
+
+def _pg_repeated_weeks():
+    """Scan string *values* only, after filtering for changed shared weeks."""
+    previous = ContentVersion.fields["minimum_weeks"]
+    weeks = func.substring(previous.as_string(), r"^([1-9][0-9]{0,3})(?:\.0+)?$")
+    texts = func.jsonb_path_query_array(
+        func.mdhaps_translation_fields(ContentTranslation.fields),
+        cast('strict $.** ? (@.type() == "string")', JSONPATH),
+    )
+    phrase = func.jsonb_array_elements_text(texts).column_valued("phrase")
+    cleaned = func.translate(func.regexp_replace(phrase, _MARKUP, " ", "gi"), _DIGITS, _ASCII)
+    pattern = literal(_WEEK_START) + weeks + literal(_WEEK_END)
+    match = (
+        select(1)
+        .where(cleaned.bool_op("~*")(pattern.self_group()))
+        .correlate(ContentTranslation, ContentVersion)
+        .exists()
+    )
+    return case(
+        (and_(
+            func.jsonb_typeof(previous) == "number",
+            previous.is_distinct_from(Content.fields["minimum_weeks"]),
+        ), match),
+        else_=False,
+    )
+
+
+def retained_numbers(
+    old: dict, new: dict, translated: dict, shared: tuple[str, ...] = ()
+) -> list[str]:
     """Flag only a number removed from the source but still visible in that same field."""
     def numbers(value):
         return set(re.findall(r"\d+", str(value))) if type(value) in (str, int, float) else set()
 
-    affected = []
-    for change in version_differences(old, new, []):
+    affected = [path for path, _ in repeated_weeks(old, new, translated, shared)]
+    for change in version_differences(
+        translation_fields(old, shared), translation_fields(new, shared), []
+    ):
         if change["kind"] != "replace":
             continue
         value = translated
@@ -90,7 +212,7 @@ def retained_numbers(old: dict, new: dict, translated: dict) -> list[str]:
                 break
         if (numbers(change["old"]) - numbers(change["new"])) & numbers(value):
             affected.append(".".join(map(str, change["path"])))
-    return affected
+    return list(dict.fromkeys(affected))
 
 
 def _sqlite_helpers(connection: Connection) -> None:
@@ -98,15 +220,19 @@ def _sqlite_helpers(connection: Connection) -> None:
     if connection.info.get("translation_helpers"):
         return
 
-    def same_fields(old: str, new: str, excluded: str) -> bool:
+    def same_fields(old: str, new: str, excluded: str, translated: str) -> bool:
         if old == new:
             return True
         names = tuple(json.loads(excluded))
-        left = translation_fields(json.loads(old), names)
-        right = translation_fields(json.loads(new), names)
+        before, after = json.loads(old), json.loads(new)
+        if "minimum_weeks" in names and before.get("minimum_weeks") != after.get("minimum_weeks"):
+            if next(repeated_weeks(before, after, json.loads(translated), names), None):
+                return False
+        left = translation_fields(before, names)
+        right = translation_fields(after, names)
         return next(version_differences(left, right, []), None) is None
 
-    connection.connection.create_function("mdhaps_same_fields", 3, same_fields)
+    connection.connection.create_function("mdhaps_same_fields", 4, same_fields)
     connection.info["translation_helpers"] = True
 
 
@@ -143,7 +269,7 @@ async def translation_cells(session: AsyncSession):
     if sqlite:
         exclusions = {kind: json.dumps(names) for kind, names in shared.items()}
         ignored = case(exclusions, value=Content.content_type_id, else_="[]") if shared else "[]"
-        equal = func.mdhaps_same_fields(ContentVersion.fields, Content.fields, ignored)
+        equal = func.mdhaps_same_fields(ContentVersion.fields, Content.fields, ignored, t.fields)
     else:
         def project(column):
             if shared:
@@ -155,6 +281,11 @@ async def translation_cells(session: AsyncSession):
             (ContentVersion.fields == Content.fields, True),
             else_=project(ContentVersion.fields) == project(Content.fields),
         )
+        kinds = [kind for kind, names in shared.items() if "minimum_weeks" in names]
+        if kinds:
+            equal = and_(equal, ~case(
+                (Content.content_type_id.in_(kinds), _pg_repeated_weeks()), else_=False
+            ))
     # A new version alone (publication, metadata, revert) is not a text change.
     # Unknown baseline means a manual check, never a fabricated difference.
     cell_state = case(

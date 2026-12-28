@@ -755,6 +755,7 @@ export default function TranslationManager({
                   {error}
                 </div>
               )}
+              {translations.length > 0 && <p className="text-sm text-muted">{labels.matches}</p>}
               {/* Existing translations */}
               {translations.map((translation) => (
                 <div
@@ -780,7 +781,9 @@ export default function TranslationManager({
                             style={{ width: `${translation.progress}%` }}
                           />
                         </div>
-                        <span className="text-xs text-muted/70">{translation.progress}%</span>
+                        <span className="text-xs text-muted">
+                          {labels.progress} {translation.progress}%
+                        </span>
                       </div>
                     </div>
                   </div>

@@ -1,6 +1,8 @@
 import type { LocaleCode } from '@/lib/i18n';
 
 const en = {
+  progress: 'Text completion',
+  matches: 'Empty text does not count. Publishing accepts text that matches the source.',
   changes: 'Source changes',
   before: 'Before',
   after: 'Now',
@@ -23,6 +25,9 @@ const en = {
 export const diffLabels = {
   en,
   ru: {
+    progress: 'Заполнено текстов',
+    matches:
+      'Пустой текст не учитывается. Публикуя перевод, вы подтверждаете совпадения с оригиналом.',
     changes: 'Изменения оригинала',
     before: 'Было',
     after: 'Стало',
@@ -41,6 +46,8 @@ export const diffLabels = {
     less: 'Свернуть',
   },
   zh: {
+    progress: '文本完成度',
+    matches: '空白文本不计入进度。发布即表示确认保留与原文相同的文本。',
     changes: '原文改动',
     before: '之前',
     after: '现在',
@@ -57,6 +64,8 @@ export const diffLabels = {
     less: '收起',
   },
   es: {
+    progress: 'Textos completados',
+    matches: 'El texto vacío no cuenta. Al publicar, aceptas el texto idéntico al original.',
     changes: 'Cambios en el original',
     before: 'Antes',
     after: 'Ahora',
@@ -75,6 +84,9 @@ export const diffLabels = {
     less: 'Mostrar menos',
   },
   fr: {
+    progress: 'Textes complétés',
+    matches:
+      'Les textes vides ne comptent pas. Publier confirme les textes identiques à l’original.',
     changes: 'Modifications de l’original',
     before: 'Avant',
     after: 'Maintenant',
@@ -96,6 +108,9 @@ export const diffLabels = {
     less: 'Réduire',
   },
   de: {
+    progress: 'Ausgefüllte Texte',
+    matches:
+      'Leere Texte zählen nicht. Mit der Veröffentlichung bestätigen Sie Übereinstimmungen mit dem Original.',
     changes: 'Änderungen im Original',
     before: 'Vorher',
     after: 'Jetzt',
@@ -117,6 +132,9 @@ export const diffLabels = {
     less: 'Weniger anzeigen',
   },
   pt: {
+    progress: 'Textos preenchidos',
+    matches:
+      'Textos vazios não contam. Ao publicar, você confirma os textos idênticos ao original.',
     changes: 'Alterações no original',
     before: 'Antes',
     after: 'Agora',
@@ -136,6 +154,8 @@ export const diffLabels = {
     less: 'Mostrar menos',
   },
   ja: {
+    progress: 'テキストの入力率',
+    matches: '空欄は集計に含まれません。公開すると原文と同じテキストも承認されます。',
     changes: '原文の変更点',
     before: '変更前',
     after: '変更後',
@@ -153,6 +173,8 @@ export const diffLabels = {
     less: '折りたたむ',
   },
   ar: {
+    progress: 'اكتمال النصوص',
+    matches: 'لا يُحتسب النص الفارغ. عند النشر، تؤكد اعتماد النصوص المطابقة للأصل.',
     changes: 'تغييرات النص الأصلي',
     before: 'سابقًا',
     after: 'الآن',
@@ -170,6 +192,9 @@ export const diffLabels = {
     less: 'عرض أقل',
   },
   hi: {
+    progress: 'भरे गए टेक्स्ट',
+    matches:
+      'खाली टेक्स्ट नहीं गिना जाता। प्रकाशित करने पर मूल पाठ से मेल खाने वाले टेक्स्ट की पुष्टि होती है।',
     changes: 'मूल पाठ में बदलाव',
     before: 'पहले',
     after: 'अब',

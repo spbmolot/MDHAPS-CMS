@@ -1,6 +1,6 @@
 # Import und Testumgebung
 
-[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
+[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
 
 Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `028` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
 
@@ -31,6 +31,8 @@ Starten Sie die Prüfung. Bis zur Bestätigung fordert der Assistent nur den Nac
 Liefern Sie die Datei als `text/plain` und die API-Antwort als `application/json` aus. Geben Sie in MDHAPS Ownership nur den Code ein und klicken Sie auf `Publish for 15 minutes`. Zum Widerruf klicken Sie auf `Revoke` oder deaktivieren das Plugin. Starten Sie den Scan binnen 15 Minuten nach Erhalt des Codes. Vor dem Download prüft der Assistent die Kontrolle erneut. Der gesamte Feed muss auch bei kleinerer Auswahl in 8 MiB und 1.000 Einträge passen.
 
 Prüfen Sie nach der Bestätigung die erkannte Quelle. Wählen Sie ein Limit von 1 bis 1.000 öffentlichen WordPress-Beiträgen und -Seiten oder einen einzelnen öffentlichen RSS-, Atom- oder JSON-Feed. Geben Sie für den Feed den Pfad innerhalb der Installation ab der Domainwurzel an, etwa `/blog/feed/`, ohne Abfrageparameter oder Fragment. Nur bei WordPress werden Bilder auf Wunsch automatisch geladen. Wenn die Erkennung scheitert, prüfen Sie den Pfad oder laden Sie einen autorisierten Export manuell hoch. Warten Sie, bis der Scan abgeschlossen ist, entfernen Sie den Prüfwert und deaktivieren Sie das temporäre Plugin.
+
+Im WordPress-Assistenten wählt `wp_type` Beiträge (`posts`), Seiten (`pages`) oder beides (`both`, Standard). Bei beiden Typen wechseln sich die Einträge bis zur gemeinsamen Grenze ab. Vergleichen Sie in `wp_counts` (`total`, `included`, `skipped`, `remaining`) je Typ Gesamtzahl, übernommene, übersprungene und verbleibende Einträge. Wählen Sie für den Rest einen Typ oder exportieren Sie Zeiträume über die Befehlszeile. Lassen Sie den Parameter bei Feeds weg.
 
 Der Assistent nutzt öffentliches HTTPS auf Port 443, prüft Adressen, sperrt interne Netze, Anmeldungen und Weiterleitungen und beachtet `robots.txt`. Pro Host ist eine Anfrage pro Sekunde erlaubt, insgesamt bis zu 240 Anfragen in fünf Minuten. Verkleinern Sie bei Überschreitung die Auswahl. Untersagt die Website Downloads, bitten Sie den Betreiber um einen Export.
 

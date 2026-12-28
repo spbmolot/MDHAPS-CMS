@@ -12,6 +12,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 Lee `items` y avanza con `page` hasta `pages`. Usa el `slug` del elemento para `GET /api/content/{content_type}/{slug}`. El tipo de contenido determina la estructura de `fields`. Las consultas públicas devuelven contenido publicado. Una lista vacía puede indicar que solo hay borradores. Para obtener una lista localizada, pasa `locale=ru` tras activar ese idioma.
 
+En la respuesta de `GET /api/content/{content_type}/{slug}`, `published_locales` enumera los idiomas activos con traducciones publicadas. No se base en este campo para los borradores. Para `hreflang`, incluya el idioma principal y compruebe que cada página está disponible.
+
 ## Elige las credenciales
 
 - Para un servicio, un administrador con `api_keys:manage` crea una clave en Configuración → Claves de API. Copia el secreto una sola vez al almacén de secretos del servidor, fija la caducidad y concede solo los [permisos](roles.md) necesarios. Envía `X-API-Key` o `Authorization: Bearer`. Una clave de máquina no puede gestionar usuarios ni emitir más claves.

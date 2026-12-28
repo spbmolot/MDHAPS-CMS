@@ -5,7 +5,8 @@ import { sanitizeRichText } from '@/lib/sanitize';
 import { PageBlocks, startsWithHero } from '@/components/page-blocks';
 import { formatDateLong } from '@/lib/posts';
 import { localizedContent } from '@/lib/i18n/translated-content';
-import { localeAlternates, localeOg, localizedHref } from '@/lib/i18n/config';
+import { localeOg } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 
 export const revalidate = 60;
@@ -30,14 +31,15 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
   ).catch(() => null);
   if (!page) return {};
   const { title, description, ogTitle, ogDescription } = (await localizedContent(page, locale)).seo;
-  const canonicalPath = localizedHref(locale, `/${page.slug}`);
+
   return {
     title,
     description,
-    alternates: {
-      canonical: canonicalPath,
-      languages: localeAlternates(`/${page.slug}`),
-    },
+    alternates: (await getRouting()).metadata(
+      locale,
+      `/${page.slug}`,
+      page.published_locales ?? []
+    ),
     openGraph: {
       type: 'article',
       title: ogTitle ?? title,

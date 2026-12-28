@@ -22,7 +22,7 @@ function destination(locale: Locale) {
   return localizedHref(pathname + search + hash, locale);
 }
 
-export function AccentPicker({ language }: { language: Locale }) {
+export function AccentPicker({ language, active }: { language: Locale; active: Locale[] }) {
   useEffect(connectSiteAccent, []);
   const { theme, locale, status, preferenceError } = useSyncExternalStore(
     accentStore.subscribe,
@@ -53,7 +53,7 @@ export function AccentPicker({ language }: { language: Locale }) {
 
   useEffect(() => {
     if (status !== 'saved' && status !== 'guest') return;
-    const choice = isLocale(locale) ? locale : null;
+    const choice = isLocale(locale) && active.includes(locale) ? locale : null;
     const explicit = choice !== null && manual.current === choice;
     manual.current = null;
     if (!explicit && (preview || document.getElementById('studio-not-found'))) return;
@@ -75,8 +75,9 @@ export function AccentPicker({ language }: { language: Locale }) {
     } catch {
       /* URL navigation also works without storage. */
     }
-    if (target && target !== language) router.replace(destination(target), { scroll: false });
-  }, [language, locale, status, path, preview, router]);
+    if (target && active.includes(target) && target !== language)
+      router.replace(destination(target), { scroll: false });
+  }, [active, language, locale, status, path, preview, router]);
 
   function switchTheme() {
     const next = dark ? 'light' : 'dark';
@@ -102,7 +103,13 @@ export function AccentPicker({ language }: { language: Locale }) {
 
   return (
     <div className="display-tools">
-      <LanguageMenu key={language} value={language} onSelect={switchLanguage} disabled={busy} />
+      <LanguageMenu
+        active={active}
+        key={language}
+        value={language}
+        onSelect={switchLanguage}
+        disabled={busy}
+      />
       {createElement('mdhaps-accent', {
         lang: language,
         style: { display: 'inline-block', width: 40, height: 40, flexShrink: 0 },

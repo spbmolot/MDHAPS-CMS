@@ -8,18 +8,18 @@
 
 [Read the manual](docs/en/README.md) · [Server installation](docs/en/production.md) · [Release archives](docs/en/releases.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## Download MDHAPS 1.3.0
+## Download MDHAPS 1.3.1
 
-[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0.tar.gz) · [Offline manual in ten languages](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.0/mdhaps-1.3.0-docs.zip) · [Checksums and release notes](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0)
+[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.1/mdhaps-1.3.1.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.1/mdhaps-1.3.1.tar.gz) · [Offline manual in ten languages](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.3.1/mdhaps-1.3.1-docs.zip) · [Checksums and release notes](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1)
 
 Both system archives contain the same source code and installation scripts. [Verify the download](docs/en/releases.md) before extracting it. Installation requires an internet connection. To read the manual offline, extract the entire documentation archive and open `index.html`.
 
 ## Run locally
 
-For local development, use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it, enter the `mdhaps-1.3.0` directory and skip the first two commands.
+For local development, use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it, enter the `mdhaps-1.3.1` directory and skip the first two commands.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -59,7 +59,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-For an existing site, [back up and rehearse restoration](docs/en/recovery.md) before updating. Upgrade the API, its Python dependencies (including `dnspython`) and the admin panel together. MDHAPS 1.3.0 keeps database revision `028` from 1.2.0. For older installations, run the standard upgrade to apply pending migrations. Transfer clients must send `rights: true` on preview and apply, plus `confirm: true` on apply. [See the migration guide](docs/en/transfer.md) for the required permissions, Redis setup and WordPress CLI changes.
+For an existing site, [back up and rehearse restoration](docs/en/recovery.md) before updating. Upgrade the API, its Python dependencies (including `dnspython`) and the admin panel together. MDHAPS 1.3.1 keeps database revision `028` from 1.2.0. For older installations, run the standard upgrade to apply pending migrations. Transfer clients must send `rights: true` on preview and apply, plus `confirm: true` on apply. [See the migration guide](docs/en/transfer.md) for the required permissions, Redis setup and WordPress CLI changes.
+
+Update the active theme as well. In 1.3.1, check the published languages, review older translations and compare WordPress counts for posts and pages.
 
 ## Community and licensing
 

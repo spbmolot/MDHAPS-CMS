@@ -1,6 +1,6 @@
 # Importações e ambiente de testes
 
-O [MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
+O [MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
 
 Faça um backup do site e aplique as migrações até a `028` inclusive com `init_db.py`. Abra `/transfer` com a permissão `content:write`. Para importar por domínio, você também precisa de `settings:manage` e do Redis. O armazenamento temporário de imagens de arquivos também exige o Redis.
 
@@ -31,6 +31,8 @@ Inicie a verificação. Até a confirmação, o assistente solicita apenas a pro
 Sirva o arquivo como `text/plain` e a resposta da API como `application/json`. No MDHAPS Ownership, cole apenas o código e clique em `Publish for 15 minutes`. Para revogá-lo, clique em `Revoke` ou desative o plugin. Inicie a análise em até 15 minutos após receber o código. O assistente verifica o código novamente antes do download. O feed inteiro deve respeitar o limite de 8 MiB e 1.000 entradas, mesmo que você selecione menos.
 
 Após a verificação, confira a origem detectada. Escolha um limite de 1 a 1.000 posts e páginas públicos do WordPress ou um único feed público RSS, Atom ou JSON Feed. Informe o caminho do feed dentro da instalação a partir da raiz do domínio, como `/blog/feed/`, sem parâmetros ou fragmentos. O download automático de imagens está disponível apenas para WordPress. Se a detecção falhar, confira o caminho ou envie manualmente uma exportação autorizada. Aguarde o fim da verificação dos materiais, remova a prova e desative o plugin temporário.
+
+No assistente do WordPress, `wp_type` permite escolher posts (`posts`), páginas (`pages`) ou ambos (`both`, padrão). Neste último caso eles se alternam até o limite total. Confira em `wp_counts` (`total`, `included`, `skipped`, `remaining`) o total declarado, os itens incluídos, ignorados e restantes de cada tipo. Para o restante, escolha um tipo ou exporte por período no terminal. Omita a opção para feeds.
 
 O assistente usa HTTPS público na porta 443, valida os endereços, bloqueia redes internas, logins e redirecionamentos e respeita `robots.txt`. A varredura permite uma solicitação por segundo por host, até 240 solicitações em cinco minutos. Reduza a seleção se atingir o limite. Se o site proibir downloads, solicite uma exportação ao proprietário.
 

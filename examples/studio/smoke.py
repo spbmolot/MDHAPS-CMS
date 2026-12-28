@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
 from pathlib import Path
 
 import httpx
@@ -19,6 +21,71 @@ ROOT = HERE.parents[1]
 API = ROOT / "core" / "api"
 STUDIO = ROOT / "themes" / "studio"
 PY = sys.executable
+
+
+class PublicHead(HTMLParser):
+    def __init__(self, page):
+        super().__init__()
+        self.alternates = {}
+        self.canonical = None
+        self.title = ""
+        self.language = None
+        self.in_title = False
+        self.feed(page.raise_for_status().text)
+
+    def handle_starttag(self, tag, attrs):
+        item = dict(attrs)
+        if tag == "title":
+            self.in_title = True
+        if tag == "html":
+            self.language = item.get("lang")
+        if tag == "link" and item.get("rel") in ("canonical", "alternate"):
+            url = urlsplit(item["href"])
+            assert url.scheme in ("https", "http") and url.netloc
+            path = url.path + ("?" + url.query if url.query else "")
+            if item["rel"] == "canonical":
+                self.canonical = path
+            elif "hreflang" in item:
+                self.alternates[item["hreflang"]] = path
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.title += data
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self.in_title = False
+
+
+def check_language_links(client, site, headers):
+    # The only active languages here are English (source) and Russian.
+    path = "/services/house"
+    translated = path + "?lang=ru"
+    endpoint = "/api/i18n/content/service/house/translations"
+
+    def head(url):
+        return PublicHead(client.get(site + url))
+
+    def original():
+        assert head(path).alternates == {"en": path, "x-default": path}
+        fallback = head(translated)
+        assert fallback.canonical == path and not fallback.alternates
+
+    original()
+    client.post(endpoint, headers=headers, json={
+        "locale_code": "ru", "fields": {"title": "Проверка перевода"},
+        "status": "published",
+    }).raise_for_status()
+    try:
+        links = {"en": path, "ru": translated, "x-default": path}
+        for url in (path, translated):
+            page = head(url)
+            assert page.canonical == url and page.alternates == links, page.alternates
+            assert page.language == ("ru" if url == translated else "en")
+        assert head(translated).title == "Проверка перевода"
+    finally:
+        client.delete(endpoint + "/ru", headers=headers).raise_for_status()
+    original()
 
 
 def port():
@@ -212,6 +279,7 @@ def run(directory, source, target=None):
             def locales():
                 return client.get("/api/i18n/locales?active_only=false").raise_for_status().json()
 
+            check_language_links(client, site, headers)
             before = locales()
             assert next(row["code"] for row in before if row["is_default"]) == "en"
             assert seed_translations(client, headers, dry_run=True) == 54
@@ -225,6 +293,11 @@ def run(directory, source, target=None):
             created = seed_translations(client, headers, set_source_ru=True)
             assert created == 54
             assert next(row["code"] for row in locales() if row["is_default"]) == "ru"
+            assert PublicHead(client.get(site + "/")).language == "ru"
+            specialist = PublicHead(client.get(site + "/specialists/vera?lang=fr"))
+            assert specialist.canonical == "/specialists/vera?lang=fr"
+            assert specialist.alternates["ru"] == "/specialists/vera"
+            assert len(specialist.alternates) == 11
             house = client.get("/api/content/service/house").raise_for_status().json()
             center = client.get(
                 "/api/i18n/center", params={"content_id": house["id"]}, headers=headers

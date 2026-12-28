@@ -44,6 +44,8 @@ export function useTools() {
         return d.exposure;
       case 'invalid_site':
         return d.invalidSite;
+      case 'wp_empty':
+        return d.wpEmpty;
       case 'proof_failed':
         return d.proofFailed;
       case 'proof_expired':

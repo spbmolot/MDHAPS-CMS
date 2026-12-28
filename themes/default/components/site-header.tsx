@@ -7,7 +7,8 @@ import { NavLinks } from './nav-links';
 import { MobileNav } from './mobile-nav';
 import { LanguageSwitcher } from './language-switcher';
 import { PreferenceError } from './preference-error';
-import { localizedHref, type Locale } from '@/lib/i18n/config';
+import type { Locale } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import type { Dictionary } from '@/lib/i18n/dictionaries/en';
 import type { ThemeSettings } from '@/lib/site-settings';
 
@@ -25,7 +26,8 @@ interface SiteHeaderProps {
  * is shown. A sticky element is a positioned ancestor, so the mobile panel
  * anchors to the header's bottom edge.
  */
-export function SiteHeader({ locale, dict, settings }: SiteHeaderProps) {
+export async function SiteHeader({ locale, dict, settings }: SiteHeaderProps) {
+  const { localizedHref } = await getRouting();
   const menuLinks = settings?.menus?.main;
   const siteName = settings?.siteName || 'MDHAPS';
 

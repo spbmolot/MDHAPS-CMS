@@ -48,3 +48,5 @@ Con el permiso `settings:manage` puede probar los estilos de un conjunto y ajust
 ## Reutilizar y deshacer
 
 Usa deshacer y rehacer al editar. Guarda una sección frecuente en la biblioteca e inserta una copia en otra página. Revisa enlaces, traducciones y textos alternativos de las imágenes de la copia. Para cambios ya guardados usa el [historial de revisiones](content.md). Comprueba la compatibilidad del tema antes de cambiar de plantilla.
+
+En Studio, el editor y el sitio consultan los servicios publicados mediante `POST /api/public/studio/services`, con hasta 100 identificadores por solicitud. El catálogo proporciona el plazo en el idioma elegido. Si falta un servicio, compruebe su dirección y estado de publicación.

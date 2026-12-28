@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -130,6 +130,11 @@ class ContentResponse(BaseModel):
     updated_at: datetime
     created_by: str
     updated_by: str
+
+
+class ContentDetailResponse(ContentResponse):
+    """Only active, published translations, never a list of editorial drafts."""
+    published_locales: list[str] = Field(default_factory=list)
 
 
 class ContentListResponse(BaseModel):
@@ -358,7 +363,7 @@ async def create_preview_token(
     return ContentPreviewTokenResponse(preview_token=token, expires_at=expires_at)
 
 
-@router.get("/{content_type}/{slug}", response_model=ContentResponse)
+@router.get("/{content_type}/{slug}", response_model=ContentDetailResponse)
 async def get_content_by_slug(
     content_type: str,
     slug: str,
@@ -367,7 +372,7 @@ async def get_content_by_slug(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     current_user: TokenData | None = Depends(get_current_user_optional),
-) -> ContentResponse:
+) -> ContentDetailResponse:
     """
     Get single content by slug.
     Public endpoint returns only published content.
@@ -383,9 +388,11 @@ async def get_content_by_slug(
 
     revision = await preview_revision(session, draft_token, content, settings)
     if revision:
-        return content_to_response(content).model_copy(update={
-            "fields": revision.data["fields"], "meta": revision.data["meta"], "status": "draft",
-        })
+        return ContentDetailResponse.model_validate(
+            content_to_response(content).model_copy(update={
+                "fields": revision.data["fields"], "meta": revision.data["meta"], "status": "draft",
+            }), from_attributes=True,
+        )
     # A valid preview token grants read access to this one draft.
     if not can_see_drafts(current_user) and content.status != "published":
         if not draft_token or not content_preview_token_allows(draft_token, content_type, slug, settings):
@@ -394,18 +401,35 @@ async def get_content_by_slug(
                 detail=f"Content not found: {content_type}/{slug}",
             )
 
-    response = content_to_response(content)
-    if content_type == "service" and studio_locale and not draft_token:
-        translated = await session.scalar(
-            select(ContentTranslation.fields)
-            .join(Locale, Locale.id == ContentTranslation.locale_id)
+    response = ContentDetailResponse.model_validate(content_to_response(content), from_attributes=True)
+    if content.status == "published" and not draft_token:
+        # Fetch only language codes. Never load the body of every translation
+        # just to render the alternate URLs for a single page.
+        response.published_locales = list(await session.scalars(
+            select(Locale.code)
+            .join(ContentTranslation, Locale.id == ContentTranslation.locale_id)
             .where(
                 ContentTranslation.content_id == content.id,
                 ContentTranslation.status == "published",
                 Locale.is_active,
-                Locale.code == studio_locale,
             )
-        )
+            .order_by(Locale.code)
+        ))
+    if content_type == "service" and studio_locale and not draft_token:
+        translated = None
+        if studio_locale in response.published_locales:
+            row = (await session.execute(
+                select(ContentTranslation.fields, ContentTranslation.meta)
+                .join(Locale, Locale.id == ContentTranslation.locale_id)
+                .where(
+                    ContentTranslation.content_id == content.id,
+                    ContentTranslation.status == "published",
+                    Locale.is_active,
+                    Locale.code == studio_locale,
+                )
+            )).one_or_none()
+            if row:
+                translated, response.meta = row
         response.fields = localized_fields(content_type, content.fields, translated, studio_locale)
     return response
 

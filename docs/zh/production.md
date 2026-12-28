@@ -151,3 +151,9 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 ```
 
 直接跟踪 Git 的安装请取消设置 `MDHAPS_SOURCE_DIR`，使用同一更新程序，Linux 加 `--ref`，Windows 加 `-Ref`，后接已审核标签或提交。若未提供新路径，本地副本会使用已保存的源码路径。要更改更新检查所用的公开网址，请设置 `MDHAPS_SITE_URL`。
+
+单独部署 API 时，请在项目根目录构建镜像。下例使用 Python 3.12。为数据、配置、上传文件和备份挂载持久卷。通过环境变量传入连接参数和两个密钥。Linux 服务示例用 `ENVIRONMENT=production` 运行 `core/api/start.sh`。重启后检查 `GET /api/health/ready`。数据库不可用时应返回 HTTP 503。
+
+```sh
+docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+```

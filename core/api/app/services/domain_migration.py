@@ -4,6 +4,8 @@ import hashlib
 import json
 import re
 import time
+from collections.abc import Iterator
+from itertools import chain, zip_longest
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
 
@@ -102,11 +104,32 @@ def collect_images(
             row["featured_image_url"] = url
 
 
+def _collection(
+    remote: proof.Remote, query: wp.Query, kind: str, counts: dict[str, int]
+) -> Iterator[tuple[str, dict[str, Any]]]:
+    cursor = {"pages": 0, "total": 0}
+    last = 0
+    while not cursor["pages"] or cursor["pages"] * query.per_page < cursor["total"]:
+        items = wp.read_page(remote, query, kind, cursor)
+        counts["total"] = cursor["total"]
+        for item in items:
+            if (
+                not isinstance(item, dict)
+                or not isinstance(item.get("id"), int)
+                or isinstance(item["id"], bool)
+                or item["id"] <= last
+            ):
+                raise proof.ExportError("Invalid collection")
+            last = item["id"]
+            yield kind, item
+
+
 def wordpress(remote: proof.Remote, state: stage.State, fields: dict[str, str]) -> str:
     limit = state["limit"]
+    selection = state.get("wp_type") or "both"
     query = wp.Query(
         remote.site,
-        ["posts", "pages"],
+        ["posts", "pages"] if selection == "both" else [selection],
         min(limit, 100),
         None,
         None,
@@ -117,33 +140,31 @@ def wordpress(remote: proof.Remote, state: stage.State, fields: dict[str, str]) 
     rows: list[str] = []
     visited: set[str] = set()
     size = 2
-    for kind in query.types:
-        cursor = {"pages": 0, "total": 0}
-        last = 0
-        while len(rows) < limit and (
-            not cursor["pages"] or cursor["pages"] * query.per_page < cursor["total"]
-        ):
-            for item in wp.read_page(remote, query, kind, cursor):
-                if (
-                    not isinstance(item, dict)
-                    or not isinstance(item.get("id"), int)
-                    or isinstance(item["id"], bool)
-                    or item["id"] <= last
-                ):
-                    raise proof.ExportError("Invalid collection")
-                last = item["id"]
-                row = wp.public_record(item, kind, remote)
-                if row is None:
-                    continue
-                if query.media:
-                    collect_images(remote, row, state, fields, visited)
-                record = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
-                size += len(record.encode()) + int(bool(rows))
-                if size > LIMIT:
-                    raise HTTPException(413, "too_large")
-                rows.append(record)
-                if len(rows) == limit:
-                    break
+    counts = {kind: {"total": 0, "included": 0, "skipped": 0} for kind in query.types}
+    # Alternate the two collections, then fill unused slots from the longer one.
+    # The first pair also obtains both WordPress totals when the limit is one.
+    streams = [_collection(remote, query, kind, counts[kind]) for kind in query.types]
+    for entry in chain.from_iterable(zip_longest(*streams)):
+        if entry is None:
+            continue
+        kind, item = entry
+        row = wp.public_record(item, kind, remote)
+        if row is None:
+            counts[kind]["skipped"] += 1
+            continue
+        if query.media:
+            collect_images(remote, row, state, fields, visited)
+        record = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+        size += len(record.encode()) + int(bool(rows))
+        if size > LIMIT:
+            raise HTTPException(413, "too_large")
+        rows.append(record)
+        counts[kind]["included"] += 1
+        if len(rows) == limit:
+            break
+    for tally in counts.values():
+        tally["remaining"] = tally["total"] - tally["included"] - tally["skipped"]
+    state["wp_counts"] = counts
     return "[" + ",".join(rows) + "]"
 
 
@@ -160,7 +181,10 @@ def download(budget: stage.RequestBudget) -> tuple[dict[str, Any], dict[str, str
     }
     fields: dict[str, str] = {}
     if budget.state["kind"] == "wordpress":
+        result["wp_type"] = budget.state.get("wp_type")
         data = wordpress(remote, result, fields)
+        if data == "[]":
+            return {"wp_counts": result["wp_counts"], "error": "wp_empty"}, {}
         expected = "wp_rest"
     else:
         body, _ = remote.get(budget.state["feed_path"], feed=True, max_bytes=LIMIT)

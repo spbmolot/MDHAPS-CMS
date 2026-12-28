@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, ImageIcon } from 'lucide-react';
 import { API_URL, apiFetch } from '@/lib/api';
 import { isObject, type FieldValues } from '@/lib/fieldValues';
+import { readServiceCards, serviceSlugs } from '../../../../packages/visual/services';
 import { chromeProps, designProps, type Viewport } from '../../../../packages/visual/design';
 import {
   CommonSection,
@@ -25,57 +26,38 @@ function visibleButton(button: FieldValues) {
   return /^(#|mailto:|tel:)/i.test(url) || !!imageUrl(url);
 }
 
-// Only use published related entries, even when the editor can access drafts.
-// One paginated read per language, shared between all service grids.
+// Use the exact public cards (including localized duration), not a catalogue scan.
 export function useServices(blocks: FieldValues[], locale?: string) {
   const [services, setServices] = useState<Map<string, Service>>(new Map());
-  const wanted = blocks
-    .flatMap((block) =>
-      block.type === 'service_grid' && Array.isArray(block.services)
-        ? block.services.filter((slug) => typeof slug === 'string' && /^[a-z0-9-]+$/.test(slug))
-        : []
+  const wanted = serviceSlugs(
+    blocks.flatMap((block) =>
+      block.type === 'service_grid' && Array.isArray(block.services) ? block.services : []
     )
+  )
     .sort()
     .join(',');
+  const language = isLocale(locale) ? locale : defaultLocale;
   useEffect(() => {
+    setServices(new Map());
     if (!wanted) return;
     const controller = new AbortController();
-    async function load() {
-      const found = new Map<string, Service>();
-      const missing = new Set(wanted.split(','));
-      const query = new URLSearchParams({ status: 'published', limit: '100' });
-      if (isLocale(locale)) query.set('locale', locale);
-      let page = 1;
-      while (!controller.signal.aborted) {
-        const response = await apiFetch('/api/content/service?' + query + '&page=' + page, {
-          signal: controller.signal,
-        });
-        if (!response.ok) break;
-        const result = await response.json();
-        for (const row of result.items) {
-          if (!missing.delete(row.slug)) continue;
-          found.set(row.slug, {
-            title: text(row.fields.title),
-            duration: text(row.fields.duration),
-          });
-        }
-        if (
-          !missing.size ||
-          !Number.isInteger(result.pages) ||
-          page >= result.pages ||
-          !result.items.length
-        )
-          break;
-        page++;
-      }
-      if (!controller.signal.aborted) setServices(found);
-    }
-    setServices(new Map());
-    void load().catch(() => {
-      /* A missing service is identified by its slug in the editor. */
-    });
+    void readServiceCards(wanted.split(','), language, async (body) => {
+      const response = await apiFetch('/api/public/studio/services', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      return response.ok ? response.json() : null;
+    })
+      .then((found) => {
+        if (!controller.signal.aborted) setServices(found);
+      })
+      .catch(() => {
+        /* Missing or unavailable services keep their slug in the editor. */
+      });
     return () => controller.abort();
-  }, [wanted, locale]);
+  }, [wanted, language]);
   return services;
 }
 

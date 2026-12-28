@@ -1,5 +1,20 @@
 import { Catalog } from '../catalog';
 import { isLocale } from '../i18n';
+import { pageMetadata } from '../metadata';
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ preview_token?: string }>;
+}) {
+  const { slug } = await params;
+  const { preview_token } = await searchParams;
+  return isLocale(slug)
+    ? pageMetadata('page', 'home', slug, preview_token)
+    : pageMetadata('page', slug, undefined, preview_token);
+}
+
 export default async function Page({
   params: route,
   searchParams: queryParams,

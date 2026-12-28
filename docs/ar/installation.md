@@ -7,7 +7,7 @@
 نزّل [إصدارًا](https://github.com/spbmolot/MDHAPS-CMS/releases) وتحقق من مجموع التحقق قبل فك الضغط. يمكنك أيضًا استنساخ المستودع. استخدم على الخادم وسم إصدار جرت مراجعته. نفّذ الأوامر التالية من جذر المستودع أو المجلد المستخرج الذي يحتوي على `package.json`. لا تفك ضغط نسخة جديدة فوق موقع قيد التشغيل.
 
 ```sh
-git clone --branch v1.3.0 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

@@ -2,9 +2,23 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { ConsultationLink } from '../../ConsultationLink';
-import { entry } from '../../api';
-import { defaultLocale, isLocale, messages } from '../../i18n';
+import { entry, siteLanguages } from '../../api';
+import { isLocale, messages } from '../../i18n';
+import { pageMetadata } from '../../metadata';
 import { localizedHref } from '../../routes';
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ lang?: string | string[] }>;
+}) {
+  const { slug } = await params;
+  const { lang } = await searchParams;
+  const code = Array.isArray(lang) ? lang[0] : lang;
+  return pageMetadata('specialist', slug, isLocale(code) ? code : undefined);
+}
 
 export default async function Specialist({
   params: route,
@@ -19,18 +33,19 @@ export default async function Specialist({
   const locale = isLocale(lang) ? lang : undefined;
   const data = await entry('specialist', params.slug, undefined, locale);
   if (!data) notFound();
+  const language = locale ?? (await siteLanguages()).primary;
   return (
     <article>
       <Link className="back" href={localizedHref('/#services', locale)}>
-        <span aria-hidden="true">{locale === 'ar' ? '→' : '←'}</span>{' '}
-        {messages[locale ?? defaultLocale].backServices}
+        <span aria-hidden="true">{language === 'ar' ? '→' : '←'}</span>{' '}
+        {messages[language].backServices}
       </Link>
       <div className="detail">
         <div>
           <small>{data.fields.role}</small>
           <h1>{data.fields.title}</h1>
           <p>{data.fields.summary}</p>
-          <ConsultationLink locale={locale} specialist={data.slug} />
+          <ConsultationLink locale={language} specialist={data.slug} />
         </div>
         <div className="drawing" aria-hidden="true" />
       </div>

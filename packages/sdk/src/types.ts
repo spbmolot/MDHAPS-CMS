@@ -65,6 +65,8 @@ export interface ContentTypeResponse {
 
 /** Supply an interface from mdhaps-codegen to type nested fields and blocks. */
 export interface Content<TFields extends object = Record<string, unknown>> {
+  /** Active published translations on the public single-item endpoint. */
+  published_locales?: string[];
   id: string;
   content_type_id: string;
   slug: string;

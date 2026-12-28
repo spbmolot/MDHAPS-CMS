@@ -3,25 +3,20 @@ Description=MDHAPS API Service
 After=network.target postgresql.service redis.service
 Wants=postgresql.service redis.service
 
+StartLimitBurst=5
+StartLimitIntervalSec=60
+
 [Service]
 Type=notify
 User=mdhaps
 Group=mdhaps
-WorkingDirectory=/opt/mdhaps/api
-Environment="PATH=/opt/mdhaps/api/venv/bin:/usr/local/bin:/usr/bin:/bin"
-Environment="MDHAPS_ENV=production"
+WorkingDirectory=/opt/mdhaps/core/api
+Environment="PATH=/opt/mdhaps/core/api/venv/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="ENVIRONMENT=production"
+Environment="API_HOST=127.0.0.1"
 EnvironmentFile=/etc/mdhaps/api.env
 
-# Gunicorn configuration
-ExecStart=/opt/mdhaps/api/venv/bin/gunicorn \
-    --config /opt/mdhaps/api/gunicorn_config.py \
-    --bind 0.0.0.0:8000 \
-    --workers 8 \
-    --worker-class uvicorn.workers.UvicornWorker \
-    --log-level info \
-    --access-logfile - \
-    --error-logfile - \
-    app.main:app
+ExecStart=/bin/bash /opt/mdhaps/core/api/start.sh
 
 # Graceful reload
 ExecReload=/bin/kill -s HUP $MAINPID
@@ -32,16 +27,14 @@ TimeoutStopSec=30
 # Restart policy
 Restart=always
 RestartSec=5
-StartLimitBurst=5
-StartLimitIntervalSec=60
 
 # Security hardening
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/opt/mdhaps/api/logs
-ReadWritePaths=/opt/mdhaps/api/media
+ReadWritePaths=/opt/mdhaps/config /opt/mdhaps/content/uploads /opt/mdhaps/backups
+ReadWritePaths=-/opt/mdhaps/data
 
 # Resource limits
 LimitNOFILE=65536

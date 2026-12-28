@@ -3,26 +3,33 @@
 import { usePageView } from '@mdhaps/forms/analytics';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+
+import type { PublicLanguages } from '../../default/lib/i18n/config';
 
 import { AccentPicker } from './AccentPicker';
 import type { settings } from './api';
 import { defaultLocale, messages } from './i18n';
 import { direction, localizedHref, routeLocale } from './routes';
 
+const Primary = createContext(defaultLocale);
+
 export function useRouteLocale() {
-  return routeLocale(usePathname(), useSearchParams().get('lang'));
+  const primary = useContext(Primary);
+  return routeLocale(usePathname(), useSearchParams().get('lang')) ?? primary;
 }
 
 export function StudioFrame({
   site,
+  languages,
   children,
 }: {
+  languages: PublicLanguages;
   site: Awaited<ReturnType<typeof settings>>;
   children: ReactNode;
 }) {
-  const locale = useRouteLocale();
-  const language = locale ?? defaultLocale;
+  const locale = routeLocale(usePathname(), useSearchParams().get('lang'));
+  const language = locale ?? languages.primary;
   const labels = messages[language];
   usePageView(usePathname(), language);
 
@@ -60,10 +67,12 @@ export function StudioFrame({
                     : label}
               </Link>
             ))}
-          <AccentPicker language={language} />
+          <AccentPicker language={language} active={languages.active} />
         </nav>
       </header>
-      <main id="content">{children}</main>
+      <Primary.Provider value={languages.primary}>
+        <main id="content">{children}</main>
+      </Primary.Provider>
       <footer id="bureau">
         <span>{site.footerText === messages.ru.footer ? labels.footer : site.footerText}</span>
         <a href="#top">

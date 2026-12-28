@@ -15,7 +15,7 @@ import { ContainerSection } from '../../default/components/container-section';
 import type { PageBlocksBlockServiceGrid, PageFields } from '../content';
 
 import { ConsultationLink } from './ConsultationLink';
-import { entry, serviceCards } from './api';
+import { entry, serviceCards, siteLanguages } from './api';
 import { defaultLocale, messages, type Locale } from './i18n';
 import { localizedHref } from './routes';
 
@@ -213,6 +213,7 @@ export async function Catalog({
   locale?: Locale;
 }) {
   const page = await entry('page', slug, token, locale);
+  const language = locale ?? (await siteLanguages()).primary;
   if (!page) notFound();
   const blocks = page.fields.blocks ?? [];
   const services = primarySections(
@@ -220,7 +221,7 @@ export async function Catalog({
   ).targets.map((item, i) => ({ ...item, id: i === 0 ? 'services' : 'services-' + (i + 1) }));
   const cards = serviceCards(
     services.flatMap(({ block }) => block.services),
-    locale ?? defaultLocale
+    language
   );
   const heroes = primarySections(blocks.filter((block) => block.type === 'hero'));
   const consultation = !token && slug === 'home';
@@ -229,13 +230,13 @@ export async function Catalog({
       {blocks.some((block) => block.type === 'container' || '_design' in block) && (
         <style>{designCss}</style>
       )}
-      {token && <aside>{messages[locale ?? defaultLocale].preview}</aside>}
+      {token && <aside>{messages[language].preview}</aside>}
       {heroes.remaining.length > 0 && (
         <h1 {...chromeProps(heroes.remaining)}>{page.fields.title}</h1>
       )}
       {blocks.map((block, i) => (
         <Section
-          locale={locale}
+          locale={language}
           cards={cards}
           services={services}
           key={i}
@@ -246,7 +247,7 @@ export async function Catalog({
         />
       ))}
       {consultation && heroes.remaining.length > 0 && (
-        <ConsultationLink locale={locale} visible={heroes.remaining} />
+        <ConsultationLink locale={language} visible={heroes.remaining} />
       )}
     </>
   );

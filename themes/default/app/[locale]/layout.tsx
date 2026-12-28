@@ -7,7 +7,9 @@ import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { getThemeSettings } from '@/lib/site-settings';
-import { isRtl, localeOg, locales } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
+import { LanguageProvider } from '@/lib/i18n/client-routing';
+import { isRtl, localeOg } from '@/lib/i18n/config';
 import { localeOrDefault } from '@/lib/i18n/require-locale';
 
 // The absolute base for canonical and hreflang URLs. In production set
@@ -53,7 +55,11 @@ export default async function RootLayout({
   // that — a notFound() here would have no boundary above to catch it — so
   // it renders a fallback chrome for the brief moment the 404 takes over.
   const locale = localeOrDefault(params.locale);
-  const [dict, settings] = await Promise.all([getDictionary(locale), getThemeSettings()]);
+  const [dict, settings, { languages }] = await Promise.all([
+    getDictionary(locale),
+    getThemeSettings(),
+    getRouting(),
+  ]);
 
   return (
     <html
@@ -76,23 +82,25 @@ export default async function RootLayout({
         >
           {dict.skipLink}
         </a>
-        <div className="flex min-h-screen flex-col">
-          <SiteHeader locale={locale} dict={dict} settings={settings} />
-          {/* tabIndex -1 lets the skip link move keyboard focus here;
+        <LanguageProvider value={languages}>
+          <div className="flex min-h-screen flex-col">
+            <SiteHeader locale={locale} dict={dict} settings={settings} />
+            {/* tabIndex -1 lets the skip link move keyboard focus here;
               the container itself never appears in the tab order */}
-          <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
-            {children}
-          </main>
-          <SiteFooter locale={locale} dict={dict} settings={settings} />
-        </div>
+            <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 focus:outline-none">
+              {children}
+            </main>
+            <SiteFooter locale={locale} dict={dict} settings={settings} />
+          </div>
+        </LanguageProvider>
         <PageView locale={locale} />
       </body>
     </html>
   );
 }
 
-// Every page below this segment is prerendered once per locale during the
-// build; the blog post segment multiplies this by its own slugs.
+// Do not bake the build machine's active languages into a different
+// deployment. Generate the first response on demand, then use normal ISR.
 export function generateStaticParams() {
-  return locales.map((locale) => ({ locale }));
+  return [];
 }

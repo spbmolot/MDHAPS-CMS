@@ -1,6 +1,6 @@
 # Imports and sandbox
 
-[MDHAPS 1.3.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.0) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
+[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
 
 Back up the site and apply migrations through `028` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
 
@@ -31,6 +31,8 @@ Start verification. Until it succeeds, the wizard requests only the proof of con
 Serve the file as `text/plain` and the API response as `application/json`. In MDHAPS Ownership, paste only the code and click `Publish for 15 minutes`. To withdraw it, click `Revoke` or deactivate the plugin. Start the scan within 15 minutes of receiving the code. The wizard verifies control again before downloading. For a feed, the entire document must fit within 8 MiB and 1,000 entries even if you choose fewer items.
 
 After verification, check the detected source. Choose a limit of 1–1,000 public WordPress posts and pages or select one public RSS, Atom or JSON Feed. Enter the feed path from the domain root within the installation, such as `/blog/feed/`, without a query or fragment. Automatic image downloads are available for WordPress only. If detection fails, check the path or upload an authorized export manually. Wait until the scan finishes, then remove the verification value and deactivate the temporary plugin.
+
+In the WordPress wizard, `wp_type` selects posts (`posts`), pages (`pages`) or both (`both`, the default). With both selected, they alternate within the combined limit. For each type check the reported total, included, skipped and remaining items in `wp_counts` (`total`, `included`, `skipped`, `remaining`). For the rest, select one type or export date ranges with the CLI. Omit this option for feeds.
 
 The wizard uses public HTTPS on port 443, validates addresses, rejects internal networks, logins and redirects, and respects `robots.txt`. Scans allow one request per second per host, up to 240 requests in five minutes. Reduce the selection if you hit a limit. If the site prohibits downloading, request an export from the owner.
 

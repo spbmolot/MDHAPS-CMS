@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createServerConfig } from '@mdhaps/sdk/server';
+import { readLanguages } from '@/lib/i18n/languages';
 import {
   defaultLocale,
   isValidLocale,
@@ -12,10 +14,10 @@ import {
  *
  * - paths already carrying a valid locale prefix (/ru/blog/…) pass through
  *   untouched and render that locale;
- * - everything else is REWRITTEN — not redirected — to /en/…, so the
+ * - everything else is REWRITTEN — not redirected — to the primary locale, so the
  *   default language keeps clean URLs (/blog/x) while internally rendering
- *   the [locale] segment with locale=en. Query strings survive rewrites;
- * - unknown first segments (/foo/bar) end up under /en as well and 404
+ *   the [locale] segment with the configured language. Query strings survive rewrites;
+ * - unknown first segments (/foo/bar) end up under the primary locale as well and 404
  *   inside the locale tree, so no global not-found page is needed.
  *
  * Geo-detection, applied on top of the above: an unprefixed page read
@@ -25,7 +27,7 @@ import {
  * of the URL — query string included — so the first visit lands directly
  * on the reader's language. Everything about the lookup is fail-open:
  * no configured absolute API URL, a timeout, a non-200, a malformed or
- * unsupported locale all degrade to the plain English rewrite, exactly as
+ * unsupported locale all degrade to the primary locale rewrite, exactly as
  * if detection did not exist. Once the visitor picks a language in the
  * switcher, the cookie disables detection for a year — the choice is final.
  *
@@ -103,12 +105,16 @@ async function detectLocale(request: NextRequest, apiBase: string): Promise<Loca
   }
 }
 
-function previewRewrite(request: NextRequest, pathname: string): NextResponse | null {
+function previewRewrite(
+  request: NextRequest,
+  pathname: string,
+  primary: Locale
+): NextResponse | null {
   if (!request.nextUrl.searchParams.has('preview_token')) return null;
 
   const segments = pathname.split('/').filter(Boolean);
   const hasLocale = segments.length > 0 && isValidLocale(segments[0]);
-  const locale = hasLocale ? segments[0] : defaultLocale;
+  const locale = hasLocale ? segments[0] : primary;
   const rest = hasLocale ? segments.slice(1) : segments;
 
   let type: 'post' | 'page' | null = null;
@@ -131,16 +137,19 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const firstSegment = pathname.split('/')[1] || '';
 
-  const preview = previewRewrite(request, pathname);
-  if (preview) return preview;
-
+  // Explicit prefixes keep existing bookmarks and preview URLs usable even
+  // when a language is no longer in the public menu. The API only overlays
+  // active published translations and metadata points back to the source.
   if (isValidLocale(firstSegment)) {
-    return NextResponse.next();
+    return previewRewrite(request, pathname, firstSegment) ?? NextResponse.next();
   }
+  const { primary, active } = await readLanguages(createServerConfig().apiUrl, defaultLocale);
+  const preview = previewRewrite(request, pathname, primary);
+  if (preview) return preview;
 
   const rewriteToDefault = () => {
     const url = request.nextUrl.clone();
-    url.pathname = `/${defaultLocale}${pathname === '/' ? '' : pathname}`;
+    url.pathname = `/${primary}${pathname === '/' ? '' : pathname}`;
     return NextResponse.rewrite(url);
   };
 
@@ -163,7 +172,7 @@ export async function proxy(request: NextRequest) {
     const apiBase = geoApiBase();
     if (apiBase) {
       const locale = await detectLocale(request, apiBase);
-      if (locale && locale !== defaultLocale) {
+      if (locale && active.includes(locale) && locale !== primary) {
         const url = request.nextUrl.clone();
         url.pathname = `/${locale}${pathname === '/' ? '' : pathname}`;
         return NextResponse.redirect(url, 302);

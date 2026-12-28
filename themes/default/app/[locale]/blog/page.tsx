@@ -10,10 +10,12 @@ import { getImageMetadata } from '@/lib/media';
 import { Pagination } from '@/components/pagination';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
 import { format } from '@/lib/i18n/format';
-import { localeAlternates, localizedHref } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
 
-export const revalidate = 60;
+// Pagination and tag filters depend on the request. With on-demand locale
+// generation, Next would otherwise try to cache a static response for all queries.
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   params: Promise<{ locale: string }>;
@@ -27,10 +29,7 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
   return {
     title: dict.blog.metaTitle,
     description: dict.blog.metaDescription,
-    alternates: {
-      canonical: localizedHref(locale, '/blog'),
-      languages: localeAlternates('/blog'),
-    },
+    alternates: (await getRouting()).metadata(locale, '/blog'),
   };
 }
 
@@ -42,6 +41,7 @@ export default async function BlogPage({ params: route, searchParams: queryParam
   const params = await route;
   const searchParams = await queryParams;
   const locale = requireLocale(params.locale);
+  const { localizedHref } = await getRouting();
   const dict = await getDictionary(locale);
   const config = createServerConfig({ revalidate: 60 });
 

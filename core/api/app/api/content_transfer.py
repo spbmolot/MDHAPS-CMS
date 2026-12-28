@@ -192,6 +192,7 @@ async def preview_transfer(
             "theme": theme,
             "items": [c.row for c in converted],
             "media": source.media,
+            **({"wp_counts": state["wp_counts"]} if "wp_counts" in state else {}),
         }
     kind, items = await _prepare(session, source)
     candidates = [item for item in items if "issue" not in item]

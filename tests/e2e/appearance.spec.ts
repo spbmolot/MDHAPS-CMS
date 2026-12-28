@@ -1,8 +1,34 @@
 import { expect, type Page } from '@playwright/test';
 
 import { endpoint, initial, test } from './appearance';
-import { ADMIN_URL, SITE_URL } from './env';
-import { login } from './helpers';
+import { ADMIN_URL, API_URL, SITE_URL } from './env';
+import { apiHeaders, login } from './helpers';
+
+// Profile preferences also cover admin-only languages, but public navigation
+// is limited to the languages enabled by the site administrator.
+const addedLocales: string[] = [];
+test.beforeAll(async ({ request }) => {
+  const headers = await apiHeaders(request);
+  for (const [code, name, native_name] of [
+    ['ru', 'Russian', 'Русский'],
+    ['ar', 'Arabic', 'العربية'],
+    ['de', 'German', 'Deutsch'],
+  ]) {
+    const response = await request.post(API_URL + '/api/i18n/locales', {
+      headers,
+      data: { code, name, native_name, direction: code === 'ar' ? 'rtl' : 'ltr' },
+    });
+    expect([201, 409]).toContain(response.status());
+    if (response.status() === 201) addedLocales.push(code);
+  }
+});
+test.afterAll(async ({ request }) => {
+  const headers = await apiHeaders(request);
+  for (const code of addedLocales)
+    expect
+      .soft((await request.delete(API_URL + '/api/i18n/locales/' + code, { headers })).status())
+      .toBe(204);
+});
 
 async function openProfile(page: Page) {
   await login(page);

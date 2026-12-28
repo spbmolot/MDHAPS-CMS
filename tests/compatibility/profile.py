@@ -5,6 +5,7 @@ cluster with createdb privileges. See docs/en/releases.md.
 """
 
 import argparse
+import json
 import os
 import secrets
 import socket
@@ -191,7 +192,25 @@ def exercise(args, work, stack):
     def init(site, *cmd):
         run(sys.executable, "app/db/init_db.py", *cmd, cwd=site / "core/api", env=env)
 
+    def receipt(seed=False):
+        if before != "028":
+            return
+        sql = (
+            "INSERT INTO imported_sources (source_key, fingerprint, content_id, created_at) "
+            f"SELECT repeat('a',64),repeat('b',64),id,now() FROM content WHERE slug='{slug}'"
+            if seed else
+            "SELECT count(*) FROM imported_sources s JOIN content c ON s.content_id=c.id "
+            f"WHERE c.slug='{slug}' AND s.source_key=repeat('a',64) AND s.fingerprint=repeat('b',64)"
+        )
+        result = subprocess.check_output(
+            ["psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-d", env["PGDATABASE"], "-c", sql],
+            env=env, text=True,
+        ).strip()
+        if not seed and result != "1":
+            raise RuntimeError("Imported content receipt changed")
+
     def verify(client):
+        receipt()
         response = client.get("/api/content/post/" + slug).raise_for_status()
         if response.json()["fields"]["title"] != slug:
             raise RuntimeError("lost content")
@@ -205,8 +224,14 @@ def exercise(args, work, stack):
 
     database("live")
     before, after = schema_head(old, env), schema_head(new, env)
-    if before == after:
-        raise RuntimeError("The upgrade drill requires an earlier baseline schema")
+    # A patch release may keep its predecessor's schema. Still exercise a real
+    # code change, and keep the migration check mandatory for the legacy pair.
+    source = (old / "package.json").read_text(encoding="utf-8")
+    target = (new / "package.json").read_text(encoding="utf-8")
+    if before == after and (before == "026" or json.loads(source)["version"] == json.loads(target)["version"]):
+        raise RuntimeError("Expected an upgrade between distinct releases")
+    if before == "028" and after == "028":
+        print("Verifying a code upgrade without database revision changes", flush=True)
     archive("keygen", key)
     init(old, "--admin-email", EMAIL, "--admin-password", password)
     verify_schema(env, "installed", before)
@@ -221,6 +246,7 @@ def exercise(args, work, stack):
             client.post("/api/content/post", headers={"Authorization": f"Bearer {token}"}, json={
                 "slug": slug, "status": "published", "fields": {"title": slug, "body": "<p>Before</p>"},
             }).raise_for_status()
+            receipt(seed=True)
             verify(client)
             wait_for_index(client)
         print("Previous release passed. Writers stopped.", flush=True)

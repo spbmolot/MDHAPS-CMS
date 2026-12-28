@@ -5,7 +5,8 @@ import { Cover } from './cover';
 import { format } from '@/lib/i18n/format';
 import { plainExcerpt } from '@/lib/sanitize';
 import { parseTags, formatDateShort, readingTimeMinutes } from '@/lib/posts';
-import { localizedHref, type Locale } from '@/lib/i18n/config';
+import type { Locale } from '@/lib/i18n/config';
+import { getRouting } from '@/lib/i18n/routing';
 
 export interface PostCardLabels {
   anonymous: string;
@@ -35,7 +36,7 @@ interface PostCardProps {
  * elements stay valid HTML. Tag links sit on top of it with relative
  * positioning + z-index — links inside links are never nested in the DOM.
  */
-export function PostCard({
+export async function PostCard({
   post,
   image,
   locale,
@@ -43,6 +44,7 @@ export function PostCard({
   showTags = true,
   lead = false,
 }: PostCardProps) {
+  const { localizedHref } = await getRouting();
   const title = post.fields?.title || post.slug;
   const body = post.fields?.body || post.fields?.content || '';
   const excerpt = post.fields?.excerpt || plainExcerpt(body);

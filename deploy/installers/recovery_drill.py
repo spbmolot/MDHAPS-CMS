@@ -90,6 +90,15 @@ def inventory(site: Path) -> tuple[dict, dict]:
         rows = {slug: (content_id, fields, version, status, datetime.fromisoformat(updated))
                 for slug, content_id, fields, version, status, updated
                 in db.execute("SELECT slug, id, fields, version, status, updated_at FROM content")}
+        if db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "028":
+            imports = db.execute(
+                "SELECT source_key, fingerprint, content_id FROM imported_sources"
+            ).fetchall()
+            if imports:
+                assert imports == [("a" * 64, "b" * 64, rows["drill-first"][0])]
+                # Keep the timestamp last for recovery point comparisons.
+                row = rows["drill-first"]
+                rows["drill-first"] = (*row[:-1], tuple(imports), row[-1])
         media = db.execute("SELECT url, storage_path FROM media").fetchall()
         assert len(media) == 1
         for url, path in media:
@@ -168,7 +177,7 @@ def upgrade(site: Path, current: Path, fault: str | None, node_cli: Path | None,
             inject="DRILL_STARTUP" if fault == "startup" else None)
 
 
-def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
+def exercise(temp: Path, ref: str | None, require_node_build: bool, target: str | None = None) -> dict:
     node = ROOT / "core/plugin-host/node_modules/tsup/dist/cli-default.js"
     node_cli = node if node.exists() and shutil.which("node") else None
     if require_node_build and not node_cli:
@@ -176,7 +185,11 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
     old = temp / "old-release"
     commit = export_previous(old, ref)
     current, live = temp / "current", temp / "live"
-    copy_files(files(ROOT), current)
+    if target:
+        if export_previous(current, target) == commit:
+            raise ValueError("Select two different releases")
+    else:
+        copy_files(files(ROOT), current)
     live.mkdir()
     sync(live, old, initial=True)
     store, key = temp / "external", temp / "key.bin"
@@ -197,8 +210,18 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
     url = next(line.removeprefix("DRILL_URL=") for line in output.splitlines() if line.startswith("DRILL_URL="))
     # All writer processes have exited. No candidate shares a directory or a DB with live.
     before = revision(live)
-    if ref is None:
+    if (ref or BASELINE_TAG) == BASELINE_TAG:
         assert before == "026"
+    elif ref in ("v1.2.0", "v1.3.0"):
+        assert before == "028"
+    if before == "028":
+        with closing(sqlite3.connect(live / "site.db")) as db:
+            db.execute(
+                "INSERT INTO imported_sources(source_key,fingerprint,content_id,created_at) "
+                "SELECT ?, ?, id, CURRENT_TIMESTAMP FROM content WHERE slug='drill-first'",
+                ("a" * 64, "b" * 64),
+            )
+            db.commit()
     check_index(live, before)
     expected = inventory(live)
     assert len(expected[0]) == 2
@@ -244,10 +267,14 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
         if fault:
             raise RuntimeError(f"Failed to trigger {fault}")
         after = revision(site)
-        assert before != after
+        if before == "026":
+            assert before != after
+        if target == "v1.3.0":
+            assert after == "028"
         heads = run(site, "-m", "alembic", "heads").splitlines()
         assert [line.split()[0] for line in heads if line.strip()] == [after]
         report["to_revision"] = after
+        report["to_ref"] = target or "working-tree"
         report.update(check_data(site, expected, after, upgraded=True))
         report["restore_and_upgrade_seconds"] = round(time.monotonic() - started, 3)
         run(site, "-m", "alembic", "check")
@@ -257,6 +284,8 @@ def exercise(temp: Path, ref: str | None, require_node_build: bool) -> dict:
                              "--match-release", "--expected-revision", after))
         assert new["api_sha256"] != marker["api_sha256"]
         report["to_api_sha256"] = new["api_sha256"]
+    # Successful candidate publications must not leak into the rolled-back release.
+    run(live, "-c", PROBE, "read", url)
     check_data(live, expected, before)
     return report
 
@@ -265,9 +294,10 @@ if __name__ == "__main__":
     if not __debug__:
         sys.exit("Run without -O")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--from-ref", help=f"Trusted Git tag or commit with an older schema (default: {BASELINE_TAG})")
+    parser.add_argument("--from-ref", help=f"Trusted Git tag or commit from an earlier release (default: {BASELINE_TAG})")
+    parser.add_argument("--to-ref", help="Trusted target release (default: working tree)")
     parser.add_argument("--require-node-build", action="store_true")
     options = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="mdhaps-drill-") as root:
-        print(json.dumps(exercise(Path(root).resolve(), options.from_ref, options.require_node_build),
+        print(json.dumps(exercise(Path(root).resolve(), options.from_ref, options.require_node_build, options.to_ref),
                          indent=2, sort_keys=True))

@@ -1,12 +1,3 @@
-/**
- * Locale configuration for the public site.
- *
- * URL scheme is "prefix as-needed": the default locale (en) is served from
- * clean paths (/blog/x), every other locale gets a prefix (/ru/blog/x).
- * Unprefixed requests are rewritten — not redirected — to /en/... by the
- * middleware, so the address bar stays clean for the default language.
- */
-
 export const locales = ['en', 'ru', 'zh', 'es', 'fr', 'de', 'pt', 'ja', 'ar', 'hi'] as const;
 
 export type Locale = (typeof locales)[number];
@@ -36,7 +27,7 @@ export const localeMenuOrder: readonly Locale[] = [
  * middleware never auto-detects the locale — the choice is final. */
 export const localeChoiceCookie = 'locale_choice';
 
-/** Prevent a geo redirect while switching to an unprefixed English URL. */
+/** Prevent a geo redirect while switching to an unprefixed URL. */
 export const localeNavigationCookie = 'mdhaps-locale-navigation';
 
 /** Native names, shown in the language switcher (never translated) */
@@ -77,41 +68,57 @@ export function isValidLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
 
-/**
- * Prefix a site path with the locale unless it is the default one.
- * `path` is a clean site path starting with '/', without any locale prefix.
- */
-export function localizedHref(locale: Locale, path: string): string {
-  const clean = path.startsWith('/') ? path : `/${path}`;
-  if (locale === defaultLocale) return clean;
-  return `/${locale}${clean === '/' ? '' : clean}`;
+export interface PublicLanguages {
+  primary: Locale;
+  active: Locale[];
 }
 
-/**
- * Split a browser pathname into the locale it carries and the clean path.
- * The default locale never has a prefix, so a missing prefix means 'en'.
- */
-export function stripLocalePrefix(pathname: string): { locale: Locale; path: string } {
-  const segments = pathname.split('/');
-  const first = segments[1] || '';
-  if (isValidLocale(first)) {
-    const rest = segments.slice(2).join('/');
-    return { locale: first, path: rest ? `/${rest}` : '/' };
+// Theme dictionaries and content languages have independent lifecycles.
+// An installation can also support languages from a different custom theme.
+export function publicLanguages(rows: unknown, fallback: Locale): PublicLanguages {
+  const valid = Array.isArray(rows)
+    ? rows.filter((row) => row?.is_active === true && isValidLocale(row.code))
+    : [];
+  const active = localeMenuOrder.filter((code) => valid.some((row) => row.code === code));
+  const primary =
+    valid.find((row) => row.is_default === true)?.code ??
+    (active.includes(fallback) ? fallback : active[0]) ??
+    fallback;
+  return { primary, active: active.length ? active : [primary] };
+}
+
+export function navigation({ primary }: PublicLanguages) {
+  function localizedHref(locale: Locale, path: string) {
+    const clean = path.startsWith('/') ? path : '/' + path;
+    return locale === primary ? clean : '/' + locale + (clean === '/' ? '' : clean);
   }
-  return { locale: defaultLocale, path: pathname || '/' };
+
+  function stripLocalePrefix(pathname: string): { locale: Locale; path: string } {
+    const segments = pathname.split('/');
+    const first = segments[1] || '';
+    if (isValidLocale(first)) {
+      const rest = segments.slice(2).join('/');
+      return { locale: first, path: rest ? '/' + rest : '/' };
+    }
+    return { locale: primary, path: pathname || '/' };
+  }
+  return { localizedHref, stripLocalePrefix };
 }
 
-/**
- * hreflang/prefixed path pairs for a clean site path: every locale maps to
- * its own URL, with x-default pointing at the unprefixed (English) one.
- * Values are relative; Next.js resolves them against metadataBase.
- */
-export function localeAlternates(path: string): Record<string, string> {
-  const clean = path.startsWith('/') ? path : `/${path}`;
+// Site-wide dictionary pages have no associated content record. CMS items
+// advertise only their source and live translations. A fallback page points
+// to the source and never claims its URL as a language version.
+export function alternates(
+  { primary, active }: PublicLanguages,
+  current: Locale,
+  href: (locale: Locale) => string,
+  published: readonly string[] = active
+) {
+  const available = active.filter((code) => code === primary || published.includes(code));
+  const original = href(primary);
+  if (!available.includes(current)) return { canonical: original };
   const languages: Record<string, string> = {};
-  for (const locale of locales) {
-    languages[locale] = localizedHref(locale, clean);
-  }
-  languages['x-default'] = clean;
-  return languages;
+  for (const code of available) languages[code] = href(code);
+  languages['x-default'] = original;
+  return { canonical: href(current), languages };
 }

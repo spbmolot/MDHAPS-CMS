@@ -151,3 +151,9 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 ```
 
 Si la instalación sigue Git directamente, elimina la variable `MDHAPS_SOURCE_DIR` y usa el mismo actualizador con `--ref` en Linux o `-Ref` en Windows seguido de una etiqueta o commit revisado. La copia local usa la ruta de origen guardada si no indicas otra. Para cambiar la URL pública que verifican las actualizaciones, define `MDHAPS_SITE_URL`.
+
+Para la API independiente, cree la imagen desde la raíz del proyecto. El ejemplo usa Python 3.12. Monte volúmenes persistentes para datos, configuración, archivos subidos y copias. Pase los datos de conexión y ambas claves secretas por variables de entorno. El servicio de ejemplo para Linux ejecuta `core/api/start.sh` con `ENVIRONMENT=production`. Tras reiniciar compruebe `GET /api/health/ready`. Si la base no responde, se espera HTTP 503.
+
+```sh
+docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+```

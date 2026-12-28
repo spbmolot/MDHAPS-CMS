@@ -88,7 +88,10 @@ export type Created = Pick<Item, 'index' | 'source_url' | 'target_url' | 'warnin
   id: string;
   slug: string;
 };
-export type Plan = { format: Format; theme: string; items: Item[] };
+export type WordPressCounts = Partial<
+  Record<'posts' | 'pages', { total: number; included: number; skipped: number; remaining: number }>
+>;
+export type Plan = { format: Format; theme: string; items: Item[]; wp_counts?: WordPressCounts };
 export type Selection = { index: number; slug: string };
 export type Review = { plan: Plan; slugs: Record<number, string>; picked: Set<number> };
 export const batchSize = 50;

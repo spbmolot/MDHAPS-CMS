@@ -98,6 +98,35 @@ def test_restore_brings_back_database_uploads_and_config(api, settings, tmp_path
     assert backup.list_backups(tmp_path) == sorted([saved, safety], reverse=True)
 
 
+def test_site_dir_manifest_describes_selected_release_without_importing_it(api, settings, tmp_path, monkeypatch):
+    site = tmp_path / "older"
+    app = site / "core/api/app"
+    (app / "db").mkdir(parents=True)
+    (app / "db/init_db.py").touch()
+    (app / "__init__.py").write_text(
+        '"""Old release"""\n__version__ = "0.9.8"\nraise RuntimeError("do not import me")\n',
+        encoding="utf-8",
+    )
+    destination = tmp_path / "archives"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("MDHAPS_OFFSITE_DIR", raising=False)
+    monkeypatch.delenv("MDHAPS_BACKUP_KEY_FILE", raising=False)
+    monkeypatch.setattr(backup.sys, "argv", [
+        "backup.py", "--site-dir", str(site), "--dir", str(destination), "create",
+    ])
+    assert backup.main() == 0
+    archive, = backup.list_backups(destination)
+    assert backup.read_manifest(archive)["app_version"] == "0.9.8"
+
+
+@pytest.mark.parametrize("source", ["", "__version__ = get_version()", "invalid syntax !"])
+def test_unknown_site_version_does_not_block_backup_metadata(source):
+    app = backup.API_DIR / "app"
+    app.mkdir()
+    (app / "__init__.py").write_text(source, encoding="utf-8")
+    assert backup.site_version() is None
+
+
 def test_media_library_survives_restore_with_virtual_folder(api, settings, tmp_path):
     from tests.test_media_library import MEDIA, batch, create, listed
     from tests.test_media_variants import image_bytes, upload

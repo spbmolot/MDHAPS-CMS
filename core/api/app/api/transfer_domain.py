@@ -51,6 +51,7 @@ class Challenge(Consent):
 class Scan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["wordpress", "feed"]
+    wp_type: Literal["both", "posts", "pages"] | None = None
     feed_path: str | None = Field(default=None, max_length=2048)
     media: StrictBool = False
     limit: int = Field(default=100, ge=1, le=1000, strict=True)
@@ -166,7 +167,7 @@ async def progress(identifier: Identifier, user: Editor) -> dict[str, Any]:
             user.user_id, state, state="failed", error="source_unavailable", token=None
         )
     return {
-        **{k: state[k] for k in ("state", "requests", "error") if k in state},
+        **{k: state[k] for k in ("state", "requests", "error", "wp_counts") if k in state},
         "expires_in": stage.seconds(state),
     }
 
@@ -269,7 +270,12 @@ async def _download(user: TokenData, state: stage.State, ip: str | None) -> None
             if time.monotonic() > budget.deadline:
                 raise HTTPException(429, "transfer_limit")
             state = await stage.update(
-                user.user_id, budget.state, state="ready", token=None, fields=fields, **metadata
+                user.user_id,
+                budget.state,
+                state="failed" if metadata.get("error") else "ready",
+                token=None,
+                fields=fields,
+                **metadata,
             )
         except Exception as exc:
             # Never expose exceptions containing a source URL, response body or proof.
@@ -298,6 +304,8 @@ async def scan(
     if body.media:
         media_writer(user)
     if body.kind == "feed":
+        if body.wp_type is not None:
+            raise HTTPException(422, "invalid_export")
         if body.media:
             raise HTTPException(422, "invalid_media")
         body.feed_path = migration.feed_location(state["site"], body.feed_path)

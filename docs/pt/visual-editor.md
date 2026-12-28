@@ -48,3 +48,5 @@ Com a permissão `settings:manage`, pode pré-visualizar os estilos de um conjun
 ## Reutilizar e desfazer
 
 Use desfazer e refazer ao editar. Salve uma seção de uso frequente na biblioteca e insira uma cópia em outra página. Revise links, traduções e textos alternativos das imagens da cópia. Para alterações já salvas, use o [histórico de revisões](content.md). Confira a compatibilidade do tema antes de trocar de modelo.
+
+No Studio, o editor e o site consultam os serviços publicados por `POST /api/public/studio/services`, até 100 identificadores por solicitação. O catálogo fornece o prazo no idioma escolhido. Se faltar um serviço, confira o endereço e a publicação.

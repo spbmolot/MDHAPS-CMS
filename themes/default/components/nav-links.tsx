@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { localizedHref, stripLocalePrefix, type Locale } from '@/lib/i18n/config';
+import type { Locale } from '@/lib/i18n/config';
+import { useRouting } from '@/lib/i18n/client-routing';
 
 export interface MenuLink {
   label: string;
@@ -39,6 +40,7 @@ export function NavLinks({
   variant = 'horizontal',
   className = '',
 }: NavLinksProps) {
+  const { localizedHref, stripLocalePrefix } = useRouting();
   const pathname = usePathname();
   const vertical = variant === 'vertical';
 

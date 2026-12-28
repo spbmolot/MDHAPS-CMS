@@ -21,6 +21,7 @@ Usage (from core/api, with the same .env the API uses):
 """
 
 import argparse
+import ast
 import gzip
 import hashlib
 import io
@@ -45,7 +46,6 @@ sys.path.insert(0, str(API_DIR))
 from dotenv import dotenv_values  # noqa: E402
 from sqlalchemy.engine import make_url  # noqa: E402
 
-from app import __version__  # noqa: E402
 from app.config import Settings  # noqa: E402
 from scripts import backup_crypto  # noqa: E402
 
@@ -333,6 +333,24 @@ def git_commit() -> str | None:
     return result.stdout.strip() or None
 
 
+def site_version() -> str | None:
+    """Read the selected site's literal version without importing the old application."""
+    module = API_DIR / "app/__init__.py"
+    try:
+        if not module.is_file() or module.is_symlink() or module.stat().st_size > 65536:
+            return None
+        statements = ast.parse(module.read_text(encoding="utf-8-sig")).body
+    except (OSError, UnicodeError, SyntaxError, RecursionError):
+        # Unknown metadata on an older installation must not prevent a backup.
+        return None
+    for node in statements:
+        if (isinstance(node, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "__version__" for t in node.targets)
+                and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)):
+            return node.value.value
+    return None
+
+
 def api_fingerprint() -> str:
     """Identify API source and migrations even for an installation without Git."""
     digest = hashlib.sha256()
@@ -523,7 +541,7 @@ def create_backup(settings: Settings, directory: Path, label: str | None = None,
         manifest = {
             "format": FORMAT,
             "created_at": datetime.now(UTC).isoformat(),
-            "app_version": __version__,
+            "app_version": site_version(),
             "git_commit": git_commit(),
             "api_sha256": api_fingerprint(),
             "revision": _dump_revision(settings, db_file),

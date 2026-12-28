@@ -17,6 +17,7 @@ from app.api.content import (
     content_preview_token_allows,
     content_type_definition,
 )
+from app.api.content_types import with_plugin_types
 from app.config import Settings, get_settings
 from app.core.webhooks import WebhookEvent
 from app.db.core_models import Content
@@ -37,7 +38,6 @@ from app.services.themes import check_page_release
 from app.services.translation_state import (
     retained_numbers,
     shared_names,
-    translation_fields,
     translation_progress,
 )
 
@@ -92,7 +92,6 @@ class TranslationUpdate(SourceExpectation):
     fields: Optional[dict] = None
     meta: Optional[dict] = None
     status: Optional[str] = Field(None, pattern="^(draft|review|published)$")
-    progress: Optional[int] = Field(None, ge=0, le=100)
 
 
 class TranslationResponse(BaseModel):
@@ -190,7 +189,11 @@ async def create_locale(
 
     # A created row is active immediately, so even a non-default create changes
     # the active locale set that search indexing reconciles.
-    background.add_task(deliver_background, enqueue(session, "search", action="locales"))
+    background.add_task(
+        deliver_background,
+        enqueue(session, "search", action="locales"),
+        enqueue(session, "theme", action="tag", value="content"),
+    )
 
     return LocaleResponse(
         id=locale.id,
@@ -260,7 +263,11 @@ async def update_locale(
     await session.refresh(locale)
 
     if search_reindex_needed:
-        background.add_task(deliver_background, enqueue(session, "search", action="locales"))
+        background.add_task(
+            deliver_background,
+            enqueue(session, "search", action="locales"),
+            enqueue(session, "theme", action="tag", value="content"),
+        )
 
     return LocaleResponse(
         id=locale.id,
@@ -306,7 +313,9 @@ async def delete_locale(
     await session.delete(locale)
     await flush_translation_change(session)
     job = enqueue(session, "search", action="delete_locale", locale=locale_code, types=type_names)
-    background.add_task(deliver_background, job)
+    background.add_task(
+        deliver_background, job, enqueue(session, "theme", action="tag", value="content")
+    )
 
 
 # ============ Translation Endpoints ============
@@ -462,6 +471,7 @@ async def list_translations(
     content_type: str,
     slug: str,
     session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
     current_user: TokenData = Depends(require_permission("translations:read")),
 ) -> TranslationListResponse:
     """Get all translations for content"""
@@ -496,6 +506,8 @@ async def list_translations(
 
     translated_locale_ids = {t.locale_id for t, _ in translations_with_locales}
 
+    # Recompute legacy percentages without mutating translations on read.
+    definition = (await with_plugin_types(session, settings)).get(content_type, {})
     items = [
         TranslationResponse(
             id=t.id,
@@ -507,7 +519,9 @@ async def list_translations(
             fields=t.fields,
             meta=t.meta,
             status=t.status,
-            progress=t.progress,
+            progress=translation_progress(
+                definition, content.fields, t.fields, published=t.status == "published"
+            ),
             translated_by=t.translated_by,
             created_at=t.created_at,
             updated_at=t.updated_at,
@@ -618,10 +632,12 @@ async def get_translation(
     if revision:
         part = revision.data["translations"].get(locale_code)
         if part and part["locale_id"] == locale.id:
+            definition = (await with_plugin_types(session, settings)).get(content_type, {})
             return TranslationResponse(
                 id=revision.id, version=revision.number, content_id=content.id,
                 locale_code=locale.code, locale_name=locale.name, fields=part["fields"],
-                meta=part["meta"], status="published", progress=100, translated_by=part["author"],
+                meta=part["meta"], status="published", translated_by=part["author"],
+                progress=translation_progress(definition, revision.data["fields"], part["fields"]),
                 created_at=revision.created_at, updated_at=revision.created_at,
             )
         drafts_visible = False
@@ -631,6 +647,7 @@ async def get_translation(
             detail=f"Translation not found for locale '{locale_code}'",
         )
 
+    definition = (await with_plugin_types(session, settings)).get(content_type, {})
     return TranslationResponse(
         id=translation.id,
         version=translation.version,
@@ -641,7 +658,9 @@ async def get_translation(
         fields=translation.fields,
         meta=translation.meta,
         status=translation.status,
-        progress=translation.progress,
+        progress=translation_progress(
+            definition, content.fields, translation.fields, published=translation.status == "published"
+        ),
         translated_by=translation.translated_by,
         created_at=translation.created_at,
         updated_at=translation.updated_at,
@@ -691,7 +710,9 @@ async def create_translation(
     if data.status == "published":
         await check_page_release(session, content_type, fields, slug=content.slug)
     # Calculate progress
-    progress = translation_progress(definition, content.fields, fields)
+    progress = translation_progress(
+        definition, content.fields, fields, published=data.status == "published"
+    )
 
     translation = ContentTranslation(
         content_id=content.id,
@@ -781,11 +802,10 @@ async def update_translation(
     before_audit = audit_translation_snapshot(content_type, slug, locale.code, translation)
     if "published" in (translation.status, data.status) and not current_user.can("translations:publish"):
         raise HTTPException(403, "translations:publish required")
-    if data.fields is not None or data.status == "published":
-        definition = await content_type_definition(session, settings, content_type)
+    definition = await content_type_definition(session, settings, content_type)
+    if data.fields is not None or data.status in ("review", "published"):
         fields = data.fields if data.fields is not None else translation.fields
         translation.fields = validate_fields_or_422(definition, fields, translation=True)
-    if data.fields is not None:
         if translation.source_version and translation.source_version != content.version and not (
             data.confirm_numbers and data.expected_source_version == content.version
         ):
@@ -794,19 +814,16 @@ async def update_translation(
                 ContentVersion.version == translation.source_version,
             ))
             if baseline is not None:
-                shared = shared_names(definition["fields"])
                 paths = retained_numbers(
-                    translation_fields(baseline, shared),
-                    translation_fields(content.fields, shared),
-                    translation.fields,
+                    baseline, content.fields, translation.fields, shared_names(definition["fields"])
                 )
                 if paths:
                     raise HTTPException(422, detail={
                         "code": "review_numbers", "fields": paths[:20],
                         "message": "Review numbers from the previous source before saving.",
                     })
-        translation.source_version = content.version
-        translation.progress = translation_progress(definition, content.fields, translation.fields)
+        if data.fields is not None:
+            translation.source_version = content.version
 
     if data.meta is not None:
         translation.meta = data.meta
@@ -816,8 +833,9 @@ async def update_translation(
     if translation.status == "published":
         await check_page_release(session, content_type, translation.fields, slug=content.slug)
 
-    if data.progress is not None:
-        translation.progress = data.progress
+    translation.progress = translation_progress(
+        definition, content.fields, translation.fields, published=translation.status == "published"
+    )
 
     translation.version += 1
     await flush_translation_change(session)

@@ -2,6 +2,19 @@ import { notFound } from 'next/navigation';
 
 import { Catalog } from '../../catalog';
 import { isLocale } from '../../i18n';
+import { pageMetadata } from '../../metadata';
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string; page: string }>;
+  searchParams: Promise<{ preview_token?: string }>;
+}) {
+  const { slug, page } = await params;
+  const { preview_token } = await searchParams;
+  return isLocale(slug) ? pageMetadata('page', page, slug, preview_token) : {};
+}
+
 export default async function LocalizedPage({
   params: route,
   searchParams: queryParams,

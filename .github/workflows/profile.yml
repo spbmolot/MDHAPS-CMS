@@ -35,7 +35,13 @@ concurrency:
 
 jobs:
   linux:
-    name: Database upgrade and rollback through HTTPS (Ubuntu, PostgreSQL, nginx)
+    name: PostgreSQL upgrade and rollback from ${{ matrix.baseline }} through HTTPS
+    strategy:
+      fail-fast: false
+      matrix:
+        baseline: [v1.0.0, v1.2.0, v1.3.0]
+    env:
+      BASELINE: ${{ matrix.baseline }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     services:
@@ -101,9 +107,13 @@ jobs:
           set -euo pipefail
           releases=$(mktemp -d "$RUNNER_TEMP/mdhaps-releases.XXXXXXXX")
           echo "RELEASES=$releases" >> "$GITHUB_ENV"
-          mkdir "$releases/candidate"
-          python3 deploy/installers/recovery_baseline.py "$releases/previous"
-          git archive HEAD | tar -x -C "$releases/candidate"
+          python3 deploy/installers/recovery_baseline.py "$releases/previous" --from-ref "$BASELINE"
+          if [[ "$BASELINE" == v1.2.0 ]]; then
+            python3 deploy/installers/recovery_baseline.py "$releases/candidate" --from-ref v1.3.0
+          else
+            mkdir "$releases/candidate"
+            git archive HEAD | tar -x -C "$releases/candidate"
+          fi
           python3 -m pip install -r "$releases/candidate/core/api/requirements.txt"
           for release in previous candidate; do
             (
@@ -129,5 +139,5 @@ jobs:
           pg_restore --version
           curl -fsS --retry 15 --retry-delay 1 --retry-connrefused "$MEILISEARCH_TEST_URL/health"
           cd "$RELEASES/candidate"
-          bash tests/compatibility/nginx.sh "$RELEASES/previous" "$RELEASES/candidate" \
+          bash "$GITHUB_WORKSPACE/tests/compatibility/nginx.sh" "$RELEASES/previous" "$RELEASES/candidate" \
             --seconds 20 --rps 5 --p95-ms 1000

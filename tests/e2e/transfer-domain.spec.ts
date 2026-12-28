@@ -100,7 +100,12 @@ test('domain import blocks scans until proof, polls privately, excludes images a
       return reply({ detected: 'wordpress', feed_path: null, expires_in: 1800 });
     }
     if (path === 'domain/' + id + '/scan') {
-      expect(req.postDataJSON()).toEqual({ kind: 'wordpress', media: true, limit: 20 });
+      expect(req.postDataJSON()).toEqual({
+        kind: 'wordpress',
+        wp_type: 'posts',
+        media: true,
+        limit: 2,
+      });
       return reply({}, 202);
     }
     if (path === 'stage/' + id) {
@@ -145,6 +150,7 @@ test('domain import blocks scans until proof, polls privately, excludes images a
       return reply({
         format: 'wp_rest',
         theme: 'default',
+        wp_counts: { posts: { total: 34, included: 2, skipped: 1, remaining: 31 } },
         media: selected ? { [photo]: image } : {},
         items: [
           first,
@@ -169,10 +175,16 @@ test('domain import blocks scans until proof, polls privately, excludes images a
   expect(requests).toEqual(['POST domain/challenge', 'POST domain/' + id + '/verify']);
   await field('verify').click();
   await expect(field('photo')).not.toBeChecked();
-  await field('limit').fill('20');
+  await expect(field('wp-type')).toHaveValue('both');
+  await field('wp-type').selectOption('pages');
+  await field('wp-type').selectOption('posts');
+  await field('limit').fill('2');
   await field('photo').check();
   await field('scan').click();
   await expect(field('plan')).toBeVisible();
+  await expect(field('counts-posts').locator('dd')).toHaveText(['34', '2', '1', '31']);
+  await expect(field('counts-pages')).toHaveCount(0);
+  await expect(field('incomplete')).toBeVisible();
   expect(polls).toBe(2);
   expect(await page.locator('html').evaluate((el) => el.scrollWidth)).toBe(360);
   const revoked: string[] = [];
@@ -216,6 +228,7 @@ test('domain import blocks scans until proof, polls privately, excludes images a
   await field('apply').click();
   await field('confirm').click();
   await expect(field('complete')).toBeVisible();
+  await expect(field('incomplete')).toBeVisible();
   expect(writes).toEqual([
     {
       stage: id,
@@ -286,6 +299,7 @@ test('meta, text and API challenges stay inert and a running feed scan can be ca
   }
   await field('verify').click();
   await expect(field('path')).toHaveValue('/blog/feed/');
+  await expect(field('wp-type')).toHaveCount(0);
   await expect(field('photo')).toHaveCount(0);
   await field('scan').click();
   await expect(page.locator('progress')).toBeVisible();

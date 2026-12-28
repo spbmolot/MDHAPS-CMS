@@ -4,15 +4,14 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Check } from 'lucide-react';
 import { accentStore, setProfileLocale } from '../../../packages/appearance/profile';
+import { useRouting } from '@/lib/i18n/client-routing';
 import {
-  defaultLocale,
+  navigation,
+  type PublicLanguages,
   isValidLocale,
   localeChoiceCookie,
   localeNavigationCookie,
-  localeMenuOrder,
   localeNativeNames,
-  localizedHref,
-  stripLocalePrefix,
   type Locale,
 } from '@/lib/i18n/config';
 
@@ -43,7 +42,8 @@ function guestLocale(current: Locale, usingProfile: boolean): Locale | null {
   return null;
 }
 
-function destination(target: Locale): string {
+function destination(target: Locale, languages: PublicLanguages): string {
+  const { localizedHref, stripLocalePrefix } = navigation(languages);
   const { pathname, search, hash } = window.location;
   const { path } = stripLocalePrefix(pathname);
   return localizedHref(target, path) + search + hash;
@@ -66,6 +66,7 @@ interface LanguageSwitcherProps {
  * layout, while a click handler reads the freshest ?page=&tag=&q= anyway.
  */
 export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
+  const { active, primary } = useRouting();
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -82,7 +83,8 @@ export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
   // could otherwise load the old value and navigate straight back.
   useEffect(() => {
     if (status !== 'saved' && status !== 'guest') return;
-    const choice = preferred && isValidLocale(preferred) ? preferred : null;
+    const choice =
+      preferred && isValidLocale(preferred) && active.includes(preferred) ? preferred : null;
     const explicit = choice !== null && manual.current === choice;
     manual.current = null;
     // A preview URL points at the specific translation the editor requested.
@@ -91,13 +93,13 @@ export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
     const navigate = () => {
       const previous = guestLocale(locale, Boolean(choice));
       const target = choice ?? previous;
-      if (!target || target === locale) return;
-      if (target === defaultLocale) {
+      if (!target || !active.includes(target) || target === locale) return;
+      if (target === primary) {
         // Suppress geo for a possible full-page navigation only. Do not
         // replace the guest's year-long language preference.
         document.cookie = `${localeNavigationCookie}=1; max-age=30; path=/; samesite=lax`;
       }
-      router.replace(destination(target), { scroll: false });
+      router.replace(destination(target, { active, primary }), { scroll: false });
     };
     const draft = document.querySelector('[data-comment-draft]');
     if (draft && !explicit) {
@@ -112,7 +114,7 @@ export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
     }
     navigate();
     return undefined;
-  }, [locale, pathname, preferred, router, status]);
+  }, [active, primary, locale, pathname, preferred, router, status]);
 
   // Close after a navigation, on Escape, and on outside clicks
   useEffect(() => {
@@ -147,7 +149,7 @@ export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
     manual.current = null;
     guestLocale(locale, false);
     document.cookie = `${localeChoiceCookie}=${target}; max-age=31536000; path=/; samesite=lax`;
-    if (target !== locale) router.push(destination(target));
+    if (target !== locale) router.push(destination(target, { active, primary }));
   };
 
   return (
@@ -171,7 +173,7 @@ export function LanguageSwitcher({ locale, label }: LanguageSwitcherProps) {
           aria-label={label}
           className="absolute end-0 top-full z-50 mt-2 max-h-[70dvh] w-44 overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-pop"
         >
-          {localeMenuOrder.map((item) => {
+          {active.map((item) => {
             const active = item === locale;
             return (
               <button

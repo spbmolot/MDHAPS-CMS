@@ -18,6 +18,7 @@ from app.db.session import get_session
 from app.security.auth import require_permission
 from app.services.translation_matrix import State, lookup
 from app.services.translation_state import (
+    repeated_weeks,
     shared_schema,
     translation_cells,
     translation_fields,
@@ -91,12 +92,29 @@ def _translated_value(value: Any, path: list[str | int]) -> Any:
     return value
 
 
-def _changes(before: dict, after: dict, translated: dict) -> Iterator[Change]:
+def _changes(
+    before: dict, after: dict, translated: dict, shared: tuple[str, ...]
+) -> Iterator[Change]:
     """Use version history's positional list comparison and the form's dot paths."""
     kinds = {"add": "added", "remove": "removed", "replace": "changed"}
-    for diff in version_differences(before, after, []):
+    affected = set()
+    for path, text in repeated_weeks(before, after, translated, shared):
+        affected.add(path)
         yield Change(
-            path=".".join(map(str, diff["path"])),
+            path=path,
+            kind="changed",
+            before=before["minimum_weeks"],
+            after=after.get("minimum_weeks"),
+            translated=text,
+        )
+    for diff in version_differences(
+        translation_fields(before, shared), translation_fields(after, shared), []
+    ):
+        path = ".".join(map(str, diff["path"]))
+        if path in affected:
+            continue
+        yield Change(
+            path=path,
             kind=kinds[diff["kind"]],
             before=diff.get("old"),
             after=diff.get("new"),
@@ -201,11 +219,7 @@ async def compare(
     baseline = row.fields if row.source_version == row.version else row.baseline
     shared = (await shared_schema(session)).get(content_type, ())
     changes = (
-        list(islice(_changes(
-            translation_fields(baseline, shared),
-            translation_fields(row.fields, shared),
-            row.translated,
-        ), MAX_CHANGES + 1))
+        list(islice(_changes(baseline, row.fields, row.translated, shared), MAX_CHANGES + 1))
         if baseline is not None
         else []
     )

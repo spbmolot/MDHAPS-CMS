@@ -10,9 +10,16 @@ ROOT = Path(__file__).resolve().parents[2]
 BASELINE_TAG = "v1.0.0"
 BASELINE_COMMIT = "897ad7260f2cb0e9c2b4ad2de908ff0bca6b86e7"
 
+TRUSTED = {
+    BASELINE_TAG: BASELINE_COMMIT,
+    "v1.2.0": "dd298d47e7e887cf079cc2544bd10b0f1bcb7a95",
+    "v1.3.0": "d18cb9aea7c57649c348fe96f2c76e4d0e7fa130",
+}
+
 
 def export_previous(destination: Path, ref: str | None = None) -> str:
-    source = ref if ref is not None else f"refs/tags/{BASELINE_TAG}"
+    selected = ref or BASELINE_TAG
+    source = f"refs/tags/{selected}" if selected in TRUSTED else selected
     result = subprocess.run(
         ["git", "rev-parse", "--verify", "--quiet", "--end-of-options", source + "^{commit}"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE,
@@ -20,8 +27,8 @@ def export_previous(destination: Path, ref: str | None = None) -> str:
     if result.returncode:
         raise ValueError(f"Fetch {source} before the drill or select a trusted release with --from-ref.")
     commit = result.stdout.strip()
-    if ref is None and commit != BASELINE_COMMIT:
-        raise ValueError(f"{BASELINE_TAG} does not point to the trusted release commit.")
+    if selected in TRUSTED and commit != TRUSTED[selected]:
+        raise ValueError(f"{selected} does not point to the trusted release commit.")
     # Export the complete release so all migrations retain their predecessors.
     destination.mkdir(mode=0o700)
     with tempfile.TemporaryFile() as archive:
