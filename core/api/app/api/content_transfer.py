@@ -23,6 +23,8 @@ from app.db.models.media_library import MediaFingerprint
 from app.db.session import get_session
 from app.security.auth import TokenData, bearer_token, require_human_user, require_permission
 from app.services import cms_sources
+from app.services import transfer_images as images
+from app.services import transfer_stage as staging
 from app.services.audit import record_audit, request_ip
 from app.services.cms_migration import LIMIT, MAX_IMAGES, MAX_RECORDS, prepare_migration
 from app.services.content_import import MAX_BYTES, MAX_ROWS, parse_export
@@ -54,7 +56,11 @@ SourceFormat = Literal[
 
 
 class ImportFile(StrictInput):
-    data: str
+    rights: bool = Field(False, strict=True)
+    confirm: bool = Field(False, strict=True)
+    stage: str | None = Field(None, pattern=r"^[a-f0-9]{32}$")
+    include_media: list[str] | None = Field(None, max_length=images.MAX_COUNT)
+    data: str = ""
     format: SourceFormat = "auto"
     migration: bool = Field(False, strict=True)
     selection: list[Pick] = Field(default_factory=list, max_length=MAX_RECORDS)
@@ -88,7 +94,7 @@ async def migration_media_lookup(
     return {"items": {row.digest: row.url for row in await session.execute(query)}}
 
 
-async def _export(request: Request) -> ImportFile:
+async def _export(request: Request, *, apply: bool = False) -> ImportFile:
     # The JSON envelope can include escaped quotes and newlines in a UTF-8 file.
     body = bytearray()
     async for chunk in request.stream():
@@ -97,6 +103,12 @@ async def _export(request: Request) -> ImportFile:
         body.extend(chunk)
     try:
         source = await run_in_threadpool(ImportFile.model_validate_json, body)
+        if not source.rights:
+            raise HTTPException(422, "rights_required")
+        if apply and not source.confirm:
+            raise HTTPException(422, "confirmation_required")
+        if source.stage and not source.migration:
+            raise HTTPException(422, "invalid_stage")
         if not source.migration:
             if len(source.data.encode()) > MAX_BYTES:
                 raise HTTPException(413, "too_large")
@@ -110,6 +122,37 @@ async def _export(request: Request) -> ImportFile:
         return source
     except (ValueError, RecursionError) as exc:
         raise HTTPException(422, "invalid_export") from exc
+
+
+async def _resolve(source: ImportFile, user: TokenData) -> staging.State:
+    state: staging.State = {}
+    if source.stage:
+        state = await staging.read(user.user_id, source.stage)
+        staging.require_owner_permissions(user, state)
+        if state["state"] != "ready":
+            raise HTTPException(409, "invalid_stage")
+        if state.get("site"):
+            if source.model_fields_set.intersection({"data", "media", "format"}):
+                raise HTTPException(422, "invalid_stage")
+            source.data = await staging.private(user.user_id, source.stage, "export")
+            source.format = state["format"]
+            links = state["links"]
+            selected = set(links if source.include_media is None else source.include_media)
+            if not selected.issubset(links):
+                raise HTTPException(422, "invalid_media")
+            source.media = {src: target for src, target in links.items() if src in selected}
+        elif not source.data or not user.can("media:write:own"):
+            raise HTTPException(422, "invalid_stage")
+    if source.include_media is not None and not state.get("site"):
+        raise HTTPException(422, "invalid_media")
+    if source.media:
+        if set(source.media.values()).intersection(images.allowed(state)) and not user.can(
+            "media:write:own"
+        ):
+            raise HTTPException(403, "forbidden")
+        if set(source.media.values()) - images.allowed(state) and not user.can("media:read"):
+            raise HTTPException(403, "forbidden")
+    return state
 
 
 async def _prepare(session: AsyncSession, source: ImportFile) -> tuple[str, list[dict[str, Any]]]:
@@ -128,15 +171,28 @@ async def _prepare(session: AsyncSession, source: ImportFile) -> tuple[str, list
 
 
 @router.post("/transfer/preview")
-async def preview_transfer(request: Request, session: Session, user: Editor) -> dict[str, Any]:
+async def preview_transfer(
+    request: Request, response: Response, session: Session, user: Editor
+) -> dict[str, Any]:
+    response.headers["Cache-Control"] = "private, no-store"
     source = await _export(request)
-    if source.media and not user.can("media:read"):
-        raise HTTPException(403, "forbidden")
+    state = await _resolve(source, user)
     if source.migration:
         kind, theme, converted = await prepare_migration(
-            session, source.data, source.format, source.plan, source.media
+            session,
+            source.data,
+            source.format,
+            source.plan,
+            source.media,
+            private_urls=images.allowed(state),
+            limit=state.get("limit", MAX_RECORDS),
         )
-        return {"format": kind, "theme": theme, "items": [c.row for c in converted]}
+        return {
+            "format": kind,
+            "theme": theme,
+            "items": [c.row for c in converted],
+            "media": source.media,
+        }
     kind, items = await _prepare(session, source)
     candidates = [item for item in items if "issue" not in item]
     occupied = {
@@ -160,15 +216,14 @@ async def preview_transfer(request: Request, session: Session, user: Editor) -> 
 async def apply_transfer(
     request: Request, background: BackgroundTasks, session: Session, user: Editor, token: Token
 ) -> dict[str, Any]:
-    source = await _export(request)
+    source = await _export(request, apply=True)
     if not source.selection or len({row.index for row in source.selection}) != len(
         source.selection
     ):
         raise HTTPException(422, "invalid_selection")
-    if source.media and not user.can("media:read"):
-        raise HTTPException(403, "forbidden")
+    state = await _resolve(source, user)
     if source.migration:
-        return await _apply_migration(source, request, background, session, user, token)
+        return await _apply_migration(source, request, background, session, user, token, state)
     kind, items = await _prepare(session, source)
     # Treat the selection as untrusted. Rebuild every draft, ignoring source status and metadata.
     drafts = {}
@@ -208,7 +263,7 @@ async def apply_transfer(
         "transfer.import",
         "content",
         None,
-        {"format": kind, "count": len(imported)},
+        {"format": kind, "count": len(imported), "rights": True, "confirmed": True},
         ip=request_ip(request),
     )
     return {"items": imported}
@@ -221,6 +276,7 @@ async def _apply_migration(
     session: AsyncSession,
     user: TokenData,
     token: str | None,
+    state: staging.State,
 ) -> dict[str, Any]:
     kind, theme, candidates = await prepare_migration(
         session,
@@ -229,9 +285,18 @@ async def _apply_migration(
         source.plan or source.selection,
         source.media,
         source.selection,
+        private_urls=images.allowed(state),
+        limit=state.get("limit", MAX_RECORDS),
     )
     created = []
     try:
+        selected = [candidates[pick.index].row for pick in source.selection]
+        replaced, pending = await images.promote(session, user, state, selected, background)
+        promoted = {
+            key: replaced[value]
+            for key, value in source.media.items()
+            if value in replaced and any(key in row.get("media", []) for row in selected)
+        }
         # A deleted destination releases its receipt, even on older SQLite databases
         # where foreign-key cascades were disabled. A live receipt is never replaced.
         await session.execute(
@@ -280,10 +345,24 @@ async def _apply_migration(
         "transfer.import",
         "content",
         None,
-        {"format": kind, "count": len(created), "migration": True},
+        {
+            "format": kind,
+            "count": len(created),
+            "migration": True,
+            "rights": True,
+            "confirmed": True,
+            "stage": source.stage,
+            "images": len(replaced),
+        },
         ip=request_ip(request),
     )
-    return {"format": kind, "theme": theme, "items": created}
+    if source.stage:
+        # Reject cancellation/replacement during preflight or plugin processing.
+        current = await staging.read(user.user_id, source.stage)
+        if current["revision"] != state["revision"]:
+            raise HTTPException(409, "invalid_stage")
+        await images.commit(session, pending)
+    return {"format": kind, "theme": theme, "items": created, "media": promoted}
 
 
 class CreateSandbox(StrictInput):

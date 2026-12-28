@@ -74,6 +74,7 @@ import app.db.session as db_session  # noqa: E402
 import app.security.auth as auth  # noqa: E402
 import app.security.login_throttle as login_throttle  # noqa: E402
 import app.security.rate_limit as rate_limit  # noqa: E402
+import app.services.transfer_stage as transfer_stage  # noqa: E402
 from app.config import Settings, get_settings  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.core_models import Role, User  # noqa: E402
@@ -157,6 +158,7 @@ def api(monkeypatch):
     monkeypatch.setattr(auth, "_get_redis_client", fake_redis)
     monkeypatch.setattr(login_throttle, "get_redis", fake_redis)
     monkeypatch.setattr(rate_limit, "get_redis", fake_redis)
+    monkeypatch.setattr(transfer_stage, "storage_client", fake_redis)
     headers = asyncio.run(_create_admin())
 
     # No connection pool: pooled asyncpg connections are bound to the event

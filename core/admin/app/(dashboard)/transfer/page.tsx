@@ -1,9 +1,17 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { Check, FileCheck2, FileUp, RotateCcw } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Globe2, FileCheck2, FileUp, RotateCcw } from 'lucide-react';
 
 import { request, useTools } from '@/components/transfer/client';
+import { useAccess } from '@/lib/access';
+import DomainTransfer, {
+  Expiry,
+  Rights,
+  stageInfo,
+  type Stage,
+} from '@/components/transfer/DomainTransfer';
+import { PhotoSelection } from '@/components/transfer/PrivatePreview';
 import MediaTransfer from '@/components/transfer/MediaTransfer';
 import MigrationReport from '@/components/transfer/MigrationReport';
 import MigrationReview from '@/components/transfer/MigrationReview';
@@ -32,15 +40,38 @@ import {
   pageTitleClass,
 } from '@/components/ui';
 
+type Input = Source | { name: string; domain: string };
+type Links = Record<string, string>;
 const empty: Created[] = [];
 const noMedia: Record<string, string> = {};
 
 export default function ImportPage() {
-  const { l, t, errorMessage } = useTools();
+  const { d, l, t, errorMessage } = useTools();
+  const { can } = useAccess();
+  const canUseDomain = can('settings:manage');
+  const [domain, setDomain] = useState(canUseDomain);
+  const [rights, setRights] = useState(false);
+  const [domainBusy, setDomainBusy] = useState(false);
+  const [cleanupFailed, setCleanupFailed] = useState(false);
+  const [stage, setStage] = useState<Stage>();
+  const stageId = stage?.id;
+  const [catalog, setCatalog] = useState(noMedia);
+  const [published, setPublished] = useState(noMedia);
+  // Cleanup on cancellation, completion or navigation. Server-side expiry
+  // also covers closed tabs, broken connections and interrupted uploads.
+  useEffect(() => {
+    if (!stageId) return;
+    return () => {
+      void request('transfer/stage/' + stageId, 'DELETE').catch(() => {
+        setCleanupFailed(true);
+      });
+    };
+  }, [stageId]);
+
   const input = useRef<HTMLInputElement>(null);
   const [format, setFormat] = useState<Source['format']>('auto');
   const [dragging, setDragging] = useState(false);
-  const [source, setSource] = useState<Source>();
+  const [source, setSource] = useState<Input>();
   const [state, setState] = useState<Review>();
   const [busy, setBusy] = useState(false);
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -50,6 +81,18 @@ export default function ImportPage() {
   const [interrupted, setInterrupted] = useState(false);
   const [progress, setProgress] = useState<{ count: number; total: number }>();
   const [done, setDone] = useState(false);
+  // Expiring a preview unmounts the gallery and revokes any visible blobs.
+  const [expiredId, setExpiredId] = useState<string>();
+  const expired = !!stageId && stageId === expiredId;
+  const reviewing = !!state && !done;
+  useEffect(() => {
+    if (!stage || !reviewing) return;
+    const timer = window.setTimeout(
+      () => setExpiredId(stage.id),
+      Math.max(0, stage.until - Date.now())
+    );
+    return () => window.clearTimeout(timer);
+  }, [stage, reviewing]);
   const disabled = busy || mediaBusy;
   const rows = useMemo(() => (state ? inspect(state) : []), [state]);
   const urls = useMemo(
@@ -59,6 +102,10 @@ export default function ImportPage() {
   const step = done ? 2 : state ? 1 : 0;
 
   function reset() {
+    setRights(false);
+    setStage(undefined);
+    setCatalog(noMedia);
+    setPublished(noMedia);
     setSource(undefined);
     setState(undefined);
     setMedia(noMedia);
@@ -69,24 +116,62 @@ export default function ImportPage() {
     setFormat('auto');
   }
 
-  async function preview(file: Source, previous?: Review, uploads = noMedia) {
-    const proposed = previous ? importPlan(inspect(previous)) : undefined;
-    const plan = await request<Plan>('transfer/preview', 'POST', {
-      migration: true,
-      data: file.data,
-      format: file.format,
-      media: uploads,
-      plan: proposed,
+  async function getStage() {
+    if (stage) return stage.id;
+    const result = await request<{ id: string; expires_in: number }>('transfer/stage', 'POST', {
+      rights,
     });
+    setCleanupFailed(false);
+    setStage(stageInfo(result));
+    return result.id;
+  }
+
+  function transferData(input: Input, uploads: Links | undefined, fileStage = stageId) {
+    const consent = { migration: true, rights: 'domain' in input || rights };
+    return 'domain' in input
+      ? { ...consent, stage: input.domain, include_media: uploads && Object.keys(uploads) }
+      : {
+          ...consent,
+          data: input.data,
+          format: input.format,
+          stage: fileStage,
+          media: uploads ?? noMedia,
+        };
+  }
+
+  async function preview(
+    input: Input,
+    {
+      previous,
+      uploads,
+      fileStage,
+      signal,
+    }: { previous?: Review; uploads?: Links; fileStage?: string; signal?: AbortSignal } = {}
+  ) {
+    const proposed = previous ? importPlan(inspect(previous)) : undefined;
+    const { media: images, ...plan } = await request<Plan & { media?: Links }>(
+      'transfer/preview',
+      'POST',
+      {
+        ...transferData(input, uploads, fileStage),
+        plan: proposed,
+      },
+      signal
+    );
+    signal?.throwIfAborted();
     const next = review(plan, previous);
-    setSource({ ...file, format: plan.format });
+    setSource('domain' in input ? input : { ...input, format: plan.format });
+    if ('domain' in input && !previous) {
+      setCatalog(images ?? noMedia);
+      setMedia(images ?? noMedia);
+    }
     setState(next);
     setInterrupted(false);
     return next;
   }
 
   async function read(list: FileList | null) {
-    if (disabled || !list?.length) return;
+    if (!rights || disabled || !list?.length) return;
     const files = Array.from(list);
     setBusy(true);
     setError('');
@@ -106,13 +191,17 @@ export default function ImportPage() {
     }
   }
 
-  async function recheck(uploads = media, override = format) {
-    if (!source || busy) return;
+  async function recheck(uploads = media, override = format, fileStage?: string) {
+    if (!source || busy || (!state && !rights)) return;
     setBusy(true);
     setError('');
     setMedia(uploads);
     try {
-      await preview(state ? source : { ...source, format: override }, state, uploads);
+      await preview(state || 'domain' in source ? source : { ...source, format: override }, {
+        previous: state,
+        uploads,
+        fileStage,
+      });
     } catch (err) {
       setError(errorMessage(err));
       if (state) setInterrupted(true);
@@ -122,7 +211,7 @@ export default function ImportPage() {
   }
 
   async function apply() {
-    if (!state || !source || disabled || interrupted || !state.picked.size) return;
+    if (!state || !source || disabled || interrupted || expired || !state.picked.size) return;
     setBusy(true);
     setError('');
     try {
@@ -130,7 +219,9 @@ export default function ImportPage() {
       const changed = rows.some(
         (row) => (row.slug !== row.item.slug && row.selected) || (!row.selected && !row.item.issue)
       );
-      const current = changed ? inspect(await preview(source, state, media)) : rows;
+      const current = changed
+        ? inspect(await preview(source, { previous: state, uploads: media }))
+        : rows;
       const selection = current.filter((row) => row.selected);
       if (!selection.length || selection.some((row) => row.status !== 'ready')) return;
       const plan = importPlan(current);
@@ -140,17 +231,23 @@ export default function ImportPage() {
         const part = selection
           .slice(start, start + batchSize)
           .map(({ item, slug }) => ({ index: item.index, slug }));
-        const { items } = await request<{ items: Created[] }>('transfer/apply', 'POST', {
-          migration: true,
-          data: source.data,
-          format: source.format,
-          selection: part,
-          plan,
-          media,
-        });
+        const { items, media: stored } = await request<{ items: Created[]; media?: Links }>(
+          'transfer/apply',
+          'POST',
+          {
+            ...transferData(source, media),
+            confirm: true,
+            selection: part,
+            plan,
+          }
+        );
+        if (stored) setPublished((previous) => ({ ...previous, ...stored }));
         setSaved((previous) => [...previous, ...items]);
         setProgress({ count: start + items.length, total });
       }
+      setStage(undefined);
+      setCatalog(noMedia);
+      setMedia(noMedia);
       setDone(true);
       setSource(undefined);
     } catch (err) {
@@ -175,7 +272,7 @@ export default function ImportPage() {
         <p className={pageDescriptionClass}>{l.intro}</p>
       </header>
       <ol className="flex items-start gap-2 sm:gap-5 text-sm">
-        {[l.file, l.reviewStep, l.report].map((label, i) => (
+        {[d.source, l.reviewStep, l.report].map((label, i) => (
           <li
             key={i}
             aria-current={step === i ? 'step' : undefined}
@@ -201,7 +298,55 @@ export default function ImportPage() {
           </li>
         ))}
       </ol>
-      {!state && (
+      {!state && canUseDomain && !stage && (
+        <div
+          role="group"
+          aria-label={d.source}
+          className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-1 w-full sm:max-w-lg"
+        >
+          {[true, false].map((mode) => {
+            const Icon = mode ? Globe2 : FileUp;
+            return (
+              <button
+                key={String(mode)}
+                type="button"
+                data-testid={mode ? 'transfer-domain-mode' : 'transfer-file-mode'}
+                disabled={disabled || domainBusy}
+                aria-pressed={domain === mode}
+                className={
+                  'min-w-0 flex items-center justify-center gap-2 py-2 px-3 text-sm font-semibold rounded-lg ' +
+                  (domain === mode
+                    ? 'bg-surface text-primary shadow-sm'
+                    : 'text-muted hover:text-foreground')
+                }
+                onClick={() => {
+                  if (mode !== domain) {
+                    reset();
+                    setDomain(mode);
+                  }
+                }}
+              >
+                <Icon size={16} aria-hidden className="shrink-0" />
+                {mode ? d.domain : l.file}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {!state && domain && (
+        <DomainTransfer
+          stage={stage}
+          onStage={(stage) => {
+            if (stage) setCleanupFailed(false);
+            setStage(stage);
+          }}
+          onBusy={setDomainBusy}
+          onReady={async (site, id, signal) => {
+            await preview({ name: site, domain: id }, { signal });
+          }}
+        />
+      )}
+      {!state && !domain && (
         <section className={cardClass + ' p-4 sm:p-6 space-y-5'}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0 basis-64 grow">
@@ -218,7 +363,7 @@ export default function ImportPage() {
                 onChange={(event) => {
                   const next = event.target.value as Source['format'];
                   setFormat(next);
-                  if (source) void recheck(noMedia, next);
+                  if (source && rights) void recheck(noMedia, next);
                 }}
               >
                 <option value="auto">{l.auto}</option>
@@ -230,6 +375,7 @@ export default function ImportPage() {
               </select>
             </label>
           </div>
+          <Rights checked={rights} disabled={disabled} change={setRights} />
           <div
             className={
               'flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-5 sm:py-10 text-center transition-colors ' +
@@ -239,7 +385,7 @@ export default function ImportPage() {
             }
             onDragOver={(event) => {
               event.preventDefault();
-              setDragging(true);
+              setDragging(rights);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={(event) => {
@@ -261,13 +407,13 @@ export default function ImportPage() {
               data-testid="transfer-file"
               aria-label={l.upload}
               accept=".xml,.wxr,.csv,.json,.rss,.atom,.jsonfeed"
-              disabled={disabled}
+              disabled={disabled || !rights}
               onChange={(e) => void read(e.currentTarget.files)}
             />
             <button
               type="button"
               className={btnPrimary}
-              disabled={disabled}
+              disabled={disabled || !rights}
               onClick={() => input.current?.click()}
             >
               {l.upload}
@@ -276,7 +422,7 @@ export default function ImportPage() {
               <button
                 type="button"
                 className={btnSecondary}
-                disabled={disabled}
+                disabled={disabled || !rights}
                 onClick={() => void recheck()}
               >
                 {l.recheck}
@@ -300,7 +446,10 @@ export default function ImportPage() {
       {state && source && (
         <div className={cardClass + ' flex flex-wrap items-center gap-3 px-4 py-3 sm:px-6'}>
           <FileCheck2 size={21} aria-hidden="true" className="text-success shrink-0" />
-          <span className="min-w-0 flex-1 basis-44 text-sm font-semibold">{source.name}</span>
+          <span className="min-w-0 flex-1 basis-44 text-sm font-semibold">
+            <bdi>{source.name}</bdi>
+          </span>
+          {stage && <Expiry stage={stage} />}
           <span dir="ltr" className={badgeMuted}>
             {formats[state.plan.format]}
           </span>
@@ -312,7 +461,7 @@ export default function ImportPage() {
             disabled={disabled}
           >
             <RotateCcw size={15} aria-hidden="true" />
-            {l.restart}
+            {stage ? t('common.cancel') : l.restart}
           </button>
         </div>
       )}
@@ -336,26 +485,51 @@ export default function ImportPage() {
           )}
         </div>
       )}
+      {cleanupFailed && (
+        <div role="alert" className={alertError}>
+          {d.cleanupFailed}
+        </div>
+      )}
       {error && (
         <div role="alert" className={alertError + ' space-y-2'}>
           <p>{error}</p>
           {interrupted && <p>{l.interrupted}</p>}
         </div>
       )}
-      {state && !done && (
+      {expired && (
+        <div role="alert" className={alertError}>
+          {d.expired}
+        </div>
+      )}
+      {state && !done && !expired && (
         <>
-          {!!urls.length && (
+          {domain && <p className="text-sm text-muted">{d.cleanup}</p>}
+          {!domain && !!urls.length && (
             <MediaTransfer
               urls={urls}
               disabled={
                 busy || interrupted || rows.some((row) => row.selected && row.status !== 'ready')
               }
-              value={media}
+              value={catalog}
+              getStage={getStage}
               onBusy={setMediaBusy}
-              onChange={(value: Record<string, string>) => void recheck(value)}
+              onChange={(value: Links, fileStage: string) => {
+                setCatalog(value);
+                const additions = Object.entries(value).filter(([src]) => !catalog[src]);
+                void recheck({ ...media, ...Object.fromEntries(additions) }, format, fileStage);
+              }}
             />
           )}
+          <PhotoSelection
+            catalog={catalog}
+            selected={media}
+            disabled={
+              disabled || interrupted || rows.some((row) => row.selected && row.status !== 'ready')
+            }
+            change={(value) => void recheck(value)}
+          />
           <MigrationReview
+            published={published}
             review={state}
             rows={rows}
             disabled={disabled}
@@ -371,7 +545,7 @@ export default function ImportPage() {
           />
         </>
       )}
-      {done && <MigrationReport rows={rows} saved={saved} media={media} restart={reset} />}
+      {done && <MigrationReport rows={rows} saved={saved} media={published} restart={reset} />}
     </div>
   );
 }

@@ -48,6 +48,7 @@ The linked repositories identify upstream projects. Their authors retain their r
 | [pyca/bcrypt](https://github.com/pyca/bcrypt) | Apache-2.0 | `bcrypt==4.1.2` |
 | [ClickHouse/clickhouse-connect](https://github.com/ClickHouse/clickhouse-connect) | Apache-2.0 | `clickhouse-connect==0.7.0` |
 | [pyca/cryptography](https://github.com/pyca/cryptography) | Apache-2.0 OR BSD-3-Clause | `cryptography==49.0.0` |
+| [rthalley/dnspython](https://github.com/rthalley/dnspython) | ISC | `dnspython==2.8.0` |
 | [cunla/fakeredis-py](https://github.com/cunla/fakeredis-py) | BSD-3-Clause | `fakeredis==2.26.1` |
 | [fastapi/fastapi](https://github.com/fastapi/fastapi) | MIT | `fastapi==0.109.0` |
 | [python-greenlet/greenlet](https://github.com/python-greenlet/greenlet) | MIT AND PSF-2.0 | `greenlet==3.0.3` |

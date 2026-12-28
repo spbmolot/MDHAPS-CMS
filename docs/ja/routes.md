@@ -184,8 +184,17 @@ OpenAPI に定義された操作の一覧です。アスタリスクは必須の
 | `PUT` | `/api/themes/active` | `dry_run` |
 | `GET` | `/api/themes/blocks` | `—` |
 | `POST` | `/api/transfer/apply` | `—` |
+| `POST` | `/api/transfer/domain/challenge` | `—` |
+| `POST` | `/api/transfer/domain/{identifier}/scan` | `—` |
+| `POST` | `/api/transfer/domain/{identifier}/verify` | `—` |
 | `POST` | `/api/transfer/media-lookup` | `—` |
 | `POST` | `/api/transfer/preview` | `—` |
+| `POST` | `/api/transfer/stage` | `—` |
+| `DELETE` | `/api/transfer/stage/{identifier}` | `—` |
+| `GET` | `/api/transfer/stage/{identifier}` | `—` |
+| `POST` | `/api/transfer/stage/{identifier}/media` | `—` |
+| `GET` | `/api/transfer/stage/{identifier}/media/{digest}` | `—` |
+| `GET` | `/api/transfer/wordpress-plugin` | `—` |
 | `GET` | `/api/webhooks` | `page, limit` |
 | `POST` | `/api/webhooks` | `—` |
 | `GET` | `/api/webhooks/events` | `—` |

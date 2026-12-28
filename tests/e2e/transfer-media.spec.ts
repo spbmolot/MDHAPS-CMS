@@ -19,11 +19,14 @@ test('WordPress imports local media once, keeps alternative text and never reque
   const stem = 'wp-photo-' + randomUUID();
   const addresses = [stem + '-first', stem + '-second'];
   const drafts = addresses.map((slug) => API_URL + '/api/content/post/' + slug);
-  const uploads: Promise<{ url: string; id: string }>[] = [];
-  page.on('response', (response) => {
-    if (response.url().endsWith('/api/media/upload') && response.status() === 201)
-      uploads.push(response.json());
+  const published = new Set<string>();
+  const publicUploads: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().endsWith('/api/media/upload')) publicUploads.push(req.url());
   });
+  async function library(): Promise<{ url: string; id: string }[]> {
+    return (await (await request.get(API_URL + '/api/media?limit=100', { headers })).json()).items;
+  }
   // A loopback stand-in for the old site observes both server-side downloads
   // and browser requests without depending on a third party or network access.
   const remote: string[] = [];
@@ -68,8 +71,10 @@ test('WordPress imports local media once, keeps alternative text and never reque
 
     await login(page);
     await page.goto(ADMIN_URL + '/transfer');
+    await get('file-mode').click();
     for (const [i, slug] of addresses.entries()) {
       if (i) await get('restart').click();
+      await get('rights').check();
       const alt = 'Лес & озеро ' + (i + 1);
       const img = '<img src="' + links[i] + '" alt="' + alt.replace('&', '&amp;') + '">';
       await get('file').setInputFiles({
@@ -98,18 +103,19 @@ test('WordPress imports local media once, keeps alternative text and never reque
       await get('media-folder').setInputFiles(folder);
       await expect(get('media-consent')).toBeVisible();
       await expect(get('media-upload')).toBeDisabled();
-      expect(uploads).toHaveLength(i);
+      expect(publicUploads).toHaveLength(0);
       await get('media-consent').check();
       if (!i && process.env.VISUAL_SCREENSHOTS)
         await page.screenshot({
           path: path.join(process.env.VISUAL_SCREENSHOTS, 'migration-media.png'),
           animations: 'disabled',
         });
-      const lookup = page.waitForResponse(
+      const staged = page.waitForResponse(
         (response) =>
-          response.url().endsWith('/api/transfer/media-lookup') &&
+          /\/transfer\/stage\/[a-f0-9]{32}\/media$/.test(response.url()) &&
           response.request().method() === 'POST'
       );
+      const before = await library();
       const revised = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/transfer/preview') && response.request().method() === 'POST'
@@ -117,12 +123,26 @@ test('WordPress imports local media once, keeps alternative text and never reque
       await get('media-upload').click();
       const refreshed = await revised;
       expect(refreshed.ok()).toBeTruthy();
-      expect(uploads).toHaveLength(1);
-      const { url } = await uploads[0];
-      expect(url).toMatch(/^\/uploads\//);
-      expect((await (await lookup).json()).items).toEqual(i ? { [digest]: url } : {});
-      expect(refreshed.request().postDataJSON().media).toEqual({ [links[i]]: url });
+      const raw = await staged;
+      expect(raw.ok()).toBeTruthy();
+      expect(raw.request().headers()['content-type']).toBe('image/png');
+      const body = refreshed.request().postDataJSON();
+      const privateUrl = body.media[links[i]];
       const item = (await refreshed.json()).items[0];
+      expect(privateUrl).toMatch(
+        new RegExp('^/api/transfer/stage/' + body.stage + '/media/[a-f0-9]{64}$')
+      );
+      // Chromium streams File bodies. Check the sanitized bytes kept by the API.
+      const stagedFile = await request.get(API_URL + privateUrl, { headers });
+      expect(stagedFile.ok()).toBe(true);
+      const hash = createHash('sha256')
+        .update(await stagedFile.body())
+        .digest('hex');
+      expect(privateUrl).toBe('/api/transfer/stage/' + body.stage + '/media/' + hash);
+      expect(body.media).toEqual({ [links[i]]: privateUrl });
+      expect(body.rights).toBe(true);
+      expect((await library()).map((x) => x.id)).toEqual(before.map((x) => x.id));
+      expect((await request.get(API_URL + privateUrl)).ok()).toBe(false);
       expect(item.media).toEqual([links[i]]);
       expect(item.warnings).not.toContain('media');
       await expect(get('media-status')).toContainText('1 / 1');
@@ -131,8 +151,34 @@ test('WordPress imports local media once, keeps alternative text and never reque
       const image = get('preview').locator('img');
       await expect(image).toHaveAttribute('alt', alt);
       await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBe(64);
-      expect(await image.getAttribute('src')).toContain(url);
+      await expect(image).toHaveAttribute('src', /^blob:/);
       await get('apply').click();
+      await expect(get('confirm')).toBeVisible();
+      expect((await library()).map((x) => x.id)).toEqual(before.map((x) => x.id));
+      const saved = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/transfer/apply') && response.request().method() === 'POST'
+      );
+      const cleared = page.waitForResponse(
+        (response) =>
+          response.url().endsWith('/api/transfer/stage/' + body.stage) &&
+          response.request().method() === 'DELETE'
+      );
+      await get('confirm').click();
+      const applied = await saved;
+      expect(applied.ok()).toBe(true);
+      expect(applied.request().postDataJSON()).toMatchObject({
+        confirm: true,
+        rights: true,
+        stage: body.stage,
+      });
+      const url = (await applied.json()).media[links[i]];
+      expect(url).toMatch(/^\/uploads\//);
+      published.add(url);
+      expect(published.size).toBe(1);
+      expect(publicUploads).toHaveLength(0);
+      expect((await cleared).ok()).toBe(true);
+      expect((await request.get(API_URL + privateUrl, { headers })).ok()).toBe(false);
       await expect(get('complete')).toContainText(slug);
       const draft = await (await request.get(drafts[i], { headers })).json();
       expect(draft.status).toBe('draft');
@@ -144,7 +190,7 @@ test('WordPress imports local media once, keeps alternative text and never reque
     server.close();
     await rm(folder, { recursive: true, force: true });
     for (const url of drafts) await request.delete(url, { headers });
-    for (const upload of await Promise.all(uploads))
+    for (const upload of (await library()).filter((item) => published.has(item.url)))
       expect
         .soft((await request.delete(API_URL + '/api/media/' + upload.id, { headers })).ok())
         .toBeTruthy();

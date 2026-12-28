@@ -7,7 +7,8 @@ import { apiFetch } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { alertError, badgeMuted, btnPrimary, btnSecondary, cardClass } from '@/components/ui';
 
-import { request } from './client';
+import { useTools } from './client';
+import { staged } from './PrivatePreview';
 import { mediaLabels } from './mediaLabels';
 
 type Links = Record<string, string>;
@@ -16,7 +17,8 @@ type Props = {
   urls: string[];
   disabled: boolean;
   value: Links;
-  onChange: (value: Links) => void;
+  getStage: () => Promise<string>;
+  onChange: (value: Links, stage: string) => void;
   onBusy?: (busy: boolean) => void;
 };
 
@@ -25,15 +27,6 @@ type Progress = { action: 'checking' | 'uploading'; count: number; total: number
 
 const maxBytes = 8 * 1024 * 1024;
 const mediaPath = /^media\/([a-f0-9]{64})\.(png|jpg|gif|webp)$/;
-
-function local(url: unknown): url is string {
-  return (
-    typeof url === 'string' &&
-    /^\/uploads\/(?:[\p{L}\p{N}_-][\p{L}\p{N} _-]*\/)*[\p{L}\p{N}_-][\p{L}\p{N} _.-]*\.(?:jpe?g|png|gif|webp)$/iu.test(
-      url
-    )
-  );
-}
 
 async function matches(files: File[], urls: Set<string>): Promise<Match[]> {
   const maps = files.filter((file) => /^[^/]+\/media-map\.json$/.test(file.webkitRelativePath));
@@ -81,29 +74,46 @@ async function verify({ file, digest }: Match) {
   if (!valid) throw new Error();
 }
 
-async function upload(file: File): Promise<string> {
-  const data = new FormData();
-  data.append('file', file);
-  const response = await apiFetch('/api/media/upload', { method: 'POST', body: data });
-  if (!response.ok) throw new Error();
+async function upload(file: File, stage: string): Promise<string> {
+  const path = '/api/transfer/stage/' + stage + '/media';
+  const type = file.name.endsWith('.jpg') ? 'jpeg' : file.name.split('.').pop();
+  const response = await apiFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/' + type },
+    body: file,
+    redirect: 'error',
+  });
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === 'string' ? detail : 'failed');
+  }
   const { url } = await response.json();
-  if (!local(url)) throw new Error();
+  if (!staged(url) || !url.startsWith(path + '/')) throw new Error('invalid_media');
   return url;
 }
 
-export default function MediaTransfer({ urls, disabled, value, onChange, onBusy }: Props) {
+export default function MediaTransfer({
+  urls,
+  disabled,
+  value,
+  getStage,
+  onChange,
+  onBusy,
+}: Props) {
   const { locale, t } = useI18n();
   const { can } = useAccess();
+  const { errorMessage, d } = useTools();
   const labels = mediaLabels[locale];
-  const allowed = can('media:write:own') || can('media:write');
+  const allowed = can('media:write:own');
   const [groups, setGroups] = useState<Match[]>([]);
   const [consent, setConsent] = useState(false);
   const [progress, setProgress] = useState<Progress>();
   const [message, setMessage] = useState<'invalid' | 'missing' | 'failed' | 'secure'>();
+  const [failure, setFailure] = useState<unknown>();
   const working = useRef(false);
   const blocked = disabled || !!progress || !allowed;
   const sources = new Set(urls);
-  const linked = new Set(urls.filter((source) => local(value[source])));
+  const linked = new Set(urls.filter((source) => staged(value[source])));
   const pending = groups.filter((group) =>
     group.sources.some((source) => sources.has(source) && !linked.has(source))
   );
@@ -125,6 +135,7 @@ export default function MediaTransfer({ urls, disabled, value, onChange, onBusy 
     setConsent(false);
     setGroups([]);
     setMessage(undefined);
+    setFailure(undefined);
     setProgress({ action: 'checking', count: 0, total: 0 });
     try {
       if (!globalThis.crypto?.subtle) {
@@ -150,27 +161,39 @@ export default function MediaTransfer({ urls, disabled, value, onChange, onBusy 
     working.current = true;
     onBusy?.(true);
     setMessage(undefined);
+    setFailure(undefined);
     const next = { ...value };
     let count = 0;
+    let stage = '';
     setProgress({ action: 'uploading', count, total: pending.length });
     try {
-      const { items } = await request<{ items: Links }>('transfer/media-lookup', 'POST', {
-        digests: pending.map((group) => group.digest),
-      });
-      for (const { file, digest, sources: related } of pending) {
-        const url = local(items[digest]) ? items[digest] : await upload(file);
+      stage = await getStage();
+      for (const { file, sources: related } of pending) {
+        const url = await upload(file, stage);
         for (const source of related) {
           if (sources.has(source) && !linked.has(source)) next[source] = url;
         }
         count++;
         setProgress({ action: 'uploading', count, total: pending.length });
       }
-    } catch {
-      setMessage('failed');
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        [
+          'transfer_limit',
+          'stage_missing',
+          'invalid_stage',
+          'invalid_media',
+          'forbidden',
+          'too_large',
+        ].includes(error.message)
+      )
+        setFailure(error.message === 'too_large' ? new Error('transfer_limit') : error);
+      else setMessage('failed');
     } finally {
       setConsent(false);
       // Recheck the preview once, including any successes before a failed upload.
-      if (count) onChange(next);
+      if (count) onChange(next, stage);
       finish();
     }
   }
@@ -197,7 +220,7 @@ export default function MediaTransfer({ urls, disabled, value, onChange, onBusy 
             </>
           ) : (
             <>
-              {labels.linked}{' '}
+              {d.images}{' '}
               <bdi>
                 {linked.size} / {sources.size}
               </bdi>
@@ -241,7 +264,7 @@ export default function MediaTransfer({ urls, disabled, value, onChange, onBusy 
                     disabled={blocked}
                     onChange={(event) => setConsent(event.target.checked)}
                   />
-                  {labels.consent}
+                  {d.photo}
                 </label>
                 <button
                   className={btnPrimary}
@@ -256,6 +279,11 @@ export default function MediaTransfer({ urls, disabled, value, onChange, onBusy 
               </>
             )}
           </>
+        )}
+        {!!failure && (
+          <p role="alert" className={alertError}>
+            {errorMessage(failure)}
+          </p>
         )}
         {message && (
           <p role="alert" className={alertError}>

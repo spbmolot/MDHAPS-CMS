@@ -132,6 +132,8 @@ config/.last-backup-*
 data/*.db
 data/*.sqlite
 data/users.json
+# Local exports may include private review material.
+wp-export/
 content/uploads/*
 !content/uploads/.gitkeep
 content/cache/*

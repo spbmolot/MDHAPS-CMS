@@ -26,6 +26,25 @@ FEED_VERSIONS = ("https://jsonfeed.org/version/1", "https://jsonfeed.org/version
 PARTIAL = "partial_content"
 SIMPLE = "simplified_format"
 
+# Discard the complete subtree, including prefills, form results and tracking pixels.
+# Void inputs have no subtree and are never emitted by the HTML allowlist.
+HIDDEN = frozenset(
+    {
+        "script",
+        "style",
+        "iframe",
+        "object",
+        "svg",
+        "template",
+        "noscript",
+        "form",
+        "textarea",
+        "select",
+        "datalist",
+        "output",
+    }
+)
+
 
 def _unique(pairs: list[tuple[str, Any]]) -> Record:
     result: Record = {}
@@ -218,13 +237,13 @@ class _Plain(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.parts: list[str] = []
-        self.depth = 0
+        self.hidden: list[str] = []
         self.image = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in ("script", "style", "template", "iframe", "noscript", "svg", "object"):
-            self.depth += 1
-        elif tag == "img" and not self.depth:
+        if tag in HIDDEN:
+            self.hidden.append(tag)
+        elif tag == "img" and not self.hidden:
             values = dict(attrs)
             if _string(values.get("src")) or _string(values.get("data-src")):
                 self.image = True
@@ -232,19 +251,11 @@ class _Plain(HTMLParser):
             self.parts.append(" ")
 
     def handle_endtag(self, tag: str) -> None:
-        if self.depth and tag in (
-            "script",
-            "style",
-            "template",
-            "iframe",
-            "noscript",
-            "svg",
-            "object",
-        ):
-            self.depth -= 1
+        if self.hidden and self.hidden[-1] == tag:
+            self.hidden.pop()
 
     def handle_data(self, data: str) -> None:
-        if not self.depth:
+        if not self.hidden:
             self.parts.append(data)
 
 

@@ -12,7 +12,7 @@ from PIL import Image
 from app.api import content
 from app.services.cms_migration import LIMIT, parse_migration
 from app.services.migration_article import safe_url
-from tests.test_content_transfer import IMPORT, LIVE, PREVIEW, WXR
+from tests.test_content_transfer import CONSENT, IMPORT, LIVE, PREVIEW, WXR
 from tests.test_permissions import as_user, create_role
 
 DEMOS = Path(__file__).resolve().parents[3] / "examples" / "migration"
@@ -20,7 +20,7 @@ LOOKUP = "/api/transfer/media-lookup"
 
 
 def payload(items, **kw):
-    return {"data": json.dumps(items), "migration": True, **kw}
+    return {**CONSENT, "data": json.dumps(items), "migration": True, **kw}
 
 
 def pick(index, slug):
@@ -47,7 +47,7 @@ def test_all_ten_sources_preview_then_import_and_reconcile(api):
             sources[kind] = path.read_text("utf-8")
     assert len(sources) == 10
     for kind, data in sources.items():
-        request = {"migration": True, "data": data}
+        request = {**CONSENT, "migration": True, "data": data}
         result = c.post(PREVIEW, headers=h, json=request)
         assert result.status_code == 200, (kind, result.text)
         assert result.json()["format"] == kind
@@ -289,7 +289,7 @@ def test_wordpress_install_id_survives_permalink_changes_and_aliases(api):
     wxr = WXR.replace("<channel>", f"<channel><link>{site}</link>").replace(
         "<title>New post</title>", "<title>News</title><wp:post_id>712</wp:post_id>"
     )
-    assert preview(api, {"migration": True, "data": wxr})[0]["issue"] == "imported"
+    assert preview(api, {**CONSENT, "migration": True, "data": wxr})[0]["issue"] == "imported"
     ref = preview(
         api, payload([{"title": "Reference", "body": f'<a href="{site}/?p=712">News</a>'}])
     )

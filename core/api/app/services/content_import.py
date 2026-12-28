@@ -4,15 +4,17 @@ import csv
 import json
 import re
 import unicodedata
+from collections.abc import Iterator
 from html import escape
 from html.parser import HTMLParser
 from io import StringIO
+from typing import Any
 from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from fastapi import HTTPException
 
-from app.services.cms_sources import restricted
+from app.services.cms_sources import HIDDEN, restricted
 
 MAX_BYTES = 2 * 1024 * 1024
 MAX_ROWS = 200
@@ -36,7 +38,6 @@ ALLOWED = {
     "pre",
     "code",
 }
-HIDDEN = {"script", "style", "iframe", "object", "svg", "template", "noscript"}
 
 
 class Article(HTMLParser):
@@ -84,7 +85,7 @@ class Article(HTMLParser):
         return html
 
 
-def _wxr(source: str):
+def _wxr(source: str) -> Iterator[dict[str, str]]:
     # Parse a Unicode string, never bytes with an XML-selected encoding.
     # DTD and entity declarations are rejected before parsing.
     if re.search(r"<!\s*(DOCTYPE|ENTITY)\b", source, re.IGNORECASE):
@@ -128,7 +129,7 @@ def _wxr(source: str):
         }
 
 
-def _rows(source: str, kind: str):
+def _rows(source: str, kind: str) -> Iterator[object]:
     if kind == "wxr":
         yield from _wxr(source)
     elif kind == "json":
@@ -159,7 +160,7 @@ def _slug(raw: str, index: int, kind: str) -> str:
     return slug or f"{kind}-{index + 1}"
 
 
-def _candidate(item: object, index: int) -> dict:
+def _candidate(item: object, index: int) -> dict[str, Any]:
     rejected = {"index": index, "issue": "invalid"}
     if not isinstance(item, dict) or None in item:
         return rejected
@@ -181,7 +182,7 @@ def _candidate(item: object, index: int) -> dict:
         if not isinstance(value, str) or len(value) > MAX_FIELD or "\0" in value:
             return rejected
         value.encode("utf-8")
-    if not title.strip():
+    if not isinstance(title, str) or not isinstance(raw_slug, str) or not title.strip():
         return rejected
     rendered = Article().render(body)
     if not rendered:
@@ -194,7 +195,7 @@ def _candidate(item: object, index: int) -> dict:
     return {"index": index, "type": kind, "slug": _slug(raw_slug, index, kind), "fields": clean}
 
 
-def parse_export(data: str, kind: str) -> tuple[str, list[dict]]:
+def parse_export(data: str, kind: str) -> tuple[str, list[dict[str, Any]]]:
     """Use only a small allowlist of content fields, never source ACLs, dates or authors."""
     if len(data.encode("utf-8")) > MAX_BYTES:
         raise HTTPException(413, "too_large")

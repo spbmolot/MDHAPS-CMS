@@ -3,21 +3,23 @@
 import http.client
 import io
 import json
-import socket
-import time
 from pathlib import Path
 from typing import Any
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
+import dns.resolver
 import pytest
 from PIL import Image
 
+from app.services import domain_proof as proof
 from scripts import export_wordpress as wp
 
 SITE = "https://example.org/blog"
 UPLOAD = SITE + "/wp-content/uploads/2025/"
 PUBLIC = "93.184.216.34"
+TOKEN = "x" * 43
+FLAGS = ["--confirm-rights", "--verify", "file"]
 Record = dict[str, Any]
 
 
@@ -28,13 +30,28 @@ class Network:
         self.connection.sock.getpeername.return_value = (PUBLIC, 443)
         self.connection.getresponse.side_effect = self.response
         self.connect = Mock(return_value=self.connection)
-        self.dns = Mock(return_value=[(None, None, None, None, (PUBLIC, 443))])
+        self.dns = Mock()
+        self.dns.return_value.addresses.return_value = [PUBLIC]
+        self.challenge = proof.instructions(SITE, "file", TOKEN)
+        self.prompt = Mock(return_value="")
+        self.random = Mock(return_value=TOKEN)
+        monkeypatch.setattr("builtins.input", self.prompt)
+        monkeypatch.setattr(wp, "secrets", Mock(token_urlsafe=self.random))
+        monkeypatch.setattr(proof, "_open_tls", Mock(return_value=self.connection.sock))
         self.sleep = Mock()
         monkeypatch.setattr(http.client, "HTTPSConnection", self.connect)
-        monkeypatch.setattr(socket, "getaddrinfo", self.dns)
-        monkeypatch.setattr(time, "sleep", self.sleep)
+        monkeypatch.setattr(dns.resolver, "resolve_name", self.dns)
+        monkeypatch.setattr(proof, "time", Mock(monotonic=Mock(return_value=1.0), sleep=self.sleep))
 
     def response(self) -> Mock:
+        path = self.connection.request.call_args.args[1]
+        if path.startswith("/blog/.well-known/"):
+            resp = Mock(status=200, length=0)
+            resp.getheaders.return_value = [("Content-Type", "text/plain")]
+            resp.read.return_value = self.challenge["value"].encode()
+            return resp
+        if path == "/robots.txt":
+            return Mock(status=404)
         assert self.pending, "Unexpected network request"
         response = self.pending.pop(0)
         if isinstance(response, Exception):
@@ -62,7 +79,11 @@ class Network:
 
     @property
     def paths(self) -> list[str]:
-        return [call.args[1] for call in self.connection.request.call_args_list]
+        return [
+            call.args[1]
+            for call in self.connection.request.call_args_list
+            if not call.args[1].startswith(("/blog/.well-known/", "/robots.txt"))
+        ]
 
 
 @pytest.fixture(autouse=True)
@@ -87,7 +108,7 @@ def record(ident: int, kind: str = "post") -> Record:
 
 
 def run(folder: Path, *extra: str) -> int:
-    return wp.main([SITE, "--output", str(folder), *extra])
+    return wp.main([SITE, "--output", str(folder), *FLAGS, *extra])
 
 
 def read(path: Path) -> Any:
@@ -130,11 +151,11 @@ def test_paged_exports_keep_only_rendered_public_fields(
     for call in net.connection.request.call_args_list:
         assert call.args[0] == "GET"
         assert not {"Cookie", "Authorization"}.intersection(call.kwargs["headers"])
-    assert run(tmp_path, *args, "--resume") == 0  # Already complete, no network access.
+    assert run(tmp_path, *args, "--resume") == 0  # Already complete, only the fresh proof is read.
     assert run(tmp_path, *args) == 1
 
 
-def test_resume_validates_before_network_and_never_overwrites(net: Network, tmp_path: Path) -> None:
+def test_resume_validates_before_content_and_never_overwrites(net: Network, tmp_path: Path) -> None:
     args = ("--types", "posts", "--per-page", "1", "--retries", "0")
     net.page([record(2)], 2, 2)
     net.reply({}, status=503)
@@ -169,7 +190,7 @@ def test_transient_failures_honor_retry_after(net: Network, tmp_path: Path) -> N
     net.page([], 0, 0)
     assert run(tmp_path, "--types", "pages") == 0
     assert len(net.paths) == 3 and len(set(net.paths)) == 1
-    assert [c.args[0] for c in net.sleep.call_args_list] == [1, 6]
+    assert [c.args[0] for c in net.sleep.call_args_list] == [1, 1, 1, 6]
     assert not list(tmp_path.glob("part-*"))
 
 
@@ -198,7 +219,7 @@ def test_invalid_origins_are_rejected_before_requests(
     site: str, net: Network, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     with pytest.raises(SystemExit):
-        wp.main([site, "-o", str(tmp_path)])
+        wp.main([site, "-o", str(tmp_path), *FLAGS])
     assert "PRIVATE" not in capsys.readouterr().err
     assert not net.connect.called
 
@@ -208,7 +229,7 @@ def test_private_dns_or_actual_peer_receives_no_http(
     net: Network, tmp_path: Path, address: str
 ) -> None:
     if address == "dns":
-        net.dns.return_value.append((None, None, None, None, ("192.168.10.1", 443)))
+        net.dns.return_value.addresses.return_value.append("192.168.10.1")
     else:
         net.connection.sock.getpeername.return_value = ("::1", 443)
     assert run(tmp_path) == 1
@@ -234,7 +255,7 @@ def test_bad_collections_stop_at_last_good_page(
     elif failure == "json":
         net.reply(b"not json")
     elif failure == "size":
-        monkeypatch.setattr(wp, "MAX_RESPONSE", 1000)
+        monkeypatch.setattr(proof, "MAX_RESPONSE", 1000)
         net.reply(b"x" * 1001)
     elif failure == "id":
         net.page([{**record(8), "id": True}], 2, 2)
@@ -330,7 +351,7 @@ def test_output_bounds_are_utf8_and_include_array_punctuation(
     size = len(wp._bytes([row]))
     monkeypatch.setattr(wp, "MAX_PART", size)
     assert [len(data) for data, _ in wp._parts([row, row])] == [size, size]
-    with pytest.raises(wp.ExportError):
+    with pytest.raises(proof.ExportError):
         list(wp._parts([{**row, "title": "日本語!"}]))
 
 
@@ -387,3 +408,80 @@ def test_parts_roundtrip_through_the_importer_without_credentials(
     article = MigrationArticle(first.row["source_url"], {}, {photo: "/uploads/cover.png"})
     html = article.render(first.body, first.featured)
     assert "/uploads/cover.png" in html and "公開" in html and "PRIVATE" not in html
+
+
+@pytest.mark.parametrize("flags", [[], ["--verify", "file"], ["--confirm-rights"]])
+def test_cli_requires_consent_and_proof_method(
+    flags: list[str], tmp_path: Path, net: Network
+) -> None:
+    with pytest.raises(SystemExit):
+        wp.main([SITE, "-o", str(tmp_path), *flags])
+    assert not net.connect.called and not net.prompt.called
+    assert not any(tmp_path.iterdir())
+
+
+def test_cli_requires_new_challenge_on_resume(
+    net: Network, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    net.page([record(4)], 1, 1)
+    args = ("--types", "posts")
+    assert run(tmp_path, *args) == 0
+    first_path = net.connection.request.call_args_list[0].args[1]
+    assert first_path == urlsplit(net.challenge["target"]).path
+    assert TOKEN not in first_path
+    assert net.challenge["value"] in capsys.readouterr().err
+    assert net.random.call_args.args == (32,)
+    manifest = (tmp_path / "manifest.json").read_bytes()
+    assert TOKEN.encode() not in manifest
+    net.connection.request.reset_mock()
+    net.random.return_value = "Y" * 43
+    assert run(tmp_path, *args, "--resume") == 1
+    assert net.random.call_count == net.prompt.call_count == 2
+    assert net.connection.request.call_count == 1
+    assert net.connection.request.call_args.args[1] != first_path
+    assert not net.paths
+    assert (tmp_path / "manifest.json").read_bytes() == manifest
+
+
+def test_cli_does_not_accept_bad_proof_or_write_manifest(net: Network, tmp_path: Path) -> None:
+    net.challenge["value"] = net.challenge["target"]
+    assert run(tmp_path) == 1
+    assert net.connection.request.call_count == 1
+    assert not net.paths and not any(tmp_path.iterdir())
+
+
+def test_cli_cancellation_and_timeout(
+    net: Network, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    net.prompt.side_effect = EOFError
+    assert run(tmp_path) == 1
+    net.prompt.side_effect = None
+    monkeypatch.setattr(wp, "time", Mock(monotonic=Mock(side_effect=[0.0, 900.0])))
+    assert run(tmp_path) == 1
+    assert not net.connect.called and not any(tmp_path.iterdir())
+
+
+def test_images_cannot_bypass_revocation(tmp_path: Path) -> None:
+    client = Mock(origin="https://example.org")
+    client.api.side_effect = proof.ProofError("Revoked")
+    row = {**record(99), "featured_media": 4}
+    with pytest.raises(proof.ProofError):
+        wp.image_paths(row, client)
+    client.api.side_effect = None
+    client.image_path.return_value = "/blog/wp-content/uploads/pic.png"
+    client.get.side_effect = proof.PolicyError("Stopped")
+    with pytest.raises(proof.PolicyError):
+        wp._images(
+            {**record(99), "content": {"rendered": '<img src="pic.png">'}}, client, tmp_path, {}, 1
+        )
+    assert not any(tmp_path.iterdir())
+
+
+def test_cli_does_not_export_under_uploads(
+    net: Network, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("UPLOADS_DIR", str(tmp_path / "public"))
+    destination = tmp_path / "public" / "local" / "wp-export"
+    assert run(destination, "--types", "posts") == 1
+    assert not net.prompt.called and not net.connect.called
+    assert not destination.exists()

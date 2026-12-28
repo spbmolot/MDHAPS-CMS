@@ -29,6 +29,7 @@ from app.api import (
     site_audit,
     site_templates,
     themes,
+    transfer_domain,
     translation_center,
     versions,
     webhooks,
@@ -41,6 +42,7 @@ api_router.include_router(catalog_views.router, tags=["Catalog"])
 api_router.include_router(site_audit.router, prefix="/site-audit", tags=["Site audit"])
 api_router.include_router(editor_tools.router, tags=["Editorial tools"])
 api_router.include_router(content_transfer.router, tags=["Content transfer"])
+api_router.include_router(transfer_domain.router, tags=["Content transfer"])
 api_router.include_router(forms.router, tags=["Forms"])
 api_router.include_router(fleet.router, prefix="/fleet", tags=["Agency"])
 api_router.include_router(editorial.router, prefix="/editorial", tags=["Editorial"])

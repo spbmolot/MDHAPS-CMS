@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import http.client
 import io
-import ipaddress
 import json
 import os
 import re
-import socket
-import ssl
+import secrets
 import stat
 import sys
 import tempfile
@@ -23,13 +20,28 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, TypeGuard
-from urllib.parse import quote, unquote, urlencode, urlsplit
+from urllib.parse import quote
+
+from dotenv import dotenv_values
+
+from app.services.cms_sources import HIDDEN
+from app.services.domain_proof import (
+    MAX_IMAGE,
+    PROOF_TTL,
+    ExportError,
+    PolicyError,
+    ProofError,
+    Remote,
+    instructions,
+    methods,
+    site_url,
+    unsafe_url,
+    verify,
+)
 
 MIB = 1024 * 1024
 MAX_PART = 8 * MIB
 MAX_ROWS = 1000
-MAX_RESPONSE = 32 * MIB
-MAX_IMAGE = 8 * MIB
 MAX_MANIFEST = 32 * MIB
 FIELDS = (
     "id,type,status,slug,link,date,date_gmt,modified_gmt,featured_media,"
@@ -37,10 +49,6 @@ FIELDS = (
 )
 FORMATS = {"JPEG": "jpg", "PNG": "png", "GIF": "gif", "WEBP": "webp"}
 Record = dict[str, Any]
-
-
-class ExportError(Exception):
-    """An actionable failure without response bodies or potentially sensitive URLs."""
 
 
 @dataclass(frozen=True)
@@ -55,64 +63,8 @@ class Query:
     media_limit: int
 
 
-def _public(address: str) -> bool:
-    ip = ipaddress.ip_address(address)
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
-    return ip.is_global and not ip.is_multicast and not ip.is_reserved
-
-
 def _integer(value: object) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _unsafe_url(value: str) -> bool:
-    return len(value) > 4096 or bool(re.search(r"[\x00-\x20\x7f\\?#]", value))
-
-
-def site_url(value: str) -> str:
-    """Take a site root, never an endpoint, credential, query string or redirect target."""
-    problem = "Use a public HTTPS site root without credentials, query, fragment or custom port"
-    if _unsafe_url(value):
-        raise ValueError(problem)
-    url = urlsplit(value)
-    if (
-        url.scheme != "https"
-        or not url.hostname
-        or url.username is not None
-        or url.netloc.endswith(":")
-        or url.port not in (None, 443)
-    ):
-        raise ValueError(problem)
-    host = url.hostname.encode("idna").decode("ascii").lower()
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        if (
-            not re.fullmatch(
-                r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]", host
-            )
-            or host.endswith((".localhost", ".local", ".internal"))
-            or len(host) > 253
-        ):
-            raise ValueError(problem) from None
-    else:
-        if "%" in host or not _public(host):
-            raise ValueError(problem)
-        if address.version == 6:
-            host = f"[{host}]"
-    if url.netloc.encode("idna").decode("ascii").lower() not in {host, host + ":443"}:
-        raise ValueError(problem)
-    path = url.path.rstrip("/")
-    if path and (
-        not re.fullmatch(r"(?:/[\w.-]+)+", path) or any(p in {".", ".."} for p in path.split("/"))
-    ):
-        raise ValueError(
-            "Use the WordPress installation path without traversal or encoded segments"
-        )
-    if path.lower().endswith(("/wp-json", "/wp-json/wp/v2")):
-        raise ValueError("Enter the WordPress site root without /wp-json")
-    return "https://" + host + quote(path)
 
 
 def _date(value: str) -> str:
@@ -128,118 +80,6 @@ def _bytes(value: object) -> bytes:
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-class Remote:
-    """One fixed origin. No cookies, proxy environment, credentials, Link headers or redirects."""
-
-    def __init__(self, site: str, timeout: int, retries: int) -> None:
-        root = urlsplit(site)
-        self.host = root.hostname or ""
-        self.base = root.path
-        self.origin = "https://" + root.netloc
-        self.timeout = timeout
-        self.retries = retries
-        self.context = ssl.create_default_context()
-
-    def get(self, path: str, *, image: bool = False) -> tuple[bytes, dict[str, str]]:
-        max_size = MAX_IMAGE if image else MAX_RESPONSE
-        if not path.startswith("/") or path.startswith("//"):
-            raise ExportError("Invalid request path")
-        for attempt in range(self.retries + 1):
-            conn = http.client.HTTPSConnection(
-                self.host, timeout=self.timeout, context=self.context
-            )
-            delay = min(2**attempt, 30)
-            try:
-                addresses = socket.getaddrinfo(self.host, 443, type=socket.SOCK_STREAM)
-                if not addresses or any(not _public(str(row[4][0])) for row in addresses):
-                    raise ExportError("Only publicly reachable hosts are allowed")
-                conn.connect()
-                # DNS may have changed between resolution and connection.
-                if conn.sock is None or not _public(conn.sock.getpeername()[0]):
-                    raise ExportError("Refusing a non-public connection")
-                conn.request(
-                    "GET",
-                    path,
-                    headers={
-                        "Accept": "image/*" if image else "application/json",
-                        "Accept-Encoding": "identity",
-                        "User-Agent": "MDHAPS-WordPress-Export/1",
-                    },
-                )
-                response = conn.getresponse()
-                status = response.status
-                if status == 200:
-                    headers = {k.lower(): v for k, v in response.getheaders()}
-                    mime = headers.get("content-type", "").split(";")[0].strip().lower()
-                    if headers.get("content-encoding", "identity").lower() != "identity":
-                        raise ExportError("Expected an uncompressed response")
-                    if image and mime not in {"image/jpeg", "image/png", "image/gif", "image/webp"}:
-                        raise ExportError("Unsupported image response")
-                    if not image and mime != "application/json":
-                        raise ExportError("Expected a WordPress JSON response")
-                    data = response.read(max_size + 1)
-                    if len(data) > max_size:
-                        raise ExportError("Response too large. Reduce --per-page or skip --media")
-                    if response.length:
-                        raise OSError("Truncated response")
-                    return data, headers
-                error = f"HTTP {status}"
-                if status not in (408, 425, 429, 500, 502, 503, 504):
-                    raise ExportError(
-                        error + " (redirects disabled)" if 300 <= status < 400 else error
-                    )
-                retry = response.getheader("Retry-After", "")
-                if retry and re.fullmatch("[0-9]{1,6}", retry):
-                    delay = min(max(delay, int(retry)), 30)
-            except ssl.SSLCertVerificationError as exc:
-                raise ExportError("TLS certificate verification failed") from exc
-            except (OSError, http.client.HTTPException):
-                error = "Network error"
-            finally:
-                conn.close()
-            if attempt == self.retries:
-                raise ExportError(f"{error}. Retry the same command with --resume")
-            print(f"{error}. Retry {attempt + 1}/{self.retries} in {delay}s", file=sys.stderr)
-            time.sleep(delay)
-        raise ExportError("No request attempts")
-
-    def api(self, endpoint: str, **params: str | int) -> tuple[Any, dict[str, str]]:
-        path = f"{self.base}/wp-json/wp/v2/{endpoint}?" + urlencode({"context": "view", **params})
-        data, headers = self.get(path)
-        try:
-            return json.loads(data.decode("utf-8")), headers
-        except (ValueError, RecursionError) as exc:
-            raise ExportError("Invalid JSON response") from exc
-
-    def image_path(self, value: str) -> str | None:
-        # Only ordinary WordPress uploads. No query tokens, arbitrary same-origin
-        # endpoints, encoded separators or alternate origins supplied by a page.
-        if _unsafe_url(value) or value.startswith("//"):
-            return None
-        try:
-            url = urlsplit(value)
-            if url.scheme or url.netloc:
-                if url.scheme != "https" or url.netloc.lower() not in {
-                    urlsplit(self.origin).netloc,
-                    urlsplit(self.origin).netloc + ":443",
-                }:
-                    return None
-            prefix = self.base + "/wp-content/uploads/"
-            if not url.path.startswith(prefix) or re.search(r"%(?:2f|5c)", url.path, re.I):
-                return None
-            tail = unquote(url.path[len(prefix) :], errors="strict")
-        except ValueError:
-            return None
-        if not re.fullmatch(r".+\.(?:jpe?g|png|gif|webp)", tail, re.I) or any(
-            not re.fullmatch(r"[\w-][\w .()-]*", p) or p.endswith((".", " "))
-            for p in tail.split("/")
-        ):
-            return None
-        # Keep the source spelling in media-map.json so it matches the imported HTML,
-        # including Unicode file names. Only the actual HTTP request needs quoting.
-        return url.path
 
 
 def _regular(path: Path) -> bool:
@@ -262,17 +102,37 @@ def _write_once(path: Path, data: bytes) -> None:
         if _read(path, len(data)) != data:
             raise ExportError(f"Refusing to overwrite {path.name}")
         return  # Identical image or an interrupted write before the last checkpoint.
-    with path.open("xb") as target:
+    with os.fdopen(
+        os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, "O_BINARY", 0), 0o600),
+        "wb",
+    ) as target:
         target.write(data)
+
+
+def _destination(folder: Path, resume: bool) -> None:
+    # Exported records must not be served by this installation before review.
+    api = Path(__file__).resolve().parent.parent
+    root = api.parent.parent
+    public = [root / "content" / "uploads", root / "public", root / "core" / "admin" / "public"]
+    public.extend((root / "themes").glob("*/public"))
+    configured = os.getenv("UPLOADS_DIR") or dotenv_values(api / ".env").get("UPLOADS_DIR")
+    if configured:
+        public.extend((Path(configured), api / configured))
+    destination = folder.resolve()
+    if any(destination.is_relative_to(directory.resolve()) for directory in public):
+        raise ExportError("Choose a private output directory outside public uploads and site roots")
+    if not _regular(folder) or not _regular(folder / "media"):
+        raise ExportError("Use a real output directory without links")
+    if not resume and folder.exists() and any(folder.iterdir()):
+        raise ExportError("Use an empty directory or --resume. Existing files were not changed")
+    if resume and not (folder / "manifest.json").is_file():
+        raise ExportError("Cannot resume without a manifest")
 
 
 @contextmanager
 def _lock(folder: Path, resume: bool) -> Iterator[None]:
-    folder.mkdir(parents=True, exist_ok=True)
-    if not _regular(folder) or not _regular(folder / "media"):
-        raise ExportError("Use a real output directory without links")
-    if not resume and any(folder.iterdir()):
-        raise ExportError("Use an empty directory or --resume. Existing files were not changed")
+    _destination(folder, resume)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = folder / ".export.lock"
     if not _regular(lock):
         raise ExportError("Unsafe lock file")
@@ -385,11 +245,18 @@ class Images(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.urls: list[str] = []
+        self.hidden: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "img" and len(self.urls) < 100:
+        if tag in HIDDEN:
+            self.hidden.append(tag)
+        elif not self.hidden and tag == "img" and len(self.urls) < 100:
             values = dict(attrs)
             self.urls.append(values.get("src") or values.get("data-src") or "")
+
+    def handle_endtag(self, tag: str) -> None:
+        if self.hidden and self.hidden[-1] == tag:
+            self.hidden.pop()
 
 
 def _extension(data: bytes) -> str:
@@ -406,14 +273,20 @@ def _extension(data: bytes) -> str:
         raise ExportError("Invalid image") from exc
 
 
-def _images(row: Record, remote: Remote, folder: Path, mapping: dict[str, str], limit: int) -> None:
+def image_paths(
+    row: Record, remote: Remote, *, include_featured: bool = True
+) -> tuple[str | None, list[str | None]]:
+    """Collect local upload paths without saving any files or exposing remote errors."""
     parser = Images()
-    parser.feed(row["content"]["rendered"])
-    parser.feed(row["excerpt"]["rendered"])
-    parser.close()
+    try:
+        parser.feed(row["content"]["rendered"])
+        parser.feed(row["excerpt"]["rendered"])
+        parser.close()
+    except (AssertionError, ValueError) as exc:
+        raise ExportError("Invalid HTML in public record") from exc
     featured = None
     media_id = row.get("featured_media")
-    if media_id and len(mapping) < limit:
+    if media_id and include_featured:
         try:
             image, _ = remote.api(f"media/{media_id}", _fields="id,media_type,source_url")
             if (
@@ -423,9 +296,15 @@ def _images(row: Record, remote: Remote, folder: Path, mapping: dict[str, str], 
                 and isinstance(image.get("source_url"), str)
             ):
                 featured = remote.image_path(image["source_url"])
-        except ExportError as exc:
-            print(f"Skipping attachment {media_id}: {exc}", file=sys.stderr)
-    paths = [featured, *(remote.image_path(src) for src in parser.urls)]
+        except (PolicyError, ProofError):
+            raise
+        except ExportError:
+            pass
+    return featured, [featured, *(remote.image_path(src) for src in parser.urls)]
+
+
+def _images(row: Record, remote: Remote, folder: Path, mapping: dict[str, str], limit: int) -> None:
+    featured, paths = image_paths(row, remote, include_featured=len(mapping) < limit)
     for path in dict.fromkeys(paths):
         if not path:
             continue
@@ -436,6 +315,8 @@ def _images(row: Record, remote: Remote, folder: Path, mapping: dict[str, str], 
             try:
                 data, _ = remote.get(quote(path, safe="/()%"), image=True)
                 extension = _extension(data)
+            except (PolicyError, ProofError):
+                raise
             except ExportError as exc:
                 print(f"Skipping image for ID {row['id']}: {exc}", file=sys.stderr)
                 continue
@@ -474,7 +355,7 @@ def public_record(item: Record, kind: str, remote: Remote) -> Record | None:
         if isinstance(link, str)
         and len(link) <= 2048
         and link.startswith(remote.origin + "/")
-        and not _unsafe_url(link)
+        and not unsafe_url(link)
         else fallback
     )
     media = item.get("featured_media")
@@ -483,7 +364,7 @@ def public_record(item: Record, kind: str, remote: Remote) -> Record | None:
     return result
 
 
-def _page(remote: Remote, query: Query, kind: str, cursor: Record) -> list[Record]:
+def read_page(remote: Remote, query: Query, kind: str, cursor: Record) -> list[Record]:
     page = cursor["pages"] + 1
     params = {k: v for k, v in (("after", query.after), ("before", query.before)) if v}
     rows, headers = remote.api(
@@ -515,8 +396,15 @@ def _page(remote: Remote, query: Query, kind: str, cursor: Record) -> list[Recor
     return rows
 
 
-def export(query: Query, folder: Path, *, resume: bool, retries: int, timeout: int) -> Record:
-    remote = Remote(query.site, timeout, retries)
+def export(
+    query: Query,
+    folder: Path,
+    *,
+    resume: bool,
+    remote: Remote,
+) -> Record:
+    if remote.site != query.site or not remote.verified:
+        raise ProofError("Verify control of this site before exporting")
     with _lock(folder, resume):
         if resume:
             state = _restore(folder, query, remote)
@@ -541,7 +429,7 @@ def export(query: Query, folder: Path, *, resume: bool, retries: int, timeout: i
                 if query.limit and state["count"] >= query.limit:
                     break
                 kept = []
-                for item in _page(remote, query, kind, cursor):
+                for item in read_page(remote, query, kind, cursor):
                     if (
                         not isinstance(item, dict)
                         or not _integer(item.get("id"))
@@ -582,16 +470,18 @@ def export(query: Query, folder: Path, *, resume: bool, retries: int, timeout: i
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
+        allow_abbrev=False,
         description="Copy public WordPress REST posts and pages to local UTF-8 JSON arrays.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Examples (from core/api):
-  python -m scripts.export_wordpress https://example.org --output ./wp-export
-  python -m scripts.export_wordpress https://example.org --output ./wp-export --resume
-  python -m scripts.export_wordpress https://example.org/blog --output ./news --types posts \\
+  python -m scripts.export_wordpress https://example.org --confirm-rights --verify file --output ./wp-export
+  python -m scripts.export_wordpress https://example.org --confirm-rights --verify file --output ./wp-export --resume
+  python -m scripts.export_wordpress https://example.org/blog --confirm-rights --verify dns --output ./news --types posts \\
     --after 2024-01-01 --before 2025-01-01 --limit 500 --media
 
 Upload only part-*.json to the WordPress REST importer (at most 1,000 records
 and 8 MiB per file, checkpointed per REST page). Keep manifest.json for --resume.
+Confirm rights and prove site control again on every run, including --resume.
 Repeat the same filters when resuming. Use a new directory if the site changes.
 This is a live public export, not a database snapshot. No redirects or logins.
 --media writes media-map.json and verified JPEG, PNG, WebP or GIF files from
@@ -599,6 +489,18 @@ same-site wp-content/uploads (8 MiB and 25 MP each). External, signed, unsafe
 and unavailable images are skipped. Review rendered HTML before publishing.""",
     )
     parser.add_argument("site", help="HTTPS WordPress root, e.g. https://example.org/blog")
+    parser.add_argument(
+        "--confirm-rights",
+        action="store_true",
+        required=True,
+        help="I may migrate this site and its content and process the included personal data",
+    )
+    parser.add_argument(
+        "--verify",
+        choices=methods,
+        required=True,
+        help="Publish a new proof of control, then press Enter within 15 minutes",
+    )
     parser.add_argument("--output", "-o", required=True, type=Path, help="Empty output directory")
     parser.add_argument(
         "--types", choices=("posts", "pages"), nargs="+", default=["posts", "pages"]
@@ -630,9 +532,30 @@ and unavailable images are skipped. Review rendered HTML before publishing.""",
         "--retries", type=int, default=3, help="Transient retries per request: 0–8 (default 3)"
     )
     parser.add_argument(
-        "--timeout", type=int, default=30, help="Socket timeout in seconds: 1–300 (default 30)"
+        "--timeout", type=int, default=30, help="Request deadline in seconds: 1–300 (default 30)"
     )
     return parser
+
+
+def _challenge(remote: Remote, method: str) -> None:
+    # This code exists only for this invocation. Never trust a manifest, command-line
+    # token or stale public marker as authorization for another export.
+    token = secrets.token_urlsafe(32)
+    spec = instructions(remote.site, method, token)
+    expires = time.monotonic() + PROOF_TTL
+    print(
+        f"Publish this {method} proof within 15 minutes. Keep it available throughout the export.\n"
+        f"Target: {spec['target']}\nValue: {spec['value']}\n"
+        "Remove the proof after the export. Never supply passwords or API keys.",
+        file=sys.stderr,
+    )
+    try:
+        input("Press Enter when ready to verify. ")
+    except (KeyboardInterrupt, EOFError) as exc:
+        raise ProofError("Verification cancelled") from exc
+    if time.monotonic() >= expires:
+        raise ProofError("Challenge expired. Run the command again")
+    verify(remote, method, token, deadline=expires)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -665,9 +588,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.media_limit,
     )
     try:
-        result = export(
-            query, args.output, resume=args.resume, retries=args.retries, timeout=args.timeout
-        )
+        remote = Remote(query.site, args.timeout, args.retries)
+        _destination(args.output, args.resume)
+        _challenge(remote, args.verify)
+        result = export(query, args.output, resume=args.resume, remote=remote)
     except ExportError as exc:
         print(f"Export stopped: {exc}", file=sys.stderr)
         return 1

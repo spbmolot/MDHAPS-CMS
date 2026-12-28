@@ -1,6 +1,7 @@
 """Local fleet smoke tests. No running processes or external services required."""
 import hashlib
 import json
+import runpy
 import sqlite3
 import tarfile
 from contextlib import closing
@@ -19,6 +20,34 @@ def _update_version(file):
     manifest = json.loads(file.read_text("utf8"))
     manifest["version"] = "2.0.1"
     file.write_text(json.dumps(manifest), "utf8")
+
+
+def test_domain_transfer_files_in_fleet_install_and_cms_update(tmp_path, monkeypatch):
+    required = runpy.run_path(str(ops.SOURCE / "deploy/installers/local_source.py"))["REQUIRED"]
+    transfer = {
+        "core/api/app/api/mdhaps-ownership.php",
+        "core/api/app/api/transfer_domain.py",
+        "core/api/app/services/domain_migration.py",
+        "core/api/app/services/domain_proof.py",
+        "core/api/app/services/transfer_images.py",
+        "core/api/app/services/transfer_stage.py",
+        "core/api/scripts/export_wordpress.py",
+        "core/api/requirements.txt",
+    }
+    for key in (*required, *transfer):
+        target = tmp_path / key
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((ops.SOURCE / key).read_bytes())
+    for other in ("core/api/app/api/other.php", "core/api/scripts/mdhaps-ownership.php"):
+        (tmp_path / other).write_text("unrelated file")
+    monkeypatch.setenv("FLEET_RELEASE_DIR", str(tmp_path))
+    for component in ("all", "cms"):
+        files = ops._release(component, "default")
+        assert not transfer - files.keys()
+        assert {key for key in files if key.endswith(".php")} == {
+            "core/api/app/api/mdhaps-ownership.php"
+        }
+        assert "dnspython==" in files["core/api/requirements.txt"].read_text("utf8")
 
 
 def test_installation_and_maintenance_are_isolated(tmp_path, monkeypatch):

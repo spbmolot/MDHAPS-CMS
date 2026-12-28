@@ -81,6 +81,8 @@ test('detect CMS exports, inspect cleaned text and resolve WordPress URL conflic
   await login(page);
   await page.setViewportSize({ width: 1440, height: 1100 });
   await page.goto(ADMIN_URL + '/transfer');
+  await get('file-mode').click();
+  await get('rights').check();
   await expect(get('format')).toBeVisible();
   await shot(page, 'migration-upload');
   await get('file').setInputFiles(file);
@@ -122,6 +124,7 @@ test('detect CMS exports, inspect cleaned text and resolve WordPress URL conflic
     expect((await request.get(content(address), { headers })).status()).toBe(404);
   try {
     await get('apply').click();
+    await get('confirm').click();
     await expect(get('complete')).toContainText(other);
     await expect(get('complete')).toContainText(first);
     await expect(get('complete')).toContainText(second);
@@ -141,6 +144,7 @@ test('detect CMS exports, inspect cleaned text and resolve WordPress URL conflic
     });
     expect(json[2]).toMatchObject({ status: 'skipped' });
     await get('restart').click();
+    await get('rights').check();
     await get('file').setInputFiles(file);
     await expect(get('filter-imported')).toContainText('2');
     await expect(get('row-1')).toContainText(other);
@@ -164,6 +168,8 @@ test('retry a rejected file as Ghost and preview provided source examples on a n
   await login(page);
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(ADMIN_URL + '/transfer');
+  await get('file-mode').click();
+  await get('rights').check();
   await get('format').selectOption('csv');
   const sample = (name: string) => path.resolve('examples/migration', name);
   await get('file').setInputFiles(sample('ghost.json'));
@@ -183,6 +189,7 @@ test('retry a rejected file as Ghost and preview provided source examples on a n
     ['wordpress-rest.json', 'WordPress REST API'],
   ]) {
     await get('restart').click();
+    await get('rights').check();
     await get('file').setInputFiles(sample(file));
     await expect(get('plan')).toBeVisible();
     await expect(page.getByText(format, { exact: true })).toBeVisible();
@@ -207,9 +214,11 @@ test('a lost response requires a fresh preview, then only uncommitted rows are s
   let checks = 0;
   await login(page);
   await page.goto(ADMIN_URL + '/transfer');
+  await get('file-mode').click();
+  await get('rights').check();
   await page.route('**/api/transfer/preview', (route) => {
     const body = route.request().postDataJSON();
-    expect(body).toMatchObject({ migration: true, format: checks ? 'csv' : 'auto' });
+    expect(body).toMatchObject({ migration: true, rights: true, format: checks ? 'csv' : 'auto' });
     if (checks) expect(body.plan).toHaveLength(52);
     checks++;
     return route.fulfill({
@@ -222,8 +231,10 @@ test('a lost response requires a fresh preview, then only uncommitted rows are s
     });
   });
   await page.route('**/api/transfer/apply', async (route) => {
-    const { plan, selection, migration } = route.request().postDataJSON();
+    const { plan, selection, migration, rights, confirm } = route.request().postDataJSON();
     expect(migration).toBe(true);
+    expect(rights).toBe(true);
+    expect(confirm).toBe(true);
     expect(plan).toHaveLength(52);
     const indices = selection.map((item: { index: number }) => item.index);
     applied.push(indices);
@@ -247,6 +258,7 @@ test('a lost response requires a fresh preview, then only uncommitted rows are s
     ),
   });
   await get('apply').click();
+  await get('confirm').click();
   await expect(page.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
   await expect(get('apply')).toBeDisabled();
   expect(checks).toBe(1);
@@ -257,6 +269,7 @@ test('a lost response requires a fresh preview, then only uncommitted rows are s
   await expect(get('row-0').getByRole('checkbox')).toBeDisabled();
   expect(checks).toBe(2);
   await get('apply').click();
+  await get('confirm').click();
   await expect(get('complete')).toContainText('sample-51');
   expect(applied).toHaveLength(2);
   expect(applied[1]).toEqual([50, 51]);
@@ -285,6 +298,8 @@ test('only WordPress REST parts can be combined, in stable file order', async ({
   });
   await login(page);
   await page.goto(ADMIN_URL + '/transfer');
+  await get('file-mode').click();
+  await get('rights').check();
   const first = part('part-000002.json', 2);
   const last = part('part-000010.json', 10);
   const previews: string[] = [];
@@ -308,6 +323,8 @@ appearanceTest(
     await login(page);
     await page.setViewportSize({ width: 1440, height: 1180 });
     await page.goto(ADMIN_URL + '/transfer');
+    await get('file-mode').click();
+    await get('rights').check();
     await expect(get('format')).toBeVisible();
     await page.getByRole('button', { name: 'Language' }).click();
     await page.getByRole('option', { name: 'Русский' }).click();

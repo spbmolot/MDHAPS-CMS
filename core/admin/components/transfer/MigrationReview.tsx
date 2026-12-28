@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -32,7 +32,7 @@ import {
 import { useTools } from './client';
 import { DraftLink, Pagination, ReportDownloads } from './MigrationReport';
 import { editable, type Created, type Entry, type Review } from './migration';
-import { PreviewToggle } from './PreviewToggle';
+import { PrivatePreview } from './PrivatePreview';
 
 const pageSize = 30;
 const filters = ['all', 'ready', 'conflicts', 'imported', 'skipped', 'warnings'] as const;
@@ -81,7 +81,7 @@ function warningKey(code: string) {
   }
 }
 
-function Preview({ row }: { row: Entry }) {
+function Preview({ row, selected }: { row: Entry; selected: Record<string, string> }) {
   const { l } = useTools();
   const { fields, warnings, media } = row.item;
   return (
@@ -101,7 +101,7 @@ function Preview({ row }: { row: Entry }) {
       )}
       {fields && (
         <div className="flex flex-wrap gap-x-5">
-          <PreviewToggle fields={fields} />
+          <PrivatePreview fields={fields} media={selected} />
           <details className="mt-2 min-w-0 text-sm open:w-full">
             <summary className="cursor-pointer text-primary">{l.html}</summary>
             <pre
@@ -109,7 +109,7 @@ function Preview({ row }: { row: Entry }) {
               dir="ltr"
               className="mt-2 rounded-lg bg-surface-muted p-3 text-xs whitespace-pre-wrap max-h-56 overflow-auto [overflow-wrap:anywhere]"
             >
-              {fields.body}
+              {fields.body.replace(/\/api\/transfer\/stage\/[0-9a-f]{32}\/media\//g, '…/')}
             </pre>
           </details>
         </div>
@@ -125,6 +125,7 @@ type Props = {
   interrupted: boolean;
   saved: Created[];
   media: Record<string, string>;
+  published: Record<string, string>;
   update: (next: Review) => void;
   submit: () => void;
   recheck: () => void;
@@ -137,11 +138,13 @@ export default function MigrationReview({
   interrupted,
   saved,
   media,
+  published,
   update,
   submit,
   recheck,
 }: Props) {
-  const { l, t } = useTools();
+  const { l, d, t } = useTools();
+  const confirmation = useRef<HTMLDialogElement>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [position, setPosition] = useState(0);
@@ -190,7 +193,7 @@ export default function MigrationReview({
       <div className="space-y-4 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className={cardTitleClass}>{l.review}</h2>
-          <ReportDownloads rows={rows} saved={saved} media={media} />
+          <ReportDownloads rows={rows} saved={saved} media={published} />
         </div>
         <div
           className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6"
@@ -322,13 +325,45 @@ export default function MigrationReview({
             className={btnPrimary}
             data-testid="transfer-apply"
             disabled={locked || !picked.size || blocked}
-            onClick={submit}
+            onClick={() => confirmation.current?.showModal()}
           >
             <Import size={17} className="shrink-0" aria-hidden="true" />
             {l.import} · {picked.size}
           </button>
         </div>
       </div>
+      <dialog
+        ref={confirmation}
+        aria-labelledby="transfer-title"
+        className="m-auto w-[min(94vw,520px)] p-5 space-y-4 rounded-2xl bg-surface text-foreground shadow-pop backdrop:bg-black/40"
+      >
+        <h2 className={cardTitleClass} id="transfer-title">
+          {l.import} · {picked.size}
+        </h2>
+        <p className="text-sm">{d.exposure}</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={btnSecondary}
+            type="button"
+            data-testid="transfer-back"
+            onClick={() => confirmation.current?.close()}
+          >
+            {t('common.cancel')}
+          </button>
+          <button
+            className={btnPrimary}
+            type="button"
+            data-testid="transfer-confirm"
+            disabled={locked || !picked.size || blocked}
+            onClick={() => {
+              confirmation.current?.close();
+              submit();
+            }}
+          >
+            {l.import}
+          </button>
+        </div>
+      </dialog>
       {!results.length && (
         <p role="status" className="border-t border-border p-6 text-muted text-sm text-center">
           {l.empty}
@@ -385,7 +420,7 @@ export default function MigrationReview({
                     {l.oldUrl} · <bdi dir="ltr">{item.source_url}</bdi>
                   </p>
                 )}
-                <Preview row={row} />
+                <Preview row={row} selected={media} />
               </div>
               <div className="min-w-0 space-y-1.5">
                 {editable(item) && (

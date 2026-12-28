@@ -16,6 +16,7 @@ from tests.test_editorial import act
 from tests.test_i18n import create_post
 from tests.test_permissions import as_user, create_role
 
+CONSENT = {"rights": True, "confirm": True}
 PREVIEW = "/api/transfer/preview"
 IMPORT = "/api/transfer/apply"
 BOX = "/api/sandbox"
@@ -38,7 +39,7 @@ WXR = """<?xml version="1.0" encoding="UTF-8" ?>
 def test_wordpress_preview_sanitizes_and_only_creates_selected_drafts(api):
     c, h = api
     data = {"data": WXR}
-    res = c.post(PREVIEW, headers=h, json=data)
+    res = c.post(PREVIEW, headers=h, json={**CONSENT, **data})
     assert res.status_code == 200, res.text
     items = res.json()["items"]
     assert res.json()["format"] == "wxr"
@@ -47,12 +48,12 @@ def test_wordpress_preview_sanitizes_and_only_creates_selected_drafts(api):
     assert "Secret" not in res.text and "Hidden" not in res.text
     assert c.get(LIVE + "new-post", headers=h).status_code == 404
     data["selection"] = [{"index": 1, "slug": "secret"}]
-    assert c.post(IMPORT, headers=h, json=data).status_code == 422
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 422
     data["selection"] = [{"index": 0, "slug": "new-post"}]
-    assert c.post(IMPORT, headers=h, json=data).status_code == 201
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 201
     assert c.get(LIVE + "new-post").status_code == 404
     assert c.get(LIVE + "new-post", headers=h).json()["status"] == "draft"
-    assert c.post(IMPORT, headers=h, json=data).status_code == 409
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 409
 
 
 def test_csv_collisions_and_json_allowlist(api):
@@ -61,14 +62,14 @@ def test_csv_collisions_and_json_allowlist(api):
     data = {
         "data": '\ufefftype,slug,title,body\r\npost,hello,Clash,First\r\npost,copy,"Second, part",Text\r\npost,copy,Third,Duplicate'
     }
-    rows = c.post(PREVIEW, headers=h, json=data).json()["items"]
+    rows = c.post(PREVIEW, headers=h, json={**CONSENT, **data}).json()["items"]
     assert rows[0]["issue"] == rows[2]["issue"] == "duplicate"
     assert rows[1]["fields"]["title"] == "Second, part"
     data["selection"] = [{"index": 1, "slug": "copy"}, {"index": 0, "slug": "hello"}]
-    assert c.post(IMPORT, headers=h, json=data).status_code == 409
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 409
     assert c.get(LIVE + "copy", headers=h).status_code == 404
     data["selection"][1]["slug"] = "hello-2"
-    assert c.post(IMPORT, headers=h, json=data).status_code == 201
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 201
     assert c.get(LIVE + "hello").json()["version"] == 1
     data = {
         "data": json.dumps(
@@ -86,9 +87,11 @@ def test_csv_collisions_and_json_allowlist(api):
             }
         )
     }
-    assert c.post(PREVIEW, headers=h, json=data).json()["items"][0]["slug"] == "pagina"
+    assert (
+        c.post(PREVIEW, headers=h, json={**CONSENT, **data}).json()["items"][0]["slug"] == "pagina"
+    )
     data["selection"] = [{"index": 0, "slug": "page-copy"}]
-    assert c.post(IMPORT, headers=h, json=data).status_code == 201
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 201
     page = c.get("/api/content/page/page-copy", headers=h).json()
     assert page["status"] == "draft" and page["publish_at"] is None
     assert page["fields"] == {"title": "Página", "body": "<p>Text</p>"}
@@ -99,15 +102,15 @@ def test_csv_collisions_and_json_allowlist(api):
 )
 def test_rejects_invalid_exports(api, data):
     c, h = api
-    assert c.post(PREVIEW, headers=h, json={"data": data}).status_code == 422
+    assert c.post(PREVIEW, headers=h, json={**CONSENT, "data": data}).status_code == 422
 
 
 def test_rejects_oversized_and_forged_selection(api):
     c, h = api
     for source in ("x" * (2 * 1024 * 1024 + 1), json.dumps([{}] * 201)):
-        assert c.post(PREVIEW, headers=h, json={"data": source}).status_code == 413
+        assert c.post(PREVIEW, headers=h, json={**CONSENT, "data": source}).status_code == 413
     data = {"data": WXR, "selection": [{"index": 0, "slug": "forged", "status": "published"}]}
-    assert c.post(IMPORT, headers=h, json=data).status_code == 422
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 422
 
 
 def test_import_rolls_back_earlier_drafts_if_a_later_plugin_fails(api, monkeypatch):
@@ -125,7 +128,7 @@ def test_import_rolls_back_earlier_drafts_if_a_later_plugin_fails(api, monkeypat
         return kwargs["fields"], kwargs["meta"]
 
     monkeypatch.setattr(content, "plugins_before_save", check)
-    assert c.post(IMPORT, headers=h, json=data).status_code == 503
+    assert c.post(IMPORT, headers=h, json={**CONSENT, **data}).status_code == 503
     assert calls == ["first", "second"]
     for slug in calls:
         assert c.get(LIVE + slug, headers=h).status_code == 404

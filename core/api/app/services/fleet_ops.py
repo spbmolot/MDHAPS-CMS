@@ -132,7 +132,10 @@ def _release(component: str, template: str) -> dict[str, Path]:
             if component in ("all", "cms"):
                 selected[key] = file
             continue
-        if file.suffix.lower() not in CODE_TYPES or file.name.startswith(".env"):
+        if file.name.startswith(".env"):
+            continue
+        # The API serves this single WordPress plugin as a download.
+        if file.suffix.lower() not in CODE_TYPES and key != "core/api/app/api/mdhaps-ownership.php":
             continue
         if file.suffix.lower() in {".ini", ".toml", ".yaml", ".json", ".txt"} and not (
             file.name

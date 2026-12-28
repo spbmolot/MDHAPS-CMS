@@ -5,7 +5,8 @@ from html import escape
 from html.parser import HTMLParser
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
-from app.services.content_import import ALLOWED, HIDDEN, MAX_FIELD
+from app.services.cms_sources import HIDDEN
+from app.services.content_import import ALLOWED, MAX_FIELD
 
 _INLINE = {"s", "u", "sup", "sub", "a"}
 _BLOCKS = {"div", "section", "article", "main", "figure", "figcaption", "header", "footer"}
@@ -115,7 +116,7 @@ class MigrationArticle(HTMLParser):
         if src not in self.media:
             self.warnings.add("media")
             return
-        # Values have already been matched to real, local raster images in the media library.
+        # Values are validated local rasters from the library or the current private stage.
         local = escape(self.media[src], quote=True)
         self.append(f'<img src="{local}" alt="{escape(alt[:500], quote=True)}">')
         self.has_content = True

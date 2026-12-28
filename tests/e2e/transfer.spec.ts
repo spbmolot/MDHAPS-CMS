@@ -15,6 +15,9 @@ test('import a draft, edit an isolated copy and transfer only approved fields', 
   const testId = (id: string) => page.getByTestId(id);
   await login(page);
   await page.goto(ADMIN_URL + '/transfer');
+  await testId('transfer-file-mode').click();
+  await expect(testId('transfer-file')).toBeDisabled();
+  await testId('transfer-rights').check();
   await testId('transfer-file').setInputFiles({
     name: 'export.csv',
     mimeType: 'text/csv',
@@ -27,6 +30,9 @@ test('import a draft, edit an isolated copy and transfer only approved fields', 
   await expect(testId('transfer-preview')).toContainText('Initial text');
   expect((await request.get(url, { headers })).status()).toBe(404);
   await testId('transfer-apply').click();
+  await expect(testId('transfer-confirm')).toBeVisible();
+  expect((await request.get(url, { headers })).status()).toBe(404);
+  await testId('transfer-confirm').click();
   await expect(testId('transfer-complete')).toContainText(slug);
   try {
     const draft = { status: 'draft', version: 1, fields: { title: 'Original title' } };

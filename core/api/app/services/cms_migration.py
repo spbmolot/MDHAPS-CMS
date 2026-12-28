@@ -221,15 +221,18 @@ def normalize_plan(pairs: list[Any], items: list[Candidate]) -> dict[int, str]:
     return plan
 
 
-async def validate_media(session: AsyncSession, requested: dict[str, str]) -> None:
-    paths = set(requested.values())
-    if not paths:
-        return
+async def validate_media(
+    session: AsyncSession, requested: dict[str, str], private_urls: frozenset[str] = frozenset()
+) -> None:
+    paths = set(requested.values()) - private_urls
     if any(
-        not safe_url(k) or not v.startswith("/uploads/") or not safe_url(v)
+        not safe_url(k)
+        or (v not in private_urls and (not v.startswith("/uploads/") or not safe_url(v)))
         for k, v in requested.items()
     ):
         raise HTTPException(422, "invalid_media")
+    if not paths:
+        return
     found = set(
         await session.scalars(
             select(Media.url).where(
@@ -365,10 +368,14 @@ async def prepare_migration(
     plan: list[Any],
     media: dict[str, str],
     selection: list[Any] | None = None,
+    *,
+    private_urls: frozenset[str] = frozenset(),
+    limit: int = MAX_RECORDS,
 ) -> tuple[str, str, list[Candidate]]:
     from app.api.content import content_type_definition
 
     kind, records = await run_in_threadpool(parse_migration, data, format_)
+    records = records[:limit]
     picked = normalize_plan(plan, records)
     if selection is not None:
         current = normalize_plan(selection, records)
@@ -378,7 +385,7 @@ async def prepare_migration(
             or any(picked.get(i) != slug for i, slug in current.items())
         ):
             raise HTTPException(422, "invalid_selection")
-    await validate_media(session, media)
+    await validate_media(session, media, private_urls)
     settings = get_settings()
     support = block_support(*get_active_manifest(settings))
     definitions = {

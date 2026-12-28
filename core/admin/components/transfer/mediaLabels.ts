@@ -7,9 +7,6 @@ export const mediaLabels = {
     choose: 'Choose export folder',
     checking: 'Checking local images',
     uploading: 'Linking images',
-    linked: 'Linked to the media library',
-    consent:
-      'Add missing images to the shared media library. They will remain there even if I cancel the import.',
     apply: 'Link images',
     missing: 'No matching images in this folder.',
     invalid:
@@ -23,9 +20,6 @@ export const mediaLabels = {
     choose: 'Выбрать папку выгрузки',
     checking: 'Проверяем файлы на компьютере',
     uploading: 'Связываем изображения с материалами',
-    linked: 'Связано с медиатекой',
-    consent:
-      'Добавить недостающие изображения в общую медиатеку. Они останутся там, даже если я отменю импорт.',
     apply: 'Связать изображения',
     missing: 'В этой папке нет изображений для текущей части.',
     invalid:
@@ -40,9 +34,6 @@ export const mediaLabels = {
     choose: 'Exportordner wählen',
     checking: 'Lokale Bilder werden geprüft',
     uploading: 'Bilder werden verknüpft',
-    linked: 'Mit der Mediathek verknüpft',
-    consent:
-      'Fehlende Bilder zur gemeinsamen Mediathek hinzufügen. Sie bleiben dort, auch wenn ich den Import abbreche.',
     apply: 'Bilder verknüpfen',
     missing: 'In diesem Ordner gibt es keine passenden Bilder.',
     invalid:
@@ -57,9 +48,6 @@ export const mediaLabels = {
     choose: 'Elegir carpeta de exportación',
     checking: 'Comprobando imágenes locales',
     uploading: 'Vinculando imágenes',
-    linked: 'Enlaces a la biblioteca multimedia',
-    consent:
-      'Añadir las imágenes que faltan a la biblioteca compartida. Permanecerán allí aunque cancele la importación.',
     apply: 'Vincular imágenes',
     missing: 'Esta carpeta no contiene imágenes que coincidan.',
     invalid:
@@ -75,9 +63,6 @@ export const mediaLabels = {
     choose: 'Choisir le dossier d’export',
     checking: 'Vérification des images locales',
     uploading: 'Association des images',
-    linked: 'Liens vers la médiathèque',
-    consent:
-      'Ajouter les images manquantes à la médiathèque partagée. Elles y resteront même si j’annule l’import.',
     apply: 'Associer les images',
     missing: 'Aucune image correspondante dans ce dossier.',
     invalid:
@@ -92,9 +77,6 @@ export const mediaLabels = {
     choose: 'Escolher pasta de exportação',
     checking: 'Verificando imagens locais',
     uploading: 'Vinculando imagens',
-    linked: 'Links para a biblioteca de mídia',
-    consent:
-      'Adicionar as imagens que faltam à biblioteca de mídia compartilhada. Elas ficarão lá mesmo se eu cancelar a importação.',
     apply: 'Vincular imagens',
     missing: 'Nenhuma imagem correspondente nesta pasta.',
     invalid:
@@ -109,8 +91,6 @@ export const mediaLabels = {
     choose: '选择导出文件夹',
     checking: '正在检查本地图片',
     uploading: '正在关联图片',
-    linked: '已关联到媒体库',
-    consent: '将缺少的图片添加到共享媒体库。即使取消导入，图片也会保留在媒体库中。',
     apply: '关联图片',
     missing: '该文件夹中没有匹配的图片。',
     invalid: '请检查 media-map.json 和图片。文件可能缺失、已更改或超过 8 MiB。',
@@ -123,9 +103,6 @@ export const mediaLabels = {
     choose: 'エクスポートフォルダーを選択',
     checking: 'ローカル画像を確認中',
     uploading: '画像を関連付けています',
-    linked: 'メディアライブラリに関連付け済み',
-    consent:
-      '不足している画像を共有メディアライブラリに追加します。インポートを取り消しても画像は残ります。',
     apply: '画像を関連付ける',
     missing: 'このフォルダーに一致する画像はありません。',
     invalid:
@@ -140,9 +117,6 @@ export const mediaLabels = {
     choose: 'اختيار مجلد التصدير',
     checking: 'جارٍ فحص الصور المحلية',
     uploading: 'جارٍ ربط الصور',
-    linked: 'الروابط بمكتبة الوسائط',
-    consent:
-      'أوافق على إضافة الصور الناقصة إلى مكتبة الوسائط المشتركة. ستبقى الصور فيها حتى لو ألغيت الاستيراد.',
     apply: 'ربط الصور',
     missing: 'لا توجد صور مطابقة في هذا المجلد.',
     invalid:
@@ -156,9 +130,6 @@ export const mediaLabels = {
     choose: 'निर्यात फ़ोल्डर चुनें',
     checking: 'स्थानीय चित्रों की जाँच हो रही है',
     uploading: 'चित्र जोड़े जा रहे हैं',
-    linked: 'मीडिया लाइब्रेरी से जुड़े लिंक',
-    consent:
-      'जो चित्र साझा मीडिया लाइब्रेरी में नहीं हैं, उन्हें जोड़ें। आयात रद्द करने पर भी वे वहाँ रहेंगे।',
     apply: 'चित्र जोड़ें',
     missing: 'इस फ़ोल्डर में कोई मेल खाता चित्र नहीं है।',
     invalid:
