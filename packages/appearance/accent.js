@@ -4,7 +4,8 @@
   if (typeof window === 'undefined' || customElements.get('mdhaps-accent')) return;
 
   const accentPreference = 'mdhaps.accent.v1';
-  const fallback = '#19bdd0';
+  const project = document.documentElement.getAttribute('data-project-accent');
+  const fallback = /^#[0-9a-f]{6}$/i.test(project) ? project.toLowerCase() : '#19bdd0';
   const presets = [
     '#ff612f',
     '#eea305',
@@ -172,6 +173,9 @@
           picker.sync?.();
         }
       });
+    }
+    static get defaultColor() {
+      return fallback;
     }
     static get guestColor() {
       return guest;

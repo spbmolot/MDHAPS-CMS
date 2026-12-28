@@ -41,7 +41,7 @@ export interface PageFields {
   /**
    * Секции
    */
-  blocks: (PageBlocksBlockHero | PageBlocksBlockServiceGrid)[];
+  blocks: (PageBlocksBlockHero | PageBlocksBlockServiceGrid | PageBlocksBlockStats | PageBlocksBlockFaq | PageBlocksBlockQuote | PageBlocksBlockSteps | PageBlocksBlockPricing | PageBlocksBlockContainer)[];
 }
 
 /**
@@ -49,6 +49,7 @@ export interface PageFields {
  */
 export interface PageBlocksBlockHero {
   type: "hero";
+  _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
    */
@@ -64,6 +65,7 @@ export interface PageBlocksBlockHero {
  */
 export interface PageBlocksBlockServiceGrid {
   type: "service_grid";
+  _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
    */
@@ -72,6 +74,450 @@ export interface PageBlocksBlockServiceGrid {
    * Услуги
    */
   services: string[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockStats {
+  type: "stats";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Показатели
+   */
+  items: PageBlocksBlockStatsItemsItem[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockStatsItemsItem {
+  /**
+   * Значение
+   */
+  title: string;
+  /**
+   * Подпись
+   */
+  text: string;
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockFaq {
+  type: "faq";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Вопросы и ответы
+   */
+  items: PageBlocksBlockFaqItemsItem[];
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockFaqItemsItem {
+  /**
+   * Вопрос
+   */
+  title: string;
+  /**
+   * Ответ
+   */
+  text: string;
+}
+
+/**
+ * Цитата
+ */
+export interface PageBlocksBlockQuote {
+  type: "quote";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Автор
+   */
+  title: string;
+  /**
+   * Цитата
+   */
+  text: string;
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockSteps {
+  type: "steps";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Этапы
+   */
+  items: PageBlocksBlockStepsItemsItem[];
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockStepsItemsItem {
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Описание
+   */
+  text: string;
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockPricing {
+  type: "pricing";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Тарифы
+   */
+  items: PageBlocksBlockPricingItemsItem[];
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockPricingItemsItem {
+  /**
+   * Тариф
+   */
+  title: string;
+  /**
+   * Цена
+   */
+  price: string;
+  /**
+   * Описание
+   */
+  text: string;
+}
+
+/**
+ * Контейнер
+ */
+export interface PageBlocksBlockContainer {
+  type: "container";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Секции
+   */
+  blocks: (PageBlocksBlockContainerBlocksBlockStats | PageBlocksBlockContainerBlocksBlockFaq | PageBlocksBlockContainerBlocksBlockQuote | PageBlocksBlockContainerBlocksBlockSteps | PageBlocksBlockContainerBlocksBlockPricing | PageBlocksBlockContainerBlocksBlockContainer)[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockContainerBlocksBlockStats {
+  type: "stats";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Показатели
+   */
+  items: PageBlocksBlockContainerBlocksBlockStatsItemsItem[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockContainerBlocksBlockStatsItemsItem {
+  /**
+   * Значение
+   */
+  title: string;
+  /**
+   * Подпись
+   */
+  text: string;
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockContainerBlocksBlockFaq {
+  type: "faq";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Вопросы и ответы
+   */
+  items: PageBlocksBlockContainerBlocksBlockFaqItemsItem[];
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockContainerBlocksBlockFaqItemsItem {
+  /**
+   * Вопрос
+   */
+  title: string;
+  /**
+   * Ответ
+   */
+  text: string;
+}
+
+/**
+ * Цитата
+ */
+export interface PageBlocksBlockContainerBlocksBlockQuote {
+  type: "quote";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Автор
+   */
+  title: string;
+  /**
+   * Цитата
+   */
+  text: string;
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockContainerBlocksBlockSteps {
+  type: "steps";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Этапы
+   */
+  items: PageBlocksBlockContainerBlocksBlockStepsItemsItem[];
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockContainerBlocksBlockStepsItemsItem {
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Описание
+   */
+  text: string;
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockContainerBlocksBlockPricing {
+  type: "pricing";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Тарифы
+   */
+  items: PageBlocksBlockContainerBlocksBlockPricingItemsItem[];
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockContainerBlocksBlockPricingItemsItem {
+  /**
+   * Тариф
+   */
+  title: string;
+  /**
+   * Цена
+   */
+  price: string;
+  /**
+   * Описание
+   */
+  text: string;
+}
+
+/**
+ * Контейнер
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainer {
+  type: "container";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Секции
+   */
+  blocks: (PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStats | PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaq | PageBlocksBlockContainerBlocksBlockContainerBlocksBlockQuote | PageBlocksBlockContainerBlocksBlockContainerBlocksBlockSteps | PageBlocksBlockContainerBlocksBlockContainerBlocksBlockPricing)[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStats {
+  type: "stats";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Показатели
+   */
+  items: PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStatsItemsItem[];
+}
+
+/**
+ * Показатели
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStatsItemsItem {
+  /**
+   * Значение
+   */
+  title: string;
+  /**
+   * Подпись
+   */
+  text: string;
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaq {
+  type: "faq";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Вопросы и ответы
+   */
+  items: PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaqItemsItem[];
+}
+
+/**
+ * Вопросы и ответы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaqItemsItem {
+  /**
+   * Вопрос
+   */
+  title: string;
+  /**
+   * Ответ
+   */
+  text: string;
+}
+
+/**
+ * Цитата
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockQuote {
+  type: "quote";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Автор
+   */
+  title: string;
+  /**
+   * Цитата
+   */
+  text: string;
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockSteps {
+  type: "steps";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Этапы
+   */
+  items: PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStepsItemsItem[];
+}
+
+/**
+ * Этапы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStepsItemsItem {
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Описание
+   */
+  text: string;
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockPricing {
+  type: "pricing";
+  _design?: MDHAPSBlockDesign;
+  /**
+   * Заголовок
+   */
+  title: string;
+  /**
+   * Тарифы
+   */
+  items: PageBlocksBlockContainerBlocksBlockContainerBlocksBlockPricingItemsItem[];
+}
+
+/**
+ * Тарифы
+ */
+export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockPricingItemsItem {
+  /**
+   * Тариф
+   */
+  title: string;
+  /**
+   * Цена
+   */
+  price: string;
+  /**
+   * Описание
+   */
+  text: string;
 }
 
 /**
@@ -117,6 +563,32 @@ export interface SpecialistFields {
    * Описание
    */
   summary: string;
+}
+
+export interface MDHAPSDesignSettings {
+  padX?: number;
+  padY?: number;
+  gap?: number;
+  radius?: number;
+  columns?: 1 | 2 | 3 | 4;
+  tracks?: number[];
+  artwork?: 'theme' | 'pottery' | 'product' | 'cabin';
+  span?: number;
+  vertical?: 'start' | 'center' | 'end' | 'stretch';
+  hidden?: boolean;
+  background?: string;
+  backgroundImage?: string | null;
+  color?: string;
+  font?: 'sans' | 'serif' | 'mono';
+  size?: number;
+  headingSize?: number;
+  align?: 'start' | 'center' | 'end';
+  weight?: 400 | 500 | 600 | 700 | 800;
+}
+
+export interface MDHAPSBlockDesign extends MDHAPSDesignSettings {
+  tablet?: MDHAPSDesignSettings;
+  mobile?: MDHAPSDesignSettings;
 }
 
 /** Machine name -> fields interface, e.g. TypedContent<'post'> */

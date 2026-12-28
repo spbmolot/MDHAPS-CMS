@@ -4,6 +4,7 @@ export type DocumentState = { title: string; body: string; blocks: FieldValues[]
 export type Snapshot = {
   page: DocumentState;
   active: number;
+  scope?: number[];
   label: string;
   group?: string;
   time: number;

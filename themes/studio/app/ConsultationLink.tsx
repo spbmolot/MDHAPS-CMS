@@ -1,9 +1,17 @@
 import { copy } from '@mdhaps/forms/copy';
 import { readForm } from '@mdhaps/forms/server';
 import Link from 'next/link';
+import { cache } from 'react';
+
+import { chromeProps, type Viewport } from '../../../packages/visual/design';
 
 import { defaultLocale, type Locale } from './i18n';
 import { localizedHref } from './routes';
+
+// Multiple placements on one responsive page still need a single API lookup.
+const consultation = cache((locale: Locale, service: string) =>
+  readForm('consultation', locale, { linkService: service }).catch(() => null)
+);
 
 // Consultation is opt-in. A disabled form or an older/unavailable forms API
 // must never cause a published service, profile or catalog to disappear.
@@ -12,15 +20,15 @@ export async function ConsultationLink({
   service,
   shown,
   specialist,
+  visible,
 }: {
   locale?: Locale;
   service?: string;
   shown?: { id: string; version: number; title: string; duration?: string };
   specialist?: string;
+  visible?: Viewport[];
 }) {
-  const form = await readForm('consultation', locale, { linkService: service ?? '' }).catch(
-    () => null
-  );
+  const form = await consultation(locale, service ?? '');
   if (!form) return null;
   const params = new URLSearchParams();
   if (service) {
@@ -45,6 +53,7 @@ export async function ConsultationLink({
   return (
     <Link
       href={href}
+      {...(visible && chromeProps(visible))}
       prefetch={false}
       className="action consultation"
       data-testid="studio-consultation"

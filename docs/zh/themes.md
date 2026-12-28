@@ -4,10 +4,12 @@
 
 主题由 Next.js 应用和 `theme.json` 清单组成。站点进程提供页面，API 读取当前清单验证功能。在管理后台切换主题只更改配置，还需单独部署对应前端并将流量路由至该前端。标准安装程序启动默认主题。
 
-| 主题    | 位置             | 本地端口 | 页面区块                                     |
-| ------- | ---------------- | -------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`   | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`   | `hero`, `service_grid`                       |
+| 主题    | 位置             | 本地端口 | 页面区块                                                                                               |
+| ------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------ |
+| Default | `themes/default` | `3010`   | `hero`, `features`, `text`, `gallery`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`, `cta` |
+| Studio  | `themes/studio`  | `3012`   | `hero`, `service_grid`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`                       |
+
+每个 `container` 的 `blocks` 列表可包含 1 至 12 个区块，并允许再嵌套一层容器。`hero` 和 `service_grid` 只能放在顶层。翻译页面也遵循同样的规则。
 
 Default 包含博客、内容页面和搜索。Studio 提供带专家资料及咨询功能的服务目录。两者均支持十种界面语言。界面标签来自字典，译文由 CMS 提供。若界面切换语言而文章仍显示原文，请检查[翻译流程](translations.md)。
 

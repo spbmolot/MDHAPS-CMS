@@ -4,10 +4,12 @@
 
 A theme is a Next.js application plus a `theme.json` manifest. The site process serves the pages. The API reads the active manifest to validate features. Selecting a theme in the admin panel changes the configuration. Deploy the matching frontend and route traffic to it separately. The standard installer starts the default theme.
 
-| Theme   | Location         | Local port | Page blocks                                  |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| Theme   | Location         | Local port | Page blocks                                                                                            |
+| ------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
+| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`, `cta` |
+| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`                       |
+
+A `container` holds 1–12 sections in its `blocks` list. It can contain one more level of containers. Keep `hero` and `service_grid` at the top level. Use the same rules for translated pages.
 
 Default includes a blog, content pages and search. Studio is a service catalog with specialist profiles and consultations. Both have ten interface languages. The dictionaries supply UI labels and the CMS supplies translated material. Check the [translation workflow](translations.md) when the interface switches language but an article stays in its original language.
 

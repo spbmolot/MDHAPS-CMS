@@ -1,7 +1,10 @@
 """Installed themes, deployed runtime and release checks shared with the scheduler."""
 import json
 import os
+import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urljoin
@@ -16,6 +19,7 @@ from app.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.db.core_models import Content
 from app.db.models.translation import ContentTranslation
+from app.services.content_types import CONTAINER_BLOCKS, MAX_CONTAINER_DEPTH
 
 logger = get_logger(__name__)
 
@@ -24,19 +28,50 @@ def _theme_settings_file(settings: Settings) -> Path:
     return settings.config_dir / "theme-settings.json"
 
 
-def load_theme_settings(settings: Settings) -> dict[str, Any]:
+def load_theme_settings(settings: Settings, *, writing: bool = False) -> dict[str, Any]:
     path = _theme_settings_file(settings)
-    if not path.exists():
-        return {"active": "default", "overrides": {}}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as e:
+        if not isinstance(data, dict) or not isinstance(data.get("active", "default"), str):
+            raise ValueError("Invalid theme settings")
+        if any(not isinstance(data.get(key, {}), dict) for key in ("overrides", "stylesByTheme")):
+            raise ValueError("Invalid theme overrides")
+    except FileNotFoundError:
+        data = {}
+    except (ValueError, OSError) as e:
+        if writing:
+            raise HTTPException(503, "Cannot safely update the existing theme settings") from e
         logger.warning("theme-settings.json unreadable, using defaults", error=str(e))
-        return {"active": "default", "overrides": {}}
+        data = {}
     return {
         "active": data.get("active") or "default",
         "overrides": data.get("overrides") or {},
+        "stylesByTheme": data.get("stylesByTheme") or {},
     }
+
+
+@contextmanager
+def edit_theme_settings(settings: Settings) -> Iterator[dict[str, Any]]:
+    """Serialize read/check/replace across API workers, including theme switches."""
+    path = _theme_settings_file(settings)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Lock a stable sibling, not the settings inode replaced on each save.
+    with (path.parent / ".theme-settings-write.lock").open("a+b") as stream:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise HTTPException(409, "Theme settings are being updated") from exc
+        stored = load_theme_settings(settings, writing=True)
+        yield stored
+        save_theme_settings(settings, stored)
 
 
 def save_theme_settings(settings: Settings, data: dict[str, Any]) -> None:
@@ -44,9 +79,12 @@ def save_theme_settings(settings: Settings, data: dict[str, Any]) -> None:
     path = _theme_settings_file(settings)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".theme-settings-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------------------
@@ -113,17 +151,24 @@ class BlockSupport(BaseModel):
 
     def check(self, fields: dict) -> None:
         blocks = (fields or {}).get("blocks")
-        if not blocks:
-            return
-        if isinstance(blocks, list):
-            for index, block in enumerate(blocks):
-                kind = block.get("type") if isinstance(block, dict) else None
-                if not kind or kind not in self.pageBlocks:
-                    raise HTTPException(
-                        409, f"Theme '{self.theme}' cannot display blocks.{index} ({kind})"
-                    )
-        else:
-            raise HTTPException(409, "Expected a list of page blocks")
+        if blocks:
+            self._check_blocks(blocks, "blocks", 0)
+
+    def _check_blocks(self, blocks: object, path: str, depth: int) -> None:
+        if not isinstance(blocks, list) or not blocks:
+            raise HTTPException(409, f"Expected a non-empty list of page blocks at {path}")
+        for index, block in enumerate(blocks):
+            kind = block.get("type") if isinstance(block, dict) else None
+            location = f"{path}.{index}"
+            if (
+                not isinstance(kind, str)
+                or kind not in self.pageBlocks
+                or (depth and kind not in CONTAINER_BLOCKS)
+                or (kind == "container" and depth >= MAX_CONTAINER_DEPTH)
+            ):
+                raise HTTPException(409, f"Theme '{self.theme}' cannot display {location} ({kind})")
+            if kind == "container":
+                self._check_blocks(block.get("blocks"), location + ".blocks", depth + 1)
 
 
 def block_support(name: str, manifest: dict | None) -> BlockSupport:

@@ -4,7 +4,7 @@
   "description": "Каталог услуг со страницами специалистов",
   "reservedSlugs": ["admin", "api", "uploads", "services", "specialists"],
   "locales": ["ru", "en", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],
-  "pageBlocks": ["hero", "service_grid"],
+  "pageBlocks": ["hero", "service_grid", "stats", "faq", "quote", "steps", "pricing", "container"],
   "settings": {
     "siteName": {
       "default": "Форма"

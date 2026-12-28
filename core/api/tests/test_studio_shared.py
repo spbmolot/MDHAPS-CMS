@@ -72,7 +72,11 @@ def test_layout_is_retained_in_history_but_not_translation_queue(builder):  # no
     })
     assert translated.status_code == 201
     blocks = deepcopy(source)
-    blocks[0]["_design"] = {"padX": 25}
+    blocks[0]["_design"] = {
+        "padX": 25,
+        "tablet": {"hidden": True},
+        "mobile": {"hidden": False, "columns": 1},
+    }
     assert client.put(path, headers=h, json={"fields": {"blocks": blocks}}).is_success
     assert list(version_differences(source, blocks, []))
     assert matrix(client, h, locale="ru")["counts"]["draft"] == 1

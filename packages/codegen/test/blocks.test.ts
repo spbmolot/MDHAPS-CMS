@@ -82,6 +82,9 @@ describe('composite fields', () => {
           `
       declare const page: TypedContent<'page'>;
       for (const section of page.fields.sections) {
+        section._design = { padX: 18, tablet: { columns: 2 }, mobile: { hidden: false } };
+        // @ts-expect-error breakpoints cannot be nested
+        section._design = { tablet: { mobile: { padX: 0 } } };
         if (section.type === 'hero') {
           const title: string = section.title;
           const mode: 'tab' | 'window' | undefined = section.link['open-in'];

@@ -2,7 +2,9 @@
 import argparse
 import json
 import os
+from collections.abc import Iterable, Iterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fastapi import HTTPException
@@ -19,19 +21,21 @@ from app.services.publication import (
     validate_fields_or_422,
     validate_section,
 )
-from app.services.themes import block_support
+from app.services.themes import BlockSupport, block_support
 
 PORTABLE = {"siteName", "siteDescription", "language", "timezone", "postsPerPage"}
+Record = dict[str, Any]
+Schemas = dict[str, Record]
 
 
-def request(client, method, path, data=None):
+def request(client: httpx.Client, method: str, path: str, data: object = None) -> Any:
     response = client.request(method, "/api/" + path, json=data)
     if not response.is_success:
         raise ValueError(f"{method} {path}: {response.status_code} {response.text[:500]}")
     return response.json()
 
 
-def export_site(client):
+def export_site(client: httpx.Client) -> Record:
     settings = request(client, "GET", "admin/settings")
     presentation = request(client, "GET", "settings/theme")
     types = request(client, "GET", "content-types/export")
@@ -49,14 +53,14 @@ def export_site(client):
     }
 
 
-def _same_json(left, right):
+def _same_json(left: object, right: object) -> bool:
     # Equality of dicts alone would accept a changed boolean as 0 or 1.
     return json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(
         right, sort_keys=True, allow_nan=False
     )
 
 
-def _schema(name, raw):
+def _schema(name: str, raw: Record) -> Record:
     definition = validate_type_definition(name, raw)
     return {
         "label": definition.label,
@@ -66,7 +70,15 @@ def _schema(name, raw):
     }
 
 
-def _plan_types(client, definitions):
+def _page_variants(blocks: Record) -> Iterator[str]:
+    for variant in blocks.get("block_types") or []:
+        yield variant["name"]
+        if variant["name"] == "container":
+            nested = next(f for f in variant["children"] if f["name"] == "blocks")
+            yield from _page_variants(nested)
+
+
+def _plan_types(client: httpx.Client, definitions: Schemas) -> tuple[Schemas, Schemas]:
     stored = request(client, "GET", "content-types/export")
     types = {}
     schemas = {}
@@ -84,8 +96,15 @@ def _plan_types(client, definitions):
     return schemas, types if changed else {}
 
 
-def _plan_entries(client, content, schemas, theme, resume):
-    entries, seen = [], set()
+def _plan_entries(
+    client: httpx.Client,
+    content: Iterable[Record],
+    schemas: Schemas,
+    theme: BlockSupport,
+    resume: bool,
+) -> tuple[list[ContentCreate], int]:
+    entries: list[ContentCreate] = []
+    seen: set[str] = set()
     matched = 0
     for raw in content:
         entry = ContentCreate.model_validate(raw)
@@ -96,7 +115,9 @@ def _plan_entries(client, content, schemas, theme, resume):
         if path in seen:
             raise ValueError(f"Cannot create {path}: duplicate entry in input")
         seen.add(path)
-        publish_at, unpublish_at = release_schedule(entry.status, entry.publish_at, entry.unpublish_at)
+        publish_at, unpublish_at = release_schedule(
+            entry.status, entry.publish_at, entry.unpublish_at
+        )
         fields = validate_fields_or_422(schemas[kind], entry.fields)
         if kind == "page" and requires_release(entry.status, publish_at):
             theme.check_page(entry.slug, fields)
@@ -123,7 +144,14 @@ def _plan_entries(client, content, schemas, theme, resume):
     return entries, matched
 
 
-def import_site(client, profile, *, apply=False, content=(), resume=False):
+def import_site(
+    client: httpx.Client,
+    profile: Record,
+    *,
+    apply: bool = False,
+    content: Iterable[Record] = (),
+    resume: bool = False,
+) -> Record:
     if profile["version"] != 1 or set(profile["settings"]) - PORTABLE:
         raise ValueError("Unsupported profile version or non-portable settings")
     # Older APIs ignore unknown query flags on PUT /themes/active. Probe the
@@ -138,13 +166,13 @@ def import_site(client, profile, *, apply=False, content=(), resume=False):
     current = request(client, "GET", "admin/settings")
     settings = SiteSettings.model_validate({**current, **profile["settings"]}).model_dump()
     presentation = ThemeSettingsUpdate.model_validate(profile["presentation"]).model_dump(
-        exclude_none=True
+        exclude_none=True, exclude_unset=True
     )
     schemas, types = _plan_types(client, profile["types"])
     schema = section_schema_from_definition(schemas.get("page"))
     if schema:
         blocks = schema["fields"][0]
-        missing = {b["name"] for b in blocks.get("block_types") or []} - set(support.pageBlocks)
+        missing = set(_page_variants(blocks)) - set(support.pageBlocks)
         if missing:
             raise ValueError(f"Unsupported page blocks: {sorted(missing)}")
     sections = []
@@ -168,7 +196,7 @@ def import_site(client, profile, *, apply=False, content=(), resume=False):
         if missing:
             raise ValueError(f"Missing import permissions: {sorted(missing)}")
 
-    changes = []
+    changes: list[tuple[str, str, Record]] = []
     if types:
         changes.append(("POST", "content-types/import", types))
     switching = themes["active"] != theme["name"]
@@ -176,6 +204,12 @@ def import_site(client, profile, *, apply=False, content=(), resume=False):
         changes.append(("PUT", "themes/active", theme))
     displayed = request(client, "GET", "settings/theme")
     if switching or any(displayed.get(k) != v for k, v in presentation.items()):
+        if "globalStyles" in presentation:
+            if "globalStyles" not in displayed:
+                raise ValueError("Target API does not support global styles")
+            presentation["expectedTheme"] = theme["name"]
+            if not switching:
+                presentation["expectedGlobalStyles"] = displayed["globalStyles"]
         changes.append(("PUT", "settings/theme", presentation))
     if settings != current:
         changes.append(("POST", "admin/settings", settings))
@@ -185,7 +219,11 @@ def import_site(client, profile, *, apply=False, content=(), resume=False):
         raise ValueError("Cannot resume: site profile differs from the imported profile")
     changes.extend(("POST", "sections", section) for section in sections)
     changes.extend(
-        ("POST", f"content/{entry.content_type_id}", entry.model_dump(mode="json", exclude_none=True))
+        (
+            "POST",
+            f"content/{entry.content_type_id}",
+            entry.model_dump(mode="json", exclude_none=True),
+        )
         for entry in entries
     )
     if apply:
@@ -201,7 +239,7 @@ def import_site(client, profile, *, apply=False, content=(), resume=False):
     }
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["export", "import"])
     parser.add_argument("file", type=Path)

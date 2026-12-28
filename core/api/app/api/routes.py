@@ -27,6 +27,7 @@ from app.api import (
     search,
     sections,
     site_audit,
+    site_templates,
     themes,
     translation_center,
     versions,
@@ -66,6 +67,7 @@ api_router.include_router(audit.router, prefix="/audit-log", tags=["Audit Log"])
 api_router.include_router(versions.router, prefix="/content", tags=["Versions"])
 
 # Include content routes
+api_router.include_router(site_templates.router, prefix="/content", tags=["Content"])
 api_router.include_router(content.router, prefix="/content", tags=["Content"])
 api_router.include_router(comments.router, prefix="/comments", tags=["Comments"])
 

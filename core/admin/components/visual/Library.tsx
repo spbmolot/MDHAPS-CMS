@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Plus, Save, Search, Trash2, X } from 'lucide-react';
 import SectionLibrary from '@/components/SectionLibrary';
 import { btnSmDanger, btnSmSecondary, inputSmClass } from '@/components/ui';
 import { useAccess } from '@/lib/access';
@@ -11,7 +11,18 @@ import { isObject, type FieldValues } from '@/lib/fieldValues';
 import { isSupportedLocale, useI18n } from '@/lib/i18n';
 
 import { libraryLabels } from './LibraryLabels';
-import { compatible, readTemplates, starterTemplates, type PageTemplate } from './LibraryTemplates';
+import LibraryPreview from './LibraryPreview';
+import LibraryKitPicker from './LibraryKitPicker';
+import type { GlobalStyles } from '../../../../packages/visual/global';
+import {
+  compatible,
+  containsTemplate,
+  readTemplates,
+  sectionIds,
+  starterTemplates,
+  typeTitle,
+  type PageTemplate,
+} from './LibraryTemplates';
 
 type Props = {
   field: FieldDefinition;
@@ -22,42 +33,11 @@ type Props = {
   title: string;
   locale?: string;
   supported?: string[];
+  root?: boolean;
+  onStylePreview?: (styles: GlobalStyles) => void;
 };
 
-function Composition({ blocks }: { blocks: FieldValues[] }) {
-  return (
-    <span
-      aria-hidden
-      className="flex h-12 w-[68px] shrink-0 flex-col justify-center gap-1 rounded-md border border-border bg-surface-muted p-1.5"
-    >
-      {blocks.slice(0, 3).map((block, i) => {
-        const columns = ['features', 'gallery', 'service_grid'].includes(String(block.type));
-        return (
-          <span key={i} className="flex min-h-0 flex-1 items-stretch gap-1">
-            {columns ? (
-              <>
-                <span className="flex-1 rounded-sm bg-primary/30" />
-                <span className="flex-1 rounded-sm bg-primary/45" />
-                <span className="flex-1 rounded-sm bg-primary/65" />
-              </>
-            ) : (
-              <>
-                <span className="flex flex-1 flex-col justify-center gap-0.5">
-                  <span className="h-0.5 w-2/3 rounded bg-foreground/60" />
-                  <span className="h-0.5 rounded bg-foreground/20" />
-                </span>
-                {block.type === 'hero' && <span className="w-5 rounded-sm bg-primary/50" />}
-                {block.type === 'cta' && (
-                  <span className="h-1.5 w-4 self-center rounded-sm bg-primary" />
-                )}
-              </>
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
+const categories = ['all', 'pages', 'sections', 'saved'] as const;
 
 export default function Library(props: Props) {
   const { account } = useAccess();
@@ -77,11 +57,17 @@ function LibraryPanel({
   title,
   locale,
   supported,
+  root = false,
+  onStylePreview,
   storageKey,
 }: Props & { storageKey: string }) {
   const { t, locale: ui } = useI18n();
   const { can } = useAccess();
   const labels = libraryLabels[ui];
+  const copy = labels.catalog;
+  const [category, setCategory] = useState<(typeof categories)[number]>('all');
+  const [query, setQuery] = useState('');
+  const search = useRef<HTMLInputElement>(null);
   const language = locale && isSupportedLocale(locale) ? locale : ui;
   const [services, setServices] = useState<string[]>([]);
   const [templates, setTemplates] = useState<PageTemplate[]>([]);
@@ -142,6 +128,7 @@ function LibraryPanel({
 
   function save() {
     if (!name.trim() || !currentValid) return;
+    setQuery('');
     persist((current) => {
       // Never overwrite another named layout, including one saved in another tab.
       let label = name.trim();
@@ -153,17 +140,17 @@ function LibraryPanel({
     });
   }
 
-  const { pages, sections } = starterTemplates(
-    field,
-    theme,
-    libraryLabels[language],
-    services.slice(0, serviceLimit)
+  const { pages, sections } = useMemo(
+    () => starterTemplates(field, theme, libraryLabels[language], services.slice(0, serviceLimit)),
+    [field, theme, language, services, serviceLimit]
   );
   function tile(item: PageTemplate, id: string, localIndex?: number) {
     const local = localIndex !== undefined;
     const fits = field.maxItems == null || item.blocks.length + blocks.length <= field.maxItems;
     const ok = compatible(field, item.blocks, supported);
-    if (!ok && !local) return null;
+    if ((!ok && !local) || !containsTemplate(item, query, field, labels, libraryLabels[language]))
+      return null;
+    const section = id.startsWith('section-');
     return (
       <div key={id} className="flex min-w-0 items-center gap-1">
         <button
@@ -171,9 +158,9 @@ function LibraryPanel({
           disabled={!ok || !fits}
           onClick={() => onInsert(structuredClone(item.blocks))}
           data-testid={'visual-template-' + id}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface p-2 text-start hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex min-w-0 flex-1 scroll-mt-32 items-center gap-2.5 rounded-xl border border-border bg-surface p-2 text-start hover:border-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Composition blocks={item.blocks} />
+          <LibraryPreview blocks={item.blocks} />
           <span className="min-w-0 flex-1">
             <bdi
               lang={local ? undefined : language}
@@ -182,11 +169,18 @@ function LibraryPanel({
               {item.name}
             </bdi>
             <span className="block text-xs text-muted">
-              {!ok
-                ? labels.mismatch
-                : !fits
-                  ? labels.limit
-                  : t('library.insert') + ' · ' + item.blocks.length}
+              {!ok ? (
+                labels.mismatch
+              ) : !fits ? (
+                labels.limit
+              ) : section ? (
+                <>
+                  <span className="sr-only">{t('library.insert')} </span>
+                  {typeTitle(field, String(item.blocks[0].type), labels)}
+                </>
+              ) : (
+                t('library.insert') + ' · ' + item.blocks.length.toLocaleString(ui)
+              )}
             </span>
           </span>
           <Plus aria-hidden size={16} className="shrink-0 text-primary" />
@@ -209,66 +203,164 @@ function LibraryPanel({
     );
   }
 
-  const choices = (items: PageTemplate[], heading: string, page: boolean) => {
-    const options = items.map((item, index) =>
-      tile(item, page ? 'page-' + index : 'section-' + item.blocks[0].type)
-    );
-    return (
-      options.some(Boolean) && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold">{heading}</h3>
-          {options}
-        </div>
-      )
-    );
-  };
+  const sectionKeys = sectionIds(sections);
+  const include = (group: string) => category === 'all' || category === group;
+  const pageTiles = include('pages')
+    ? pages.map((item, i) => tile(item, 'page-' + i)).filter(Boolean)
+    : [];
+  const sectionTiles = include('sections')
+    ? sections.map((item, i) => tile(item, sectionKeys[i])).filter(Boolean)
+    : [];
+  const savedTiles = include('saved')
+    ? templates.map((item, i) => tile(item, 'local-' + i, i)).filter(Boolean)
+    : [];
+  const count = pageTiles.length + sectionTiles.length + savedTiles.length;
+  const showEmpty = !count && (!!query.trim() || category === 'pages' || category === 'sections');
+  const heading = (label: string, n: number) => (
+    <h3 className="flex items-center gap-2 text-sm font-semibold">
+      {label}
+      <span className="rounded-md bg-surface-muted px-1.5 py-0.5 text-xs font-medium text-muted">
+        {n.toLocaleString(ui)}
+      </span>
+    </h3>
+  );
 
   return (
     <div className="min-w-0 space-y-4" data-testid="visual-templates">
-      {selected && <p className="text-xs leading-5 text-muted">{labels.insert}</p>}
-      {choices(pages, labels.pages, true)}
-      {choices(sections, labels.sections, false)}
-      <div className="space-y-2 border-t border-border pt-4">
-        <h3 className="text-sm font-semibold">{labels.mine}</h3>
-        <p className="text-xs leading-5 text-muted">{labels.local}</p>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="sticky top-0 z-10 space-y-2 border-b border-border bg-surface pb-3 pt-1">
+        <div className="relative">
+          <Search
+            size={15}
+            aria-hidden
+            className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-muted"
+          />
           <input
-            type="text"
-            data-testid="visual-template-name"
-            className={inputSmClass + ' min-w-0 flex-1 basis-28'}
+            ref={search}
+            type="search"
+            data-testid="visual-template-search"
+            className={inputSmClass + ' !px-8 [&::-webkit-search-cancel-button]:appearance-none'}
+            placeholder={copy.search}
+            aria-label={copy.search}
+            value={query}
             maxLength={100}
-            aria-label={labels.name}
-            placeholder={labels.name}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              if (e.key === 'Escape' && query && !e.nativeEvent.isComposing) {
                 e.preventDefault();
-                save();
+                setQuery('');
               }
             }}
           />
-          <button
-            type="button"
-            data-testid="visual-template-save"
-            className={btnSmSecondary}
-            disabled={!name.trim() || !currentValid}
-            onClick={save}
-          >
-            <Save size={15} aria-hidden />
-            {t('common.save')}
-          </button>
+          {!!query && (
+            <button
+              type="button"
+              aria-label={copy.clear}
+              className="absolute end-1 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-lg text-muted hover:bg-surface-muted hover:text-foreground"
+              onClick={() => {
+                setQuery('');
+                search.current?.focus();
+              }}
+            >
+              <X size={15} aria-hidden />
+            </button>
+          )}
         </div>
-        {!!blocks.length && !currentValid && (
-          <p className="text-xs text-warning">{labels.mismatch}</p>
-        )}
-        {error && (
-          <p className="text-sm text-danger" role="alert">
-            {labels.unavailable}
-          </p>
-        )}
-        {templates.map((item, i) => tile(item, 'local-' + i, i))}
+        <div
+          role="group"
+          aria-label={copy.search}
+          className="flex flex-wrap gap-1 rounded-xl bg-surface-muted p-1"
+        >
+          {categories.map((key, i) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={category === key}
+              data-testid={'visual-template-filter-' + key}
+              onClick={() => setCategory(key)}
+              className={
+                'grow whitespace-nowrap rounded-lg px-1.5 py-1.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring ' +
+                (category === key
+                  ? 'bg-surface text-primary shadow-sm'
+                  : 'text-muted hover:text-foreground')
+              }
+            >
+              {copy.filters[i]}
+            </button>
+          ))}
+        </div>
+        <div role="status" className={showEmpty ? 'text-xs text-muted' : 'sr-only'}>
+          {showEmpty ? copy.empty : count ? copy.search + ' · ' + count.toLocaleString(ui) : null}
+        </div>
       </div>
+      {root && (
+        <div hidden={!include('pages') || !!query.trim()}>
+          <LibraryKitPicker
+            key={language}
+            field={field}
+            language={language}
+            supported={supported}
+            length={blocks.length}
+            onInsert={onInsert}
+            onStylePreview={onStylePreview}
+          />
+        </div>
+      )}
+      {selected && <p className="text-xs leading-5 text-muted">{labels.insert}</p>}
+      {pageTiles.length > 0 && (
+        <div className="space-y-2">
+          {heading(labels.pages, pageTiles.length)}
+          {pageTiles}
+        </div>
+      )}
+      {sectionTiles.length > 0 && (
+        <div className="space-y-2">
+          {heading(labels.sections, sectionTiles.length)}
+          {sectionTiles}
+        </div>
+      )}
+      {include('saved') && (
+        <div className="space-y-2 border-t border-border pt-4">
+          {heading(labels.mine, savedTiles.length)}
+          <p className="text-xs leading-5 text-muted">{labels.local}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              data-testid="visual-template-name"
+              className={inputSmClass + ' min-w-0 flex-1 basis-28'}
+              maxLength={100}
+              aria-label={labels.name}
+              placeholder={labels.name}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  save();
+                }
+              }}
+            />
+            <button
+              type="button"
+              data-testid="visual-template-save"
+              className={btnSmSecondary}
+              disabled={!name.trim() || !currentValid}
+              onClick={save}
+            >
+              <Save size={15} aria-hidden />
+              {t('common.save')}
+            </button>
+          </div>
+          {!!blocks.length && !currentValid && (
+            <p className="text-xs text-warning">{labels.mismatch}</p>
+          )}
+          {error && (
+            <p className="text-sm text-danger" role="alert">
+              {labels.unavailable}
+            </p>
+          )}
+          {savedTiles}
+        </div>
+      )}
       {can('content:read') && (
         <SectionLibrary
           items={selected ? blocks : []}

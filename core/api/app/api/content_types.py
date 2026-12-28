@@ -26,6 +26,7 @@ from app.services.content_types import (
     row_to_dict,
     stored_fields,
     upsert_type_definitions,
+    validate_page_containers,
     validate_type_definition,
 )
 from app.services.plugins import active_plugins
@@ -321,6 +322,11 @@ async def update_content_type(
     before = overlay(stored, plugins)
     row = editable_row(rows, before, name, expected_updated_at)
     before_audit = stored[name]
+    if name == "page" and data.fields is not None:
+        try:
+            validate_page_containers(data.fields)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     if dry_run or data.fields is not None:
         proposed = dict(stored)
         if data.fields is not None:

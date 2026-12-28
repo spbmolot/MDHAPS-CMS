@@ -13,6 +13,7 @@ export interface LinkItem {
 }
 
 export interface ThemeSettings {
+  globalStyles?: unknown;
   theme: string;
   siteName: string | null;
   footerText: string | null;
@@ -49,6 +50,7 @@ export async function getThemeSettings(): Promise<ThemeSettings> {
     return {
       theme: typeof data.theme === 'string' ? data.theme : 'default',
       siteName: typeof data.siteName === 'string' ? data.siteName : null,
+      globalStyles: data.globalStyles,
       footerText: typeof data.footerText === 'string' ? data.footerText : null,
       socialLinks: Array.isArray(data.socialLinks) ? data.socialLinks : [],
       menus: data.menus && typeof data.menus === 'object' ? data.menus : {},

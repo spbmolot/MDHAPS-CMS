@@ -58,6 +58,7 @@ No ambiente de desenvolvimento, abra `/docs` para conferir o corpo das solicita�
 | `GET` | `/api/content-types/{name}` | `—` |
 | `PUT` | `/api/content-types/{name}` | `dry_run, expected_updated_at` |
 | `GET` | `/api/content-types/{name}/dependencies` | `—` |
+| `POST` | `/api/content/page/batch-drafts` | `—` |
 | `GET` | `/api/content/post/{slug}/navigation` | `locale` |
 | `GET` | `/api/content/{content_type}` | `page, limit, status, tag, locale` |
 | `POST` | `/api/content/{content_type}` | `—` |

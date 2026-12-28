@@ -1,6 +1,9 @@
+import { libraryCopy } from './LibraryCopy';
 import type { LocaleCode } from '@/lib/i18n';
 
 const en = {
+  catalog: libraryCopy.en,
+  language: 'en',
   pages: 'Page layouts',
   sections: 'Sections',
   mine: 'My pages',
@@ -27,6 +30,8 @@ const en = {
 export const libraryLabels: Record<LocaleCode, typeof en> = {
   en,
   ru: {
+    catalog: libraryCopy.ru,
+    language: 'ru',
     pages: 'Шаблоны страниц',
     sections: 'Готовые секции',
     mine: 'Мои страницы',
@@ -50,6 +55,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'Читать журнал',
   },
   zh: {
+    catalog: libraryCopy.zh,
+    language: 'zh',
     pages: '页面模板',
     sections: '预设区块',
     mine: '我的页面',
@@ -73,6 +80,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: '阅读手记',
   },
   es: {
+    catalog: libraryCopy.es,
+    language: 'es',
     pages: 'Plantillas de página',
     sections: 'Secciones prediseñadas',
     mine: 'Mis páginas',
@@ -96,6 +105,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'Leer el diario',
   },
   fr: {
+    catalog: libraryCopy.fr,
+    language: 'fr',
     pages: 'Modèles de page',
     sections: 'Sections prêtes à insérer',
     mine: 'Mes pages',
@@ -120,6 +131,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'Lire le journal',
   },
   de: {
+    catalog: libraryCopy.de,
+    language: 'de',
     pages: 'Seitenvorlagen',
     sections: 'Fertige Abschnitte',
     mine: 'Meine Seiten',
@@ -143,6 +156,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'Journal lesen',
   },
   pt: {
+    catalog: libraryCopy.pt,
+    language: 'pt',
     pages: 'Modelos de página',
     sections: 'Seções prontas',
     mine: 'Minhas páginas',
@@ -166,6 +181,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'Ler o diário',
   },
   ja: {
+    catalog: libraryCopy.ja,
+    language: 'ja',
     pages: 'ページテンプレート',
     sections: 'セクション',
     mine: 'マイページ',
@@ -189,6 +206,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: '日誌を読む',
   },
   ar: {
+    catalog: libraryCopy.ar,
+    language: 'ar',
     pages: 'قوالب الصفحات',
     sections: 'أقسام جاهزة',
     mine: 'صفحاتي',
@@ -212,6 +231,8 @@ export const libraryLabels: Record<LocaleCode, typeof en> = {
     read: 'اقرأ اليوميات',
   },
   hi: {
+    catalog: libraryCopy.hi,
+    language: 'hi',
     pages: 'पेज टेम्पलेट',
     sections: 'तैयार अनुभाग',
     mine: 'मेरे पेज',

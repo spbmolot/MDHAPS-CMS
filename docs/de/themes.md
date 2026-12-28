@@ -4,10 +4,12 @@
 
 Ein Theme besteht aus einer Next.js-Anwendung und einem Manifest `theme.json`. Der Websiteprozess liefert Seiten aus. Die API prüft Funktionen anhand des aktiven Manifests. Die Theme-Auswahl im Adminbereich ändert die Konfiguration. Stellen Sie das passende Frontend separat bereit und leiten Sie den Verkehr dorthin. Der Standardinstaller startet das Standard-Theme.
 
-| Theme   | Ort              | Lokaler Port | Seitenblöcke                                 |
-| ------- | ---------------- | ------------ | -------------------------------------------- |
-| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`                       |
+| Theme   | Ort              | Lokaler Port | Seitenblöcke                                                                                           |
+| ------- | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`, `cta` |
+| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`                       |
+
+Ein `container` enthält 1–12 Abschnitte in der Liste `blocks`. Eine weitere Ebene von Containern ist möglich. `hero` und `service_grid` bleiben auf der obersten Ebene. Für Übersetzungen gelten dieselben Regeln.
 
 Default enthält Blog, Inhaltsseiten und Suche. Studio bietet einen Leistungskatalog mit Fachprofilen und Beratungen. Beide unterstützen zehn Oberflächensprachen. Wörterbücher liefern die Beschriftungen, das CMS die übersetzten Inhalte. Prüfen Sie den [Übersetzungsablauf](translations.md), wenn die Oberfläche die Sprache wechselt, ein Artikel jedoch im Original bleibt.
 

@@ -478,7 +478,9 @@ export const pt: Dictionary = {
     addVariant: 'Adicionar tipo de bloco',
     preset: 'Adicionar blocos à página',
     presetHint:
-      'Comece com capa, vantagens, texto, galeria e chamada à ação. Ao salvar, o texto principal será opcional.',
+      'Adicione onze secções, incluindo contêineres, indicadores, perguntas, citações, etapas e preços. Ao guardar, o texto principal passa a ser opcional.',
+    extendPreset: 'Adicionar secções em falta',
+    extendPresetHint: 'As secções e os campos existentes permanecem inalterados.',
     newTitle: 'Novo tipo de conteúdo',
     editTitle: 'Editar {label}',
     newSubtitle: 'Criar um novo tipo de conteúdo',

@@ -482,7 +482,9 @@ export const en = {
     addVariant: 'Add block type',
     preset: 'Add page blocks',
     presetHint:
-      'Start with a hero, features, rich text, gallery and call to action. Saving this preset makes the main text optional.',
+      'Add eleven sections, including containers, key figures, questions, quotes, steps and pricing. Saving makes the main text optional.',
+    extendPreset: 'Add missing sections',
+    extendPresetHint: 'The existing sections and fields will remain unchanged.',
     newTitle: 'New Content Type',
     editTitle: 'Edit {label}',
     newSubtitle: 'Create a new content type',

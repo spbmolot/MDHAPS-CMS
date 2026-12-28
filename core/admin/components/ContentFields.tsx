@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { FieldDefinition } from '@/lib/contentTypes';
+import { pageBlockLabels } from '@/lib/pageBlockLabels';
 import type { BuilderRun } from '@/lib/builderPilot';
 import {
   defaultValues,
@@ -80,7 +81,7 @@ export function PageBlocksLink() {
 
 /** Form inputs for a content type's fields, rendered from its schema. */
 export default function ContentFields({
-  fields,
+  fields: schemaFields,
   values,
   onChange,
   errors = {},
@@ -93,6 +94,11 @@ export default function ContentFields({
 }: ContentFieldsProps) {
   const readOnly = useContext(ContentReadOnly);
   const { locale } = useI18n();
+  const fields = useMemo(
+    () =>
+      page && !prefix ? schemaFields.map((field) => pageBlockLabels(field, locale)) : schemaFields,
+    [schemaFields, page, prefix, locale]
+  );
   const [visual, setVisual] = useState(startVisual && !readOnly);
   const [generation, setGeneration] = useState(0);
   const blocks =

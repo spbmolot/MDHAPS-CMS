@@ -4,6 +4,7 @@ import asyncio
 import json
 from contextlib import nullcontext
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,8 +13,9 @@ from app.services import search_indexer
 EXAMPLES = Path(__file__).resolve().parents[3] / "examples" / "page-builder"
 
 
-def example(name):
-    return json.loads((EXAMPLES / f"{name}.json").read_text(encoding="utf-8"))
+def example(name: str) -> dict[str, Any]:
+    data: dict[str, Any] = json.loads((EXAMPLES / f"{name}.json").read_text(encoding="utf-8"))
+    return data
 
 
 @pytest.fixture

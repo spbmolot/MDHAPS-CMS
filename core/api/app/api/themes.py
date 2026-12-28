@@ -9,22 +9,22 @@ public: the theme site itself reads it to render the header/footer.
 
 from typing import Any, Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.core.revalidation import revalidate_all
 from app.db.session import get_session
-from app.schemas.site_profile import LinkItem, ThemeSettingsUpdate
+from app.schemas.site_profile import GlobalStyles, LinkItem, ThemeSettingsUpdate
 from app.security.auth import TokenData, require_permission
 from app.services.themes import (
     BlockSupport,
     block_support,
     check_site,
+    edit_theme_settings,
     get_active_manifest,
     load_theme_settings,
-    save_theme_settings,
     scan_themes,
     verify_runtime,
 )
@@ -66,11 +66,31 @@ class ThemeSettingsResponse(BaseModel):
     footerText: Optional[str]
     socialLinks: list[LinkItem]
     menus: dict[str, list[LinkItem]]
+    globalStyles: GlobalStyles
+
+
+class ThemeSettingsPatch(ThemeSettingsUpdate):
+    """Optional compare-and-set fields are transport metadata, never part of a site profile."""
+
+    expectedTheme: str | None = Field(None, min_length=1, max_length=200)
+    expectedGlobalStyles: GlobalStyles | None = None
+
+
+_global_styles: TypeAdapter[GlobalStyles] = TypeAdapter(GlobalStyles)
+
+
+def public_styles(stored: dict[str, Any]) -> GlobalStyles:
+    """A manually edited file must not leak arbitrary style properties into the renderer."""
+    try:
+        return _global_styles.validate_python(stored["stylesByTheme"].get(stored["active"], {}))
+    except ValidationError:
+        return {}
 
 
 # ---------------------------------------------------------------------------
 # Defaults from the theme manifest
 # ---------------------------------------------------------------------------
+
 
 def manifest_defaults(manifest: Optional[dict[str, Any]]) -> dict[str, Any]:
     """Extract the default settings declared in theme.json, if any."""
@@ -84,9 +104,9 @@ def manifest_defaults(manifest: Optional[dict[str, Any]]) -> dict[str, Any]:
     return defaults
 
 
-def resolve_settings(settings: Settings) -> ThemeSettingsResponse:
-    stored = load_theme_settings(settings)
-    active, manifest = get_active_manifest(settings)
+def resolve_settings(settings: Settings, stored: dict[str, Any]) -> ThemeSettingsResponse:
+    active = stored["active"]
+    manifest = scan_themes(settings).get(active)
     defaults = manifest_defaults(manifest)
     overrides = stored["overrides"]
 
@@ -103,12 +123,14 @@ def resolve_settings(settings: Settings) -> ThemeSettingsResponse:
         footerText=pick("footerText", None),
         socialLinks=pick("socialLinks", []) or [],
         menus=menus_override if isinstance(menus_override, dict) else {},
+        globalStyles=public_styles(stored),
     )
 
 
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+
 
 @router.get("/themes", response_model=ThemeListResponse)
 async def list_themes(
@@ -154,15 +176,15 @@ async def set_active_theme(
     await verify_runtime(settings, support)
     if dry_run:
         return await list_themes(settings=settings, current_user=current_user)
-    stored = load_theme_settings(settings)
-    stored["active"] = data.name
-    save_theme_settings(settings, stored)
+    with edit_theme_settings(settings) as stored:
+        stored["active"] = data.name
     background.add_task(revalidate_all)
     return await list_themes(settings=settings, current_user=current_user)
 
 
 @router.get("/settings/theme", response_model=ThemeSettingsResponse)
 async def get_theme_settings(
+    response: Response,
     settings: Settings = Depends(get_settings),
 ) -> ThemeSettingsResponse:
     """Public: the resolved theme settings the site should render with.
@@ -170,35 +192,40 @@ async def get_theme_settings(
     Values are the admin's overrides where set, else the theme.json defaults.
     Only presentation data (site name, menus, footer) — safe to expose.
     """
-    return resolve_settings(settings)
+    response.headers["Cache-Control"] = "no-cache"
+    return resolve_settings(settings, load_theme_settings(settings))
 
 
 @router.put("/settings/theme", response_model=ThemeSettingsResponse)
 async def update_theme_settings(
-    data: ThemeSettingsUpdate,
+    data: ThemeSettingsPatch,
     background: BackgroundTasks,
     settings: Settings = Depends(get_settings),
-    current_user: TokenData = Depends(require_permission("themes:manage")),
+    current_user: TokenData = Depends(require_permission("themes:manage", "settings:manage")),
 ) -> ThemeSettingsResponse:
     """Merge-update the theme settings overrides. Admin only.
 
     Partial: a PUT with only siteName does not touch menus or socialLinks.
     """
-    stored = load_theme_settings(settings)
-    overrides = stored["overrides"]
-    for key in ("siteName", "footerText", "socialLinks", "menus"):
-        value = getattr(data, key)
-        if value is None:
-            continue
-        if key in ("socialLinks",):
-            overrides[key] = [item.model_dump() for item in value]
-        elif key == "menus":
-            overrides[key] = {
-                menu_id: [item.model_dump() for item in items]
-                for menu_id, items in value.items()
-            }
-        else:
-            overrides[key] = value
-    save_theme_settings(settings, stored)
+    styles_changed = "globalStyles" in data.model_fields_set
+    overrides = data.model_dump(
+        include={"siteName", "footerText", "socialLinks", "menus"}, exclude_none=True
+    )
+    if styles_changed and not current_user.can("settings:manage"):
+        raise HTTPException(403, "Insufficient permissions")
+    if (overrides or not styles_changed) and not current_user.can("themes:manage"):
+        raise HTTPException(403, "Insufficient permissions")
+    with edit_theme_settings(settings) as stored:
+        if data.expectedTheme is not None and stored["active"] != data.expectedTheme:
+            raise HTTPException(409, "active_theme_changed")
+        if (
+            data.expectedGlobalStyles is not None
+            and public_styles(stored) != data.expectedGlobalStyles
+        ):
+            raise HTTPException(409, "global_styles_changed")
+        stored["overrides"].update(overrides)
+        if styles_changed:
+            stored["stylesByTheme"][stored["active"]] = data.globalStyles
+        result = resolve_settings(settings, stored)
     background.add_task(revalidate_all)
-    return resolve_settings(settings)
+    return result

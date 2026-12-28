@@ -86,7 +86,7 @@ export default async function ContentPage({ params: route }: PageProps) {
           />
         </div>
       )}
-      <PageBlocks value={fields.blocks} standalone={standalone} />
+      <PageBlocks title={title} value={fields.blocks} standalone={standalone} />
     </article>
   );
 }

@@ -182,6 +182,7 @@ export function generateDts(types: ContentTypeResponse[], options: GenerateOptio
     return { type, interfaceName };
   });
 
+  let hasBlocks = false;
   function renderInterface(
     name: string,
     prefix: string,
@@ -196,7 +197,8 @@ export function generateDts(types: ContentTypeResponse[], options: GenerateOptio
       declaration += '  [key: string]: unknown;\n';
     }
     if (discriminator !== undefined) {
-      declaration += `  type: ${escapeStringLiteral(discriminator)};\n`;
+      hasBlocks = true;
+      declaration += `  type: ${escapeStringLiteral(discriminator)};\n  _design?: MDHAPSBlockDesign;\n`;
     }
     for (const field of fields) {
       declaration += renderField(field, (suffix, nestedFields, block) => {
@@ -261,6 +263,37 @@ export function generateDts(types: ContentTypeResponse[], options: GenerateOptio
       type.fields ?? [],
       docLines.length > 0 ? docLines : [`Fields of the \`${type.name}\` content type`]
     );
+  }
+
+  if (hasBlocks) {
+    // Generated declarations also work for consumers outside the workspace.
+    out += `export interface MDHAPSDesignSettings {
+  padX?: number;
+  padY?: number;
+  gap?: number;
+  radius?: number;
+  columns?: 1 | 2 | 3 | 4;
+  tracks?: number[];
+  artwork?: 'theme' | 'pottery' | 'product' | 'cabin';
+  span?: number;
+  vertical?: 'start' | 'center' | 'end' | 'stretch';
+  hidden?: boolean;
+  background?: string;
+  backgroundImage?: string | null;
+  color?: string;
+  font?: 'sans' | 'serif' | 'mono';
+  size?: number;
+  headingSize?: number;
+  align?: 'start' | 'center' | 'end';
+  weight?: 400 | 500 | 600 | 700 | 800;
+}
+
+export interface MDHAPSBlockDesign extends MDHAPSDesignSettings {
+  tablet?: MDHAPSDesignSettings;
+  mobile?: MDHAPSDesignSettings;
+}
+
+`;
   }
 
   out += "/** Machine name -> fields interface, e.g. TypedContent<'post'> */\n";

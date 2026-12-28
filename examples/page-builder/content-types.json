@@ -170,6 +170,798 @@
             ]
           },
           {
+            "name": "stats",
+            "label": "Key figures",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Key figures",
+                "required": true,
+                "maxItems": 12,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "title",
+                      "type": "text",
+                      "label": "Value",
+                      "required": true
+                    },
+                    {
+                      "name": "text",
+                      "type": "textarea",
+                      "label": "Label",
+                      "required": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "faq",
+            "label": "Questions and answers",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Questions and answers",
+                "required": true,
+                "maxItems": 12,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "title",
+                      "type": "text",
+                      "label": "Question",
+                      "required": true
+                    },
+                    {
+                      "name": "text",
+                      "type": "textarea",
+                      "label": "Answer",
+                      "required": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "quote",
+            "label": "Quote",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Author",
+                "required": true
+              },
+              {
+                "name": "text",
+                "type": "textarea",
+                "label": "Quote",
+                "required": true
+              }
+            ]
+          },
+          {
+            "name": "steps",
+            "label": "Steps",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Steps",
+                "required": true,
+                "maxItems": 12,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "title",
+                      "type": "text",
+                      "label": "Title",
+                      "required": true
+                    },
+                    {
+                      "name": "text",
+                      "type": "textarea",
+                      "label": "Description",
+                      "required": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "pricing",
+            "label": "Pricing",
+            "children": [
+              {
+                "name": "title",
+                "type": "text",
+                "label": "Title",
+                "required": true
+              },
+              {
+                "name": "items",
+                "type": "array",
+                "label": "Pricing",
+                "required": true,
+                "maxItems": 6,
+                "item": {
+                  "type": "object",
+                  "children": [
+                    {
+                      "name": "title",
+                      "type": "text",
+                      "label": "Plan",
+                      "required": true
+                    },
+                    {
+                      "name": "price",
+                      "type": "text",
+                      "label": "Price",
+                      "required": true
+                    },
+                    {
+                      "name": "text",
+                      "type": "textarea",
+                      "label": "Description",
+                      "required": true
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "container",
+            "label": "Container",
+            "children": [
+              {
+                "name": "blocks",
+                "label": "Page blocks",
+                "type": "blocks",
+                "required": true,
+                "maxItems": 12,
+                "block_types": [
+                  {
+                    "name": "features",
+                    "label": "Features",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title"
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Features",
+                        "required": true,
+                        "maxItems": 12,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "title",
+                              "type": "text",
+                              "label": "Title",
+                              "required": true
+                            },
+                            {
+                              "name": "text",
+                              "type": "textarea",
+                              "label": "Description"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "text",
+                    "label": "Rich text",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title"
+                      },
+                      {
+                        "name": "body",
+                        "type": "richtext",
+                        "label": "Content",
+                        "required": true
+                      }
+                    ]
+                  },
+                  {
+                    "name": "gallery",
+                    "label": "Gallery",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title"
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Images",
+                        "required": true,
+                        "maxItems": 12,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "image",
+                              "type": "image",
+                              "label": "Image",
+                              "required": true
+                            },
+                            {
+                              "name": "alt",
+                              "type": "text",
+                              "label": "Alternative text",
+                              "required": true
+                            },
+                            {
+                              "name": "caption",
+                              "type": "text",
+                              "label": "Caption"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "stats",
+                    "label": "Key figures",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title",
+                        "required": true
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Key figures",
+                        "required": true,
+                        "maxItems": 12,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "title",
+                              "type": "text",
+                              "label": "Value",
+                              "required": true
+                            },
+                            {
+                              "name": "text",
+                              "type": "textarea",
+                              "label": "Label",
+                              "required": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "faq",
+                    "label": "Questions and answers",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title",
+                        "required": true
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Questions and answers",
+                        "required": true,
+                        "maxItems": 12,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "title",
+                              "type": "text",
+                              "label": "Question",
+                              "required": true
+                            },
+                            {
+                              "name": "text",
+                              "type": "textarea",
+                              "label": "Answer",
+                              "required": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "quote",
+                    "label": "Quote",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Author",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Quote",
+                        "required": true
+                      }
+                    ]
+                  },
+                  {
+                    "name": "steps",
+                    "label": "Steps",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title",
+                        "required": true
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Steps",
+                        "required": true,
+                        "maxItems": 12,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "title",
+                              "type": "text",
+                              "label": "Title",
+                              "required": true
+                            },
+                            {
+                              "name": "text",
+                              "type": "textarea",
+                              "label": "Description",
+                              "required": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "pricing",
+                    "label": "Pricing",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title",
+                        "required": true
+                      },
+                      {
+                        "name": "items",
+                        "type": "array",
+                        "label": "Pricing",
+                        "required": true,
+                        "maxItems": 6,
+                        "item": {
+                          "type": "object",
+                          "children": [
+                            {
+                              "name": "title",
+                              "type": "text",
+                              "label": "Plan",
+                              "required": true
+                            },
+                            {
+                              "name": "price",
+                              "type": "text",
+                              "label": "Price",
+                              "required": true
+                            },
+                            {
+                              "name": "text",
+                              "type": "textarea",
+                              "label": "Description",
+                              "required": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "name": "container",
+                    "label": "Container",
+                    "children": [
+                      {
+                        "name": "blocks",
+                        "label": "Page blocks",
+                        "type": "blocks",
+                        "required": true,
+                        "maxItems": 12,
+                        "block_types": [
+                          {
+                            "name": "features",
+                            "label": "Features",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title"
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Features",
+                                "required": true,
+                                "maxItems": 12,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "title",
+                                      "type": "text",
+                                      "label": "Title",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "text",
+                                      "type": "textarea",
+                                      "label": "Description"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "text",
+                            "label": "Rich text",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title"
+                              },
+                              {
+                                "name": "body",
+                                "type": "richtext",
+                                "label": "Content",
+                                "required": true
+                              }
+                            ]
+                          },
+                          {
+                            "name": "gallery",
+                            "label": "Gallery",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title"
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Images",
+                                "required": true,
+                                "maxItems": 12,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "image",
+                                      "type": "image",
+                                      "label": "Image",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "alt",
+                                      "type": "text",
+                                      "label": "Alternative text",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "caption",
+                                      "type": "text",
+                                      "label": "Caption"
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "stats",
+                            "label": "Key figures",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title",
+                                "required": true
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Key figures",
+                                "required": true,
+                                "maxItems": 12,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "title",
+                                      "type": "text",
+                                      "label": "Value",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "text",
+                                      "type": "textarea",
+                                      "label": "Label",
+                                      "required": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "faq",
+                            "label": "Questions and answers",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title",
+                                "required": true
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Questions and answers",
+                                "required": true,
+                                "maxItems": 12,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "title",
+                                      "type": "text",
+                                      "label": "Question",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "text",
+                                      "type": "textarea",
+                                      "label": "Answer",
+                                      "required": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "quote",
+                            "label": "Quote",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Author",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Quote",
+                                "required": true
+                              }
+                            ]
+                          },
+                          {
+                            "name": "steps",
+                            "label": "Steps",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title",
+                                "required": true
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Steps",
+                                "required": true,
+                                "maxItems": 12,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "title",
+                                      "type": "text",
+                                      "label": "Title",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "text",
+                                      "type": "textarea",
+                                      "label": "Description",
+                                      "required": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "pricing",
+                            "label": "Pricing",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title",
+                                "required": true
+                              },
+                              {
+                                "name": "items",
+                                "type": "array",
+                                "label": "Pricing",
+                                "required": true,
+                                "maxItems": 6,
+                                "item": {
+                                  "type": "object",
+                                  "children": [
+                                    {
+                                      "name": "title",
+                                      "type": "text",
+                                      "label": "Plan",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "price",
+                                      "type": "text",
+                                      "label": "Price",
+                                      "required": true
+                                    },
+                                    {
+                                      "name": "text",
+                                      "type": "textarea",
+                                      "label": "Description",
+                                      "required": true
+                                    }
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "name": "cta",
+                            "label": "Call to action",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Title",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Description"
+                              },
+                              {
+                                "name": "button",
+                                "type": "object",
+                                "label": "Button",
+                                "required": true,
+                                "children": [
+                                  {
+                                    "name": "label",
+                                    "type": "text",
+                                    "label": "Button label",
+                                    "required": true
+                                  },
+                                  {
+                                    "name": "url",
+                                    "type": "text",
+                                    "label": "Link URL",
+                                    "required": true,
+                                    "placeholder": "/blog"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "name": "cta",
+                    "label": "Call to action",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Title",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Description"
+                      },
+                      {
+                        "name": "button",
+                        "type": "object",
+                        "label": "Button",
+                        "required": true,
+                        "children": [
+                          {
+                            "name": "label",
+                            "type": "text",
+                            "label": "Button label",
+                            "required": true
+                          },
+                          {
+                            "name": "url",
+                            "type": "text",
+                            "label": "Link URL",
+                            "required": true,
+                            "placeholder": "/blog"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
             "name": "cta",
             "label": "Call to action",
             "children": [

@@ -468,7 +468,10 @@ export const zh: Dictionary = {
     blockName: '区块类型',
     addVariant: '添加区块类型',
     preset: '添加页面区块',
-    presetHint: '添加首屏、特色、富文本、图库和行动号召。保存后正文将变为可选项。',
+    presetHint:
+      '添加十一种区块，包括容器、关键数据、常见问题、引言、步骤和定价方案。保存后正文将变为可选项。',
+    extendPreset: '添加缺少的区块',
+    extendPresetHint: '现有区块和字段保持不变。',
     newTitle: '新建内容类型',
     editTitle: '编辑{label}',
     newSubtitle: '创建新的内容类型',

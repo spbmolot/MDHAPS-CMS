@@ -3,7 +3,14 @@
   "globalDependencies": [
     "**/.env.*local",
     "examples/page-builder/content-types.json",
-    "packages/appearance/*"
+    "packages/appearance/*",
+    "packages/visual/*",
+    "themes/default/components/art-*.tsx",
+    "themes/default/components/common-section.*",
+    "themes/default/components/container-section.*",
+    "themes/default/components/illustration.tsx",
+    "themes/studio/public/house.svg",
+    "themes/studio/app/i18n.ts"
   ],
   "globalEnv": ["NODE_ENV"],
   "pipeline": {

@@ -482,7 +482,9 @@ export const de: Dictionary = {
     addVariant: 'Blocktyp hinzufügen',
     preset: 'Seitenblöcke hinzufügen',
     presetHint:
-      'Mit Titelbereich, Vorteilen, Text, Galerie und Handlungsaufruf starten. Nach dem Speichern ist der Haupttext optional.',
+      'Elf Abschnitte hinzufügen, darunter Container, Kennzahlen, Fragen, Zitate, Schritte und Preise. Nach dem Speichern ist der Haupttext optional.',
+    extendPreset: 'Fehlende Abschnitte hinzufügen',
+    extendPresetHint: 'Vorhandene Abschnitte und Felder bleiben unverändert.',
     newTitle: 'Neuer Inhaltstyp',
     editTitle: '{label} bearbeiten',
     newSubtitle: 'Neuen Inhaltstyp erstellen',

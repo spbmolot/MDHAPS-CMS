@@ -4,6 +4,8 @@ import json
 import sqlite3
 from datetime import UTC, datetime, timedelta
 
+from fastapi.testclient import TestClient
+
 from alembic import command
 from app.db.init_db import _alembic_config
 from app.security.permissions import PERMISSIONS, SYSTEM_ROLES, role_permissions
@@ -17,13 +19,16 @@ KEYS = "/api/api-keys"
 POST = "/api/content/post"
 
 
-def create_role(client, admin, name, grants):
+def create_role(client: TestClient, admin: dict[str, str], name: str, grants: list[str]) -> str:
     response = client.post(ROLES, headers=admin, json={"name": name, "permissions": grants})
     assert response.status_code == 200, response.text
-    return response.json()["id"]
+    role_id: str = response.json()["id"]
+    return role_id
 
 
-def as_user(client, admin, name, role_id):
+def as_user(
+    client: TestClient, admin: dict[str, str], name: str, role_id: str
+) -> tuple[str, dict[str, str]]:
     uid = add_user(client, admin, name, role_id)
     result = login(client, name)
     assert result.status_code == 200, result.text

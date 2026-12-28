@@ -138,11 +138,50 @@ def run(directory, source, target=None):
             "code": "ru", "name": "Russian", "native_name": "Русский",
         }).raise_for_status()
         fields = client.get("/api/content/page/home").raise_for_status().json()["fields"]
+        fields["title"] = "Архитектурное бюро"
         fields["blocks"][0]["title"] = "Дом у реки"
         fields["blocks"][0]["_design"] = {
-            "padX": 24, "padY": 28, "background": "#dcebe5", "color": "#173c35",
+            "artwork": "cabin", "padX": 24, "padY": 28, "background": "#dcebe5", "color": "#173c35",
             "align": "center", "font": "serif", "size": 18, "headingSize": 44, "weight": 600,
+            "tablet": {"hidden": True}, "mobile": {"hidden": False},
         }
+        fields["blocks"][1]["_design"] = {"tablet": {"hidden": True}}
+        # Exercise all shared sections on a translation while the source keeps
+        # its original, unstyled two-block layout.
+        fields["blocks"].extend([
+            {
+                "type": "service_grid", "title": "Другие услуги",
+                "services": ["interior", "site", "interior", "site"],
+                "_design": {"hidden": True, "mobile": {"hidden": False, "columns": 4, "gap": 16}},
+            },
+            {
+                "type": "stats", "title": "Бюро в цифрах",
+                "items": [
+                    {"title": "12", "text": "Лет работы"},
+                    {"title": "42", "text": "Проекта"},
+                    {"title": "8", "text": "Городов"},
+                ],
+                "_design": {
+                    "columns": 3, "gap": 36, "padX": 28, "radius": 24, "headingSize": 40,
+                    "tablet": {"columns": 2, "gap": 20, "padX": 16, "headingSize": 32},
+                    "mobile": {"columns": 1, "gap": 12, "radius": 8, "headingSize": 26},
+                },
+            },
+            {
+                "type": "steps", "title": "Как мы работаем",
+                "items": [{"title": "Встреча", "text": "Знакомимся с участком."}],
+                "_design": {"tablet": {"hidden": True}, "mobile": {"hidden": False}},
+            },
+            {
+                "type": "pricing", "title": "Тарифы",
+                "items": [{"title": "Эскиз", "price": "50 000 ₽", "text": "Два варианта."}],
+            },
+            {"type": "quote", "title": "Нина", "text": "В доме много света."},
+            {
+                "type": "faq", "title": "Вопросы и ответы",
+                "items": [{"title": "Где встречаемся?", "text": "В студии или онлайн."}],
+            },
+        ])
         client.post("/api/i18n/content/page/home/translations", headers=headers, json={
             "locale_code": "ru", "fields": fields, "status": "published",
         }).raise_for_status()
@@ -193,6 +232,81 @@ def run(directory, source, target=None):
             assert center["counts"]["missing"] == 0 and center["counts"]["published"] == 9
             repeated = seed_translations(client, headers)
             assert repeated == 0
+            # A new visible hero takes the heading when the first is hidden.
+            client.post("/api/content/page", headers=headers, json={
+                "slug": "layout-test", "status": "published",
+                "fields": {"title": "Макет", "blocks": [
+                    {"type": "hero", "title": "Дом", "text": "Описание дома",
+                     "_design": {"mobile": {"hidden": True}}},
+                    {"type": "hero", "title": "Сад", "text": "Описание сада"},
+                    {"type": "service_grid", "title": "Услуги", "services": ["house"],
+                     "_design": {"hidden": True}},
+                ]},
+            }).raise_for_status()
+            # Both the translated publication and preview must keep the source
+            # layout while rendering only translated copy, even two levels down.
+            layout = {
+                "type": "container",
+                "_design": {
+                    "tracks": [2, 1], "gap": 24, "vertical": "center",
+                    "tablet": {"tracks": [1, 1, 1], "gap": 18, "vertical": "start"},
+                    "mobile": {"tracks": [1], "gap": 12, "vertical": "stretch"},
+                },
+                "blocks": [
+                    {"type": "quote", "title": "Анна", "text": "Дом",
+                     "_design": {"tablet": {"span": 2}}},
+                    {"type": "container", "_design": {"gap": 8, "tracks": [1]}, "blocks": [
+                        {"type": "quote", "title": "Иван", "text": "Свет",
+                         "_design": {"color": "#173c35", "mobile": {"size": 19}}},
+                        {"type": "faq", "title": "Вопросы",
+                         "items": [{"title": "Когда?", "text": "Завтра."}]},
+                    ]},
+                    {"type": "quote", "title": "Ольга", "text": "Сад",
+                     "_design": {"span": 3, "mobile": {"hidden": True}}},
+                ],
+            }
+            client.post("/api/content/page", headers=headers, json={
+                "slug": "grid-test", "status": "published",
+                "fields": {"title": "Отзывы", "blocks": [layout]},
+            }).raise_for_status()
+            translated = {
+                "type": "container", "blocks": [
+                    {"type": "quote", "title": "Anna", "text": "House"},
+                    {"type": "container", "blocks": [
+                        {"type": "quote", "title": "Ivan", "text": "Light"},
+                        {"type": "faq", "title": "Questions",
+                         "items": [{"title": "When?", "text": "Tomorrow."}]},
+                    ]},
+                    {"type": "quote", "title": "Olga", "text": "Garden"},
+                ],
+            }
+            client.post("/api/i18n/content/page/grid-test/translations", headers=headers, json={
+                "locale_code": "en", "status": "published",
+                "fields": {"title": "Reviews", "blocks": [translated]},
+            }).raise_for_status()
+            grid_preview = client.post(
+                "/api/content/page/grid-test/preview-token", headers=headers
+            ).raise_for_status().json()["preview_token"]
+            # Exercise the same inner layout both in one narrow cell and across
+            # the full four columns. Long words have no natural break points.
+            title = "АрхитектурноСтроительнаяМастерская"
+            tracks = {"tracks": [1, 1, 1, 1], "gap": 12}
+            compact = [
+                {"type": "faq", "title": title, "items": [{"title": title, "text": title}]},
+                {"type": "stats", "title": title, "items": [{"title": "288", "text": title}]},
+                {"type": "pricing", "title": title,
+                 "items": [{"title": title, "text": title, "price": "50 000 ₽"}]},
+                {"type": "quote", "title": title, "text": title},
+            ]
+            narrow = {"type": "container", "_design": tracks, "blocks": compact}
+            client.post("/api/content/page", headers=headers, json={
+                "slug": "narrow-test", "status": "published",
+                "fields": {"title": "Сетка", "blocks": [{
+                    "type": "container", "_design": tracks, "blocks": [
+                        *compact, narrow, {**narrow, "_design": {**tracks, "span": 4}},
+                    ],
+                }]},
+            }).raise_for_status()
             # Use the actual builder preset, only in this disposable database.
             # Public submissions must reach this runtime API, even though Next
             # was built before either random test port existed.
@@ -205,6 +319,30 @@ def run(directory, source, target=None):
             client.post(
                 "/api/forms", headers=headers, json={**preset, "published": True}
             ).raise_for_status()
+            # Save a distinct palette in this isolated Studio instance and
+            # restore the exact settings even if a browser assertion fails.
+            settings_url = "/api/settings/theme"
+            previous = client.get(settings_url).raise_for_status().json()["globalStyles"]
+            styles = {
+                "background": "#f1f4f9", "color": "#102030", "accent": "#165ea5",
+                "font": "serif", "headingFont": "mono", "size": 17, "headingSize": 38,
+                "radius": 12, "gap": 16, "maxWidth": 1080,
+            }
+
+            def change_styles(old, new):
+                changed = client.put(settings_url, headers=headers, json={
+                    "expectedTheme": "studio", "expectedGlobalStyles": old, "globalStyles": new,
+                }).raise_for_status()
+                assert changed.json()["globalStyles"] == new
+
+            change_styles(previous, styles)
+            try:
+                subprocess.run(
+                    ["node", "browser.cjs", site, "--global-styles"], cwd=HERE, check=True
+                )
+            finally:
+                change_styles(styles, previous)
+            assert client.get(settings_url).raise_for_status().json()["globalStyles"] == previous
             for path, expected in json.loads((HERE / "routes.json").read_text("utf-8")).items():
                 response = client.get(site + path)
                 assert response.status_code == expected, (path, response.status_code)
@@ -212,7 +350,7 @@ def run(directory, source, target=None):
                 ["node", "browser.cjs", site],
                 cwd=HERE,
                 check=True,
-                env=dict(os.environ, PREVIEW_TOKEN=preview["preview_token"]),
+                env=dict(os.environ, PREVIEW_TOKEN=preview["preview_token"], GRID_PREVIEW=grid_preview),
             )
             leads = client.get("/api/leads", headers=headers).raise_for_status().json()
             assert leads["total"] == 1

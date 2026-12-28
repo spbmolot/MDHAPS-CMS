@@ -1,6 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { generateDts } from '../../packages/codegen/dist/generate.js';
+import { syncContainers } from '../page-builder/containers.mjs';
 
+syncContainers(true);
 const { types } = JSON.parse(readFileSync(new URL('./site.json', import.meta.url), 'utf8'));
 const result = generateDts(
   Object.entries(types).map(([name, definition]) => ({ name, ...definition }))

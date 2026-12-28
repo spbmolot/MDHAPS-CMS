@@ -1,3 +1,4 @@
+import { globalCss, globalStyleProps, readStyles } from '../../../../packages/visual/global';
 import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import '../globals.css';
@@ -55,11 +56,20 @@ export default async function RootLayout({
   const [dict, settings] = await Promise.all([getDictionary(locale), getThemeSettings()]);
 
   return (
-    <html lang={locale} dir={isRtl(locale) ? 'rtl' : 'ltr'} suppressHydrationWarning>
+    <html
+      data-project-accent={readStyles(settings.globalStyles).accent}
+      lang={locale}
+      dir={isRtl(locale) ? 'rtl' : 'ltr'}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
-      <body className="min-h-screen bg-background text-foreground">
+      <body
+        {...globalStyleProps(settings.globalStyles)}
+        className="min-h-screen bg-background text-foreground"
+      >
+        {Object.keys(readStyles(settings.globalStyles)).length > 0 && <style>{globalCss}</style>}
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-fg focus:shadow-pop"

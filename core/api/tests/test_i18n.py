@@ -12,22 +12,32 @@ import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
+from typing import Any
 
 import pytest
-from alembic import command
+from fastapi.testclient import TestClient
 
 import app.api.i18n as translation_api
+from alembic import command
 from app.db.init_db import _alembic_config
 
 
-def create_locale(client, headers, code="ru", name="Russian", native_name="Русский", **extra):
+def create_locale(
+    client: TestClient,
+    headers: dict[str, str],
+    code: str = "ru",
+    name: str = "Russian",
+    native_name: str = "Русский",
+    **extra: object,
+) -> dict[str, Any]:
     response = client.post(
         "/api/i18n/locales",
         headers=headers,
         json={"code": code, "name": name, "native_name": native_name, **extra},
     )
     assert response.status_code == 201, response.text
-    return response.json()
+    locale: dict[str, Any] = response.json()
+    return locale
 
 
 def create_post(client, headers, slug="hello", status="published", fields=None):

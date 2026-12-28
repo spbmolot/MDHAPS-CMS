@@ -1,11 +1,14 @@
 import 'server-only';
+import { CommonSection, isCommonSection } from './common-section';
+import { ContainerSection } from './container-section';
+import { CoverArt } from '@/components/art-cover';
 import { Illustration } from '@/components/illustration';
 import { MediaImage } from '@/components/media-image';
 import { getImageMetadata, type MediaMap } from '@/lib/media';
 import { ArrowRight } from 'lucide-react';
 import { sanitizeRichText } from '@/lib/sanitize';
 
-import { designCss, designProps } from '../../../packages/visual/design';
+import { chromeProps, designCss, designProps, hiddenOn } from '../../../packages/visual/design';
 
 // The schema is editable and old snapshots can outlive a block definition.
 // Interpret only known variants and never spread CMS props onto DOM elements.
@@ -44,22 +47,56 @@ function BlockButton({ value }: { value: unknown }) {
 const heading = 'section-title text-balance';
 const description = 'whitespace-pre-line text-base leading-relaxed text-muted sm:text-lg';
 
+function unavailable(block: RecordValue, preview?: string) {
+  return preview ? (
+    <p role="alert" className="rounded-lg border border-amber-600 p-4">
+      ⚠ {preview} — {text(block.type) || '?'}
+    </p>
+  ) : null;
+}
+
 function PageBlock({
   block,
   preview,
   first,
   images,
+  depth = 0,
 }: {
   block: RecordValue;
   preview?: string;
   first: boolean;
   images: MediaMap;
+  depth?: number;
 }) {
+  if (isCommonSection(block.type)) return <CommonSection block={block} />;
   const title = text(block.title);
   const detail = text(block.text);
   const items = entries(block.items);
   const design = designProps(block._design);
   switch (block.type) {
+    case 'container':
+      return (
+        <ContainerSection
+          block={block}
+          render={(child) => {
+            const supported =
+              isCommonSection(child.type) ||
+              ['text', 'features', 'gallery', 'cta'].includes(text(child.type)) ||
+              (child.type === 'container' && depth === 0);
+            return supported ? (
+              <PageBlock
+                block={child}
+                preview={preview}
+                first={false}
+                images={images}
+                depth={depth + 1}
+              />
+            ) : (
+              unavailable(child, preview)
+            );
+          }}
+        />
+      );
     case 'hero': {
       const src = safeUrl(block.image, true);
       const Title = first ? 'h1' : 'h2';
@@ -87,7 +124,9 @@ function PageBlock({
               className="aspect-[4/3] w-full rounded-3xl object-cover"
             />
           ) : (
-            <Illustration name="workshop" className="workshop mx-auto max-w-sm md:max-w-none" />
+            <CoverArt design={block._design}>
+              <Illustration name="workshop" className="workshop mx-auto max-w-sm md:max-w-none" />
+            </CoverArt>
           )}
         </section>
       );
@@ -96,7 +135,7 @@ function PageBlock({
       return (
         <section data-block="features" {...design} className="space-y-8">
           {title && <h2 className={heading}>{title}</h2>}
-          <ol className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+          <ol data-visual-grid="" className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item, index) => (
               <li key={index} className="min-w-0 space-y-3 border-t border-border-strong pt-6">
                 <span
@@ -128,7 +167,7 @@ function PageBlock({
       return (
         <section data-block="gallery" {...design} className="space-y-6">
           {title && <h2 className={heading}>{title}</h2>}
-          <div className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+          <div data-visual-grid="" className="grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item, index) => {
               const src = safeUrl(item.image, true);
               if (!src) return null;
@@ -169,37 +208,48 @@ function PageBlock({
         </section>
       );
     default:
-      return preview ? (
-        <p role="alert" className="rounded-lg border border-amber-600 p-4">
-          ⚠ {preview} — {text(block.type) || '?'}
-        </p>
-      ) : null;
+      return unavailable(block, preview);
   }
+}
+
+// Batch media metadata across sections, including both levels of nested galleries.
+function blockImages(blocks: RecordValue[], depth = 0): string[] {
+  return blocks.flatMap((block) => {
+    if (block.type === 'hero' && depth === 0) return [text(block.image)];
+    if (block.type === 'gallery') return entries(block.items).map((item) => text(item.image));
+    if (block.type === 'container' && depth < 2)
+      return blockImages(entries(block.blocks), depth + 1);
+    return [];
+  });
 }
 
 /** Shared rendering for preview and published pages. A leading hero can own the H1. */
 export async function PageBlocks({
+  title,
   value,
   standalone,
   preview,
 }: {
   preview?: string;
+  title: string;
   value: unknown;
   standalone: boolean;
 }) {
   const blocks = entries(value);
   if (!blocks.length) return null;
-  const images = await getImageMetadata(
-    blocks.flatMap((block) => {
-      if (block.type === 'hero') return [text(block.image)];
-      if (block.type === 'gallery') return entries(block.items).map((item) => text(item.image));
-      return [];
-    })
-  );
+  const fallback = standalone ? hiddenOn(blocks[0]._design) : [];
+  const images = await getImageMetadata(blockImages(blocks));
   return (
     <>
-      {blocks.some((block) => block._design) && <style>{designCss}</style>}
+      {blocks.some((block) => block.type === 'container' || block._design) && (
+        <style>{designCss}</style>
+      )}
       <div className={`shell space-y-12 break-words sm:space-y-16 ${standalone ? '' : 'mt-12'}`}>
+        {fallback.length > 0 && (
+          <h1 className="display-title" {...chromeProps(fallback)}>
+            {title}
+          </h1>
+        )}
         {blocks.map((block, index) => (
           <PageBlock
             preview={preview}

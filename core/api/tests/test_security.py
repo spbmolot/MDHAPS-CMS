@@ -5,6 +5,7 @@ import secrets
 import fakeredis
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 from pydantic import ValidationError
 
 import app.security.auth as auth
@@ -31,7 +32,13 @@ def ensure_roles(client, headers):
     return roles(client, headers)
 
 
-def add_user(client, headers, name, role_id, password="password123"):
+def add_user(
+    client: TestClient,
+    headers: dict[str, str],
+    name: str,
+    role_id: str,
+    password: str = "password123",
+) -> str:
     response = client.post(
         "/api/admin/users",
         headers=headers,
@@ -39,16 +46,17 @@ def add_user(client, headers, name, role_id, password="password123"):
               "password": password, "role_id": role_id},
     )
     assert response.status_code == 200, response.text
-    return response.json()["id"]
+    user_id: str = response.json()["id"]
+    return user_id
 
 
-def login(client, name, password="password123"):
+def login(client: TestClient, name: str, password: str = "password123") -> Response:
     return client.post(
         "/api/auth/login", json={"email": f"{name}@example.com", "password": password}
     )
 
 
-def bearer(tokens):
+def bearer(tokens: dict[str, str]) -> dict[str, str]:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
 
 

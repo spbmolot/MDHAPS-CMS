@@ -1,0 +1,128 @@
+.section {
+  container-type: inline-size;
+  --section-accent: rgb(var(--primary-rgb, 11 105 115));
+  --section-rule: color-mix(in srgb, currentColor 22%, transparent);
+  --section-tint: color-mix(in srgb, currentColor 5%, transparent);
+  --section-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+.studio {
+  --section-accent: var(--rust, var(--primary));
+  --section-radius: 0;
+}
+.section :where(h2) {
+  margin-block-end: 1.6rem;
+}
+.section :where(figure, blockquote, dd, ul, ol, dl) {
+  margin: 0;
+  padding: 0;
+}
+.section :where(li, dt, dd, p, figcaption) {
+  white-space: pre-line;
+}
+.section :where(li, h3, p, summary) {
+  min-width: 0;
+  margin: 0;
+}
+.section :where(h3) {
+  font-size: 1.25em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.grid {
+  display: grid;
+  list-style: none;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: clamp(1rem, 3cqi, 2.5rem);
+}
+.metric {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: end;
+  gap: 0.5rem;
+  border-block-start: 1px solid var(--section-rule);
+  padding-block-start: 1rem;
+}
+.metric dd {
+  font-size: clamp(2em, 5cqi, 3.75em);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.questions {
+  border-block-start: 1px solid var(--section-rule);
+}
+.question {
+  border-block-end: 1px solid var(--section-rule);
+}
+.question h3 {
+  flex: 1;
+  padding-block: 1.1em;
+  text-align: inherit;
+}
+.question summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 1rem;
+}
+.question summary::-webkit-details-marker {
+  display: none;
+}
+.question summary::after {
+  content: '';
+  flex: none;
+  width: 1em;
+  height: 1em;
+  background:
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
+.question[open] summary::after {
+  background-size:
+    100% 2px,
+    0 0;
+}
+.question p {
+  padding-block-end: 1.4em;
+  line-height: 1.6;
+}
+.step > span {
+  display: block;
+  padding-block-end: 0.65em;
+  border-block-end: 2px solid var(--section-accent);
+  margin-block-end: 1.1em;
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+.step p {
+  margin-block-start: 0.65em;
+}
+.plan {
+  padding: clamp(1rem, 2.5cqi, 2rem);
+  border: 1px solid var(--section-rule);
+  border-radius: var(--section-radius);
+  background: var(--section-tint);
+}
+.price {
+  font-size: 1.8em;
+  font-weight: 600;
+  line-height: 1.2;
+  padding-block: 0.75em;
+  border-block-end: 1px solid var(--section-rule);
+  margin-block-end: 0.75em;
+}
+.quote {
+  padding-inline-start: clamp(1.25rem, 3cqi, 2.75rem);
+  border-inline-start: 4px solid var(--section-accent);
+}
+.quote p {
+  font-size: clamp(1.4em, 3cqi, 2.4em);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.quote figcaption {
+  margin-block-start: 1.25rem;
+  font-weight: 600;
+}

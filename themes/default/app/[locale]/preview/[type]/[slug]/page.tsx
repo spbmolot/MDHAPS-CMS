@@ -136,7 +136,12 @@ export default async function ContentPreviewPage({
           />
         )}
       </div>
-      <PageBlocks preview={dict.preview.unsupported} value={blocks} standalone={standalone} />
+      <PageBlocks
+        title={title}
+        preview={dict.preview.unsupported}
+        value={blocks}
+        standalone={standalone}
+      />
     </article>
   );
 }

@@ -60,8 +60,68 @@ async function check() {
     async function checkMobileWidth() {
       expect(await html.evaluate((root) => root.scrollWidth), page.url()).toBe(375);
     }
+    async function checkSharedSections(preview) {
+      const stats = page.locator('[data-block="stats"]');
+      const grid = stats.locator('[data-visual-grid]');
+      const steps = page.locator('[data-block="steps"]');
+      await expect(grid.locator('dd')).toHaveText(['12', '42', '8']);
+      await expect(steps.locator('h3')).toHaveText('Встреча');
+      await expect(page.locator('[data-block="pricing"]')).toContainText('50 000 ₽');
+      await expect(page.locator('[data-block="quote"] figcaption')).toHaveText('Нина');
+      const question = page.locator('[data-block="faq"] summary');
+      const answer = page.locator('[data-block="faq"] details p');
+      await expect(question).toHaveText('Где встречаемся?');
+      await expect(answer).toBeHidden();
+      await question.press('Enter');
+      await expect(answer).toBeVisible();
+      await expect(answer).toHaveText('В студии или онлайн.');
+      await question.click();
+      await expect(answer).toBeHidden();
+
+      // Phone inherits tablet padding but explicitly restores the steps.
+      for (const [width, columns, gap, pad, radius, size] of [
+        [768, 2, 20, 16, 24, 32],
+        [375, 1, 12, 16, 8, 26],
+        [1440, 3, 36, 28, 24, 40],
+      ]) {
+        await page.setViewportSize({ width, height: 960 });
+        await expect(page.locator('h1:visible')).toHaveText(
+          width === 768 ? 'Архитектурное бюро' : 'Дом у реки'
+        );
+        await expect(page.locator('[data-testid="studio-consultation"]:visible')).toHaveCount(
+          preview ? 0 : 1
+        );
+        const viewServices = page.locator('.hero a[href^="#services"]:visible');
+        if (width === 768) {
+          await expect(viewServices).toHaveCount(0);
+          await expect(page.locator('.catalog:visible')).toHaveCount(0);
+        } else {
+          const target = width === 375 ? '#services-2' : '#services';
+          await expect(viewServices).toHaveAttribute('href', target);
+          await expect(page.locator(target)).toBeVisible();
+          expect(
+            await page
+              .locator(target + ' .card')
+              .evaluateAll((cards) =>
+                cards.every((card) => card.scrollWidth <= card.clientWidth + 1)
+              )
+          ).toBe(true);
+        }
+        await expect(stats).toHaveCSS('padding-inline-start', pad + 'px');
+        await expect(stats).toHaveCSS('border-radius', radius + 'px');
+        await expect(stats.locator('h2')).toHaveCSS('font-size', size + 'px');
+        await expect(grid.locator('dd').first()).toHaveCSS('font-size', size + 'px');
+        await expect(grid).toHaveCSS('column-gap', gap + 'px');
+        expect(
+          await grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+        ).toBe(columns);
+        await expect(steps).toBeVisible({ visible: width !== 768 });
+        expect(await html.evaluate((root) => root.scrollWidth)).toBe(width);
+      }
+    }
     async function checkHeroDesign() {
       const hero = page.locator('.hero');
+      await expect(hero.locator('[data-artwork="cabin"] svg')).toBeVisible();
       await expect(hero).toHaveCSS('padding-inline-start', '24px');
       await expect(hero).toHaveCSS('padding-block-start', '28px');
       await expect(hero).toHaveCSS('background-color', 'rgb(220, 235, 229)');
@@ -71,6 +131,39 @@ async function check() {
       await expect(hero.locator('h1')).toHaveCSS('font-weight', '600');
       await expect(hero.locator('h1')).toHaveCSS('font-family', /^Georgia/);
       await expect(hero.locator('h1')).toHaveCSS('text-align', 'center');
+    }
+
+    if (process.argv.includes('--global-styles')) {
+      await page.goto('/');
+      const body = page.locator('body');
+      const heading = page.locator('.hero h1');
+      await expect(html).toHaveAttribute('data-project-accent', '#165ea5');
+      await expect(html).toHaveCSS('--brand', '#165ea5');
+      await expect(body).toHaveCSS('background-color', 'rgb(241, 244, 249)');
+      await expect(body).toHaveCSS('color', 'rgb(16, 32, 48)');
+      await expect(body).toHaveCSS('max-width', '1080px');
+      await expect(body).toHaveCSS('font-family', /^Georgia/);
+      await expect(page.locator('.hero p')).toHaveCSS('font-size', '17px');
+      await expect(heading).toHaveCSS('font-family', /monospace/);
+      await expect(heading).toHaveCSS('font-size', '38px');
+      await expect(page.locator('.catalog')).toHaveCSS('border-radius', '12px');
+      await expect(page.locator('.catalog [data-visual-grid]')).toHaveCSS('gap', '16px');
+      // Explicit local styles take precedence over project-wide defaults.
+      await page.goto('/ru/home');
+      await checkHeroDesign();
+      await expect(page.locator('[data-block="stats"]')).toHaveCSS('border-radius', '24px');
+      await expect(page.locator('[data-block="stats"] [data-visual-grid]')).toHaveCSS(
+        'gap',
+        '36px'
+      );
+      Object.assign(prefs, { theme: 'dark', accent_color: '#2274ee' });
+      await page.goto('/');
+      await expect(html).toHaveClass(/dark/);
+      await expect(html).toHaveCSS('--brand', '#2274ee');
+      await expect(body).not.toHaveCSS('background-color', 'rgb(241, 244, 249)');
+      await expect(body).not.toHaveCSS('color', 'rgb(16, 32, 48)');
+      await expect(heading).toHaveCSS('font-size', '38px');
+      return;
     }
 
     await page.goto('/');
@@ -114,16 +207,94 @@ async function check() {
       );
       await expect(direct.locator('article small')).toHaveText(weeks[code]);
     }
+    await direct.goto('/layout-test');
+    await expect(direct.locator('h1:visible')).toHaveText('Дом');
+    await expect(direct.locator('.hero h2:visible')).toHaveText('Сад');
+    await expect(direct.locator('.hero a[href^="#services"]:visible')).toHaveCount(0);
+    await direct.setViewportSize({ width: 375, height: 800 });
+    await expect(direct.locator('h1:visible')).toHaveText('Сад');
+    await expect(direct.locator('.hero h2:visible')).toHaveCount(0);
+    // Grid geometry and disclosures also work before hydration or without JS.
+    const gridQuery = '?preview_token=' + encodeURIComponent(process.env.GRID_PREVIEW);
+    for (const suffix of ['', gridQuery]) {
+      await direct.goto('/en/grid-test' + suffix);
+      await expect(direct.locator('h1')).toHaveText('Reviews');
+      const grid = direct.locator('main > [data-block="container"] > [data-visual-layout]');
+      const cells = grid.locator(':scope > [data-visual-cell]');
+      await expect(cells).toHaveCount(3);
+      const inner = cells.nth(1).locator('[data-visual-layout]');
+      await expect(inner).toHaveCSS('row-gap', '8px');
+      const quote = inner.locator('blockquote p');
+      await expect(quote).toHaveText('Light');
+      await expect(quote).toHaveCSS('color', 'rgb(23, 60, 53)');
+      await inner.locator('summary').click();
+      await expect(inner.locator('details p')).toHaveText('Tomorrow.');
+      await expect(inner.locator('details p')).toBeVisible();
+      for (const [width, columns, gap, alignment] of [
+        [1280, 2, 24, 'center'],
+        [768, 3, 18, 'start'],
+        [375, 1, 12, 'stretch'],
+      ]) {
+        await direct.setViewportSize({ width, height: 900 });
+        await expect(grid).toHaveCSS('align-items', alignment);
+        await expect(grid).toHaveCSS('column-gap', gap + 'px');
+        const tracks = await grid.evaluate((el) =>
+          getComputedStyle(el).gridTemplateColumns.split(' ').map(parseFloat)
+        );
+        expect(tracks).toHaveLength(columns);
+        const size = async (cell) => cell.evaluate((el) => el.getBoundingClientRect().width);
+        const first = await size(cells.first());
+        const second = await size(cells.nth(1));
+        // Desktop uses unequal tracks, tablet uses a two-column span.
+        expect(
+          Math.abs(first - (columns === 1 ? second : 2 * second + (columns === 3 ? gap : 0)))
+        ).toBeLessThan(1);
+        if (columns === 1) {
+          await expect(cells.last()).toBeHidden();
+          await expect(quote).toHaveCSS('font-size', '19px');
+        } else {
+          expect(Math.abs((await size(cells.last())) - (await size(grid)))).toBeLessThan(1);
+        }
+        expect(await direct.locator('html').evaluate((el) => el.scrollWidth)).toBe(width);
+      }
+    }
+    await direct.goto('/narrow-test');
+    await direct.locator('summary').nth(1).click();
+    for (const width of [320, 375, 768]) {
+      await direct.setViewportSize({ width, height: 900 });
+      const grids = direct.locator('[data-visual-layout]');
+      await expect(grids).toHaveCount(3);
+      expect(
+        await grids.evaluateAll((items) =>
+          items.map((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length)
+        )
+      ).toEqual([4, 1, 4]);
+      const overflow = await direct
+        .locator('[data-visual-cell]')
+        .evaluateAll((items) =>
+          items
+            .filter((node) => node.scrollWidth > node.clientWidth + 1)
+            .map((node) => [
+              node.firstElementChild.dataset.block,
+              node.clientWidth,
+              node.scrollWidth,
+            ])
+        );
+      expect(overflow, 'Cell overflow at width ' + width).toEqual([]);
+      expect(await direct.locator('html').evaluate((el) => el.scrollWidth)).toBe(width);
+    }
     await direct.close();
     for (const suffix of [previewQuery, '']) {
       await page.goto('/ru/home' + suffix);
-      await expect(page.locator('h1')).toHaveText('Дом у реки');
+      await expect(page.locator('h1:visible')).toHaveText('Дом у реки');
       await checkHeroDesign();
+      await checkSharedSections(!!suffix);
     }
     await screenshot('studio-designed');
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
     await expect(page.locator('.hero')).not.toHaveCSS('background-color', 'rgb(220, 235, 229)');
+    await expect(page.locator('[data-block="stats"]')).toHaveCount(0);
     await checkMobileWidth();
     await screenshot('studio-mobile');
     await expect(language).toBeEnabled();
@@ -158,7 +329,7 @@ async function check() {
     }
     await chooseLanguage('ru');
     await expect(page).toHaveURL(process.argv[2] + '/ru/home');
-    await expect(page.locator('h1')).toHaveText('Дом у реки');
+    await expect(page.locator('h1:visible')).toHaveText('Дом у реки');
     await checkHeroDesign();
     await checkMobileWidth();
     await page.goto('/');
@@ -193,7 +364,7 @@ async function check() {
     await expect(page.getByTestId('studio-consultation')).toHaveCount(0);
     await expect(language).toBeEnabled();
     await expect(page.locator('aside')).toHaveText('Предпросмотр');
-    await expect(page.locator('h1')).toHaveText('Дом у реки');
+    await expect(page.locator('h1:visible')).toHaveText('Дом у реки');
     expect(prefs.locale).toBe('ja');
     await chooseLanguage('fr');
     await expect(page.locator('aside')).toHaveText(messages.fr.preview);

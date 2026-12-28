@@ -4,7 +4,12 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, ImageIcon } from 'lucide-react';
 import { API_URL, apiFetch } from '@/lib/api';
 import { isObject, type FieldValues } from '@/lib/fieldValues';
-import { designProps } from '../../../../packages/visual/design';
+import { chromeProps, designProps, type Viewport } from '../../../../packages/visual/design';
+import {
+  CommonSection,
+  isCommonSection,
+} from '../../../../themes/default/components/common-section';
+import { CoverArt } from '../../../../themes/default/components/art-cover';
 import { Illustration } from '../../../../themes/default/components/illustration';
 import { defaultLocale, isLocale, messages } from '../../../../themes/studio/app/i18n';
 import { CanvasRichText, Inline, imageUrl, text } from './CanvasFields';
@@ -117,7 +122,7 @@ type BlockProps = {
   label: string;
   unsupported: string;
   services: Map<string, Service>;
-  hasServices: boolean;
+  serviceDevices: Viewport[];
   change?: (next: FieldValues, path: string) => void;
 };
 
@@ -129,10 +134,14 @@ export function CanvasBlock({
   label,
   unsupported,
   services,
-  hasServices,
+  serviceDevices,
   change,
 }: BlockProps) {
-  const visual = { 'data-visual-block': '', ...designProps(block._design, API_URL) };
+  const visual = {
+    'data-block': String(block.type),
+    'data-visual-block': '',
+    ...designProps(block._design, API_URL),
+  };
   const items: unknown[] = Array.isArray(block.items) ? block.items : [];
   function field(key: string, index?: number) {
     const row = index === undefined ? block : items[index];
@@ -153,6 +162,11 @@ export function CanvasBlock({
       );
     };
     return <Inline path={path} label={label} value={value} change={change && edit} />;
+  }
+  if (isCommonSection(block.type)) {
+    return (
+      <CommonSection block={block} studio={studio} uploadBase={API_URL} edit={change && field} />
+    );
   }
   const detail = field('text');
   const title = field('title');
@@ -180,28 +194,31 @@ export function CanvasBlock({
   );
   if (studio) {
     const t = messages[isLocale(locale) ? locale : defaultLocale];
+    const Title = first ? 'h1' : 'h2';
     if (block.type === 'hero')
       return (
         <section className={styles.studioHero} {...visual}>
           <div>
             <small>{t.bureau}</small>
-            <h1>{title}</h1>
+            <Title>{title}</Title>
             {detail && <p>{detail}</p>}
-            {hasServices && (
-              <span className={styles.action}>
+            {serviceDevices.length > 0 && (
+              <span className={styles.action} {...chromeProps(serviceDevices)}>
                 {t.viewServices}
                 <span aria-hidden>↓</span>
               </span>
             )}
           </div>
-          <div aria-hidden className={styles.drawing} />
+          <CoverArt design={block._design}>
+            <div aria-hidden className={styles.drawing} />
+          </CoverArt>
         </section>
       );
     if (block.type === 'service_grid')
       return (
         <section {...visual}>
           <h2>{title}</h2>
-          <div className={styles.catalog}>
+          <div data-visual-grid="" className={styles.catalog}>
             {Array.isArray(block.services) &&
               block.services.map((slug, index) => {
                 const service = services.get(slug);
@@ -235,7 +252,9 @@ export function CanvasBlock({
           {src ? (
             <img src={src} alt={text(block.alt)} draggable={false} referrerPolicy="no-referrer" />
           ) : (
-            <Illustration name="workshop" className={styles.workshop} />
+            <CoverArt design={block._design}>
+              <Illustration name="workshop" className={styles.workshop} />
+            </CoverArt>
           )}
         </section>
       );
@@ -267,7 +286,7 @@ export function CanvasBlock({
       return (
         <section {...visual}>
           {sectionTitle}
-          <div className={styles.cards}>
+          <div data-visual-grid="" className={styles.cards}>
             {items.map((item, i) => {
               if (!isObject(item)) return null;
               if (block.type === 'features') {

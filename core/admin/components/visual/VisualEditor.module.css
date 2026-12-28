@@ -136,7 +136,8 @@
   border-bottom: 1px solid var(--border);
 }
 .tabs .tool {
-  width: 44px;
+  flex: 1 1 0;
+  min-width: 0;
   height: 38px;
 }
 .pane {
@@ -224,4 +225,18 @@
     max-width: 118px;
     overflow-wrap: anywhere;
   }
+}
+
+.devices .tool[data-custom] {
+  position: relative;
+}
+.devices .tool[data-custom]::after {
+  content: '';
+  position: absolute;
+  inset-block-start: 5px;
+  inset-inline-end: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
 }

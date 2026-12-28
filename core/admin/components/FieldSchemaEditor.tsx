@@ -2,9 +2,11 @@
 
 import { ChevronDown, ChevronUp, Layers, Plus, Trash2 } from 'lucide-react';
 import type { BlockDefinition, FieldDefinition, FieldType, ScalarItem } from '@/lib/contentTypes';
-import { useT, type I18nKey, type TFunction } from '@/lib/i18n';
+import { pageBlockLabels } from '@/lib/pageBlockLabels';
+import { useI18n, useT, type I18nKey, type TFunction } from '@/lib/i18n';
 import { badgePrimary, btnSmSecondary, inputSmClass } from '@/components/ui';
 import preset from '../../../examples/page-builder/content-types.json';
+import studio from '../../../examples/studio/site.json';
 
 const MAX_DEPTH = 4;
 const types: Record<FieldType, I18nKey> = {
@@ -415,9 +417,28 @@ export default function FieldSchemaEditor({
   onChange,
   offerPreset,
 }: ListProps & { offerPreset: boolean }) {
-  const t = useT();
+  const { locale, t } = useI18n();
+  const current = fields.find((field) => field.name === 'blocks');
+  // Nested fields differ between themes. The Studio schema must never offer
+  // galleries, calls to action or rich text inside its containers.
+  const page = current?.block_types?.some((type) => type.name === 'service_grid')
+    ? studio.types.page
+    : preset.page;
+  const blocks = page.fields.find((f) => f.name === 'blocks') as FieldDefinition;
+  const missing = blocks.block_types!.filter(
+    (variant) =>
+      ['stats', 'faq', 'quote', 'steps', 'pricing', 'container'].includes(variant.name) &&
+      !current?.block_types?.some((block) => block.name === variant.name)
+  );
   function applyPreset() {
-    const blocks = preset.page.fields.find((f) => f.name === 'blocks') as FieldDefinition;
+    if (current) {
+      // Existing schemas may have custom ordering and labels, including a final CTA.
+      const variants = [...(current.block_types ?? []), ...missing];
+      onChange(
+        fields.map((field) => (field === current ? { ...field, block_types: variants } : field))
+      );
+      return;
+    }
     onChange([
       ...fields.map((f) =>
         f.name === 'body' && f.type === 'richtext' ? { ...f, required: false } : f
@@ -439,9 +460,22 @@ export default function FieldSchemaEditor({
       }}
     >
       <h2 className="text-lg font-semibold">{t('contentTypeEdit.fields')}</h2>
-      {offerPreset && !fields.some((field) => field.name === 'blocks') && (
+      {offerPreset && (!current || (current.type === 'blocks' && missing.length > 0)) && (
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-primary/25 bg-primary/5 p-4">
-          <p className="max-w-lg text-sm text-foreground">{t('contentTypeEdit.presetHint')}</p>
+          <p className="max-w-lg text-sm text-foreground">
+            {current ? (
+              <>
+                {t('contentTypeEdit.extendPresetHint')}{' '}
+                <span className="block font-medium">
+                  {pageBlockLabels({ ...blocks, block_types: missing }, locale)
+                    .block_types?.map((block) => block.label)
+                    .join(' · ')}
+                </span>
+              </>
+            ) : (
+              t('contentTypeEdit.presetHint')
+            )}
+          </p>
           <button
             type="button"
             data-testid="apply-page-blocks"
@@ -449,7 +483,7 @@ export default function FieldSchemaEditor({
             onClick={applyPreset}
           >
             <Layers className="h-4 w-4" />
-            {t('contentTypeEdit.preset')}
+            {t(current ? 'contentTypeEdit.extendPreset' : 'contentTypeEdit.preset')}
           </button>
         </div>
       )}

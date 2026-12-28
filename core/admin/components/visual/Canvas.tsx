@@ -1,21 +1,39 @@
 'use client';
 
 import { useRef, useState, type DragEvent } from 'react';
-import { GripVertical } from 'lucide-react';
+import { EyeOff, GripVertical } from 'lucide-react';
+import { API_URL } from '@/lib/api';
+import { ContainerSection } from '../../../../themes/default/components/container-section';
+import { globalStyleProps, globalCss, type GlobalStyles } from '../../../../packages/visual/global';
+import { blocksAt } from './tree';
 import { BrandMark } from '@/components/BrandMark';
 import type { FieldValues } from '@/lib/fieldValues';
-import { designCss } from '../../../../packages/visual/design';
+import {
+  canvasDesignCss,
+  chromeProps,
+  layers,
+  hiddenOn,
+  isBlockDesign,
+  resolveDesign,
+  type Viewport,
+} from '../../../../packages/visual/design';
 import { CanvasBlock, useServices } from './CanvasBlocks';
 import { CanvasRichText, Inline } from './CanvasFields';
 import styles from './Canvas.module.css';
 
 interface CanvasProps {
+  // A read-only embed has no device picker. Its own container sets the breakpoint.
+  device?: Viewport;
   blocks: FieldValues[];
   active: number;
-  onSelect: (index: number) => void;
-  onEdit: (index: number, next: FieldValues, path: string) => void;
+  scope?: number[];
+  globalStyles?: GlobalStyles;
+  onTransfer?: (path: number[], parent: number[], gap: number) => void;
+  onEnter?: (path: number[]) => void;
+  onSelect: (index: number, focus: boolean, scope: number[]) => void;
+  onEdit: (index: number, next: FieldValues, path: string, scope: number[]) => void;
   onPageEdit?: (field: 'title' | 'body', value: string) => void;
-  onMove: (from: number, to: number) => void;
+  onMove: (from: number, to: number, scope: number[]) => void;
   theme: string;
   preview: boolean;
   dir: 'ltr' | 'rtl';
@@ -23,10 +41,15 @@ interface CanvasProps {
   title: string;
   body: string;
   siteName: string;
-  labels: { empty: string; move: string; edit: string; unsupported: string };
+  labels: { hidden: string; empty: string; move: string; edit: string; unsupported: string };
 }
 
 export default function Canvas({
+  device,
+  scope = [],
+  globalStyles,
+  onTransfer,
+  onEnter,
   blocks,
   active,
   onSelect,
@@ -43,48 +66,165 @@ export default function Canvas({
   labels,
 }: CanvasProps) {
   const studio = theme === 'studio';
-  const hasServices = studio && blocks.some((block) => block.type === 'service_grid');
-  const services = useServices(hasServices ? blocks : [], locale);
+  const catalogs = studio ? blocks.filter((block) => block.type === 'service_grid') : [];
+  const serviceDevices = layers.filter((layer) =>
+    catalogs.some((block) => !hiddenOn(block._design).includes(layer))
+  );
+  const services = useServices(catalogs, locale);
   const [editingBody, setEditingBody] = useState(false);
   const hasBody = (editingBody && !preview) || !!body.replace(/<p><\/p>/g, '').trim();
   const standalone =
     !hasBody &&
     blocks[0]?.type === 'hero' &&
     (!preview || (typeof blocks[0].title === 'string' && !!blocks[0].title.trim()));
+  const heroes = studio ? blocks.filter((item) => item.type === 'hero') : [];
+  const primaryHero =
+    studio && heroes.find((hero) => !hiddenOn(hero._design).includes(device ?? 'desktop'));
+  const fallback = studio
+    ? layers.filter((layer) => heroes.every((hero) => hiddenOn(hero._design).includes(layer)))
+    : standalone
+      ? hiddenOn(blocks[0]._design)
+      : [];
   const editPage = !preview && onPageEdit;
   const root = useRef<HTMLDivElement>(null);
-  const from = useRef<number | null>(null);
-  const [edge, setEdge] = useState<number | null>(null);
+  const from = useRef<number[] | null>(null);
+  const [edge, setEdge] = useState<{ id: string; side: string } | null>(null);
   const clear = () => {
     from.current = null;
     setEdge(null);
   };
-  const move = (before: number, after: number) => {
-    if (before === after || after < 0 || after >= blocks.length) return;
-    onMove(before, after);
-    requestAnimationFrame(() => {
-      root.current
-        ?.querySelector<HTMLButtonElement>('[data-visual-drag="' + after + '"]')
-        ?.focus({ preventScroll: true });
-      root.current
-        ?.querySelector<HTMLElement>('[data-visual-index="' + after + '"]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    });
-  };
-
-  // Use gaps rather than row indices. Dropping on the middle of another
-  // section moves to its place, irrespective of the direction of movement.
-  function insertion(event: DragEvent<HTMLDivElement>, source: number) {
-    const rows = event.currentTarget.querySelectorAll<HTMLElement>('[data-visual-index]');
-    for (let i = 0; i < rows.length; i++) {
-      const bounds = rows[i].getBoundingClientRect();
-      if (event.clientY < bounds.top + bounds.height * (i > source ? 0.4 : 0.6)) return i;
-    }
-    return rows.length;
+  function insertion(event: DragEvent<HTMLDivElement>, source: number[]) {
+    const row = (event.target as Element).closest<HTMLElement>('[data-visual-index]');
+    if (!row)
+      return { parent: [], gap: blocks.length, id: String(blocks.length - 1), side: 'after' };
+    const id = row.dataset.visualIndex!;
+    const target = id.split('.').map(Number);
+    const index = target[target.length - 1];
+    const parent = target.slice(0, -1);
+    const bounds = row.getBoundingClientRect();
+    const item = blocksAt(blocks, parent)[index];
+    const y = (event.clientY - bounds.top) / bounds.height;
+    const same = source.slice(0, -1).join('.') === parent.join('.');
+    if (
+      item?.type === 'container' &&
+      y > 0.2 &&
+      y < 0.8 &&
+      blocksAt(blocks, source.slice(0, -1))[source[source.length - 1]]?.type !== 'container'
+    )
+      return { parent: target, gap: blocksAt(blocks, target).length, id, side: 'inside' };
+    const after = y >= (same && index > source[source.length - 1] ? 0.4 : 0.6);
+    return { parent, gap: index + Number(after), id, side: after ? 'after' : 'before' };
+  }
+  function renderBlock(block: FieldValues, index: number, parent: number[]): React.ReactNode {
+    const path = [...parent, index];
+    const id = path.join('.');
+    const selected = index === active && parent.join('.') === scope.join('.');
+    const hidden =
+      device && isBlockDesign(block._design) && resolveDesign(block._design, device).hidden;
+    if (preview && hidden) return null;
+    return (
+      <div
+        key={id + '-' + block.type}
+        className={styles.row}
+        style={preview && !device ? { display: 'contents' } : undefined}
+        data-visual-index={id}
+        data-nested={path.length > 1 || undefined}
+        data-active={!preview && selected ? 'true' : undefined}
+        data-editable={!preview ? 'true' : undefined}
+        data-edge={edge?.id === id ? edge.side : undefined}
+        onFocusCapture={(event) => {
+          if (
+            !preview &&
+            !selected &&
+            event.target.closest('[data-visual-index]') === event.currentTarget
+          )
+            onSelect(index, false, parent);
+        }}
+        onClick={(event) => {
+          if (
+            !preview &&
+            (event.target as Element).closest('[data-visual-index]') === event.currentTarget
+          )
+            onSelect(index, false, parent);
+        }}
+      >
+        {!preview && (
+          <button
+            type="button"
+            draggable
+            className={styles.grip}
+            aria-label={labels.move + ' · ' + (index + 1)}
+            title={labels.move}
+            data-visual-drag={id}
+            onDragStart={(event) => {
+              from.current = path;
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('application/x-mdhaps-block', id);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                event.preventDefault();
+                onMove(index, index + (event.key === 'ArrowUp' ? -1 : 1), parent);
+              }
+            }}
+          >
+            <GripVertical size={17} aria-hidden />
+          </button>
+        )}
+        {hidden ? (
+          <button
+            type="button"
+            data-visual-hidden
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border-strong bg-surface-muted p-3 text-sm text-muted"
+          >
+            <EyeOff size={16} aria-hidden />
+            <span className="truncate">
+              {labels.hidden}
+              {typeof block.title === 'string' && block.title && ' · ' + block.title}
+            </span>
+          </button>
+        ) : block.type === 'container' && parent.length < 2 ? (
+          <ContainerSection
+            block={block}
+            uploadBase={API_URL}
+            editing={!preview}
+            empty={
+              !preview && (
+                <button
+                  type="button"
+                  className={styles.empty}
+                  data-visual-enter={id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEnter?.(path);
+                  }}
+                >
+                  {labels.empty}
+                </button>
+              )
+            }
+            render={(child, i) => renderBlock(child, i, path)}
+          />
+        ) : (
+          <CanvasBlock
+            block={block}
+            first={studio ? block === primaryHero : standalone && index === 0}
+            studio={studio}
+            locale={locale}
+            label={labels.edit}
+            unsupported={labels.unsupported}
+            services={services}
+            serviceDevices={serviceDevices}
+            change={preview ? undefined : (next, path) => onEdit(index, next, path, parent)}
+          />
+        )}
+      </div>
+    );
   }
   return (
     <div
       ref={root}
+      {...globalStyleProps(globalStyles, true)}
       className={styles.site + ' ' + (studio ? styles.studio : styles.standard)}
       dir={dir}
       lang={locale || undefined}
@@ -100,15 +240,15 @@ export default function Canvas({
         event.preventDefault();
         event.stopPropagation();
         if (!preview && from.current !== null) {
-          const gap = insertion(event, from.current);
-          move(from.current, gap > from.current ? gap - 1 : gap);
+          const { parent, gap } = insertion(event, from.current);
+          onTransfer?.(from.current, parent, gap);
         }
         clear();
       }}
       onDragEnd={clear}
     >
-      <style>{designCss}</style>
-      <div className={styles.shell}>
+      <style>{globalCss + canvasDesignCss}</style>
+      <div className={styles.shell} data-visual-shell="">
         <div className={styles.header}>
           {studio ? (
             <svg aria-hidden="true" viewBox="0 0 44 40" width="44" height="40">
@@ -124,6 +264,11 @@ export default function Canvas({
           <span>{siteName || 'MDHAPS'}</span>
         </div>
         <div className={styles.page}>
+          {fallback.length > 0 && title && (
+            <h1 className={styles.display} {...chromeProps(fallback)}>
+              {title}
+            </h1>
+          )}
           {!studio && !standalone && (
             <div
               className={styles.column}
@@ -151,63 +296,7 @@ export default function Canvas({
             </div>
           )}
           {!blocks.length && !preview && <div className={styles.empty}>{labels.empty}</div>}
-          {blocks.map((block, index) => (
-            <div
-              key={index + '-' + block.type}
-              className={styles.row}
-              data-visual-index={index}
-              data-active={!preview && index === active ? 'true' : undefined}
-              data-editable={!preview ? 'true' : undefined}
-              data-edge={
-                edge === index
-                  ? 'before'
-                  : edge === blocks.length && index === edge - 1
-                    ? 'after'
-                    : undefined
-              }
-              onFocusCapture={() => {
-                if (!preview && active !== index) onSelect(index);
-              }}
-              onClick={() => {
-                if (!preview) onSelect(index);
-              }}
-            >
-              {!preview && (
-                <button
-                  type="button"
-                  draggable
-                  className={styles.grip}
-                  aria-label={labels.move + ' · ' + (index + 1)}
-                  title={labels.move}
-                  data-visual-drag={index}
-                  onDragStart={(event) => {
-                    from.current = index;
-                    event.dataTransfer.effectAllowed = 'move';
-                    event.dataTransfer.setData('application/x-mdhaps-block', String(index));
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                      event.preventDefault();
-                      move(index, index + (event.key === 'ArrowUp' ? -1 : 1));
-                    }
-                  }}
-                >
-                  <GripVertical size={17} aria-hidden />
-                </button>
-              )}
-              <CanvasBlock
-                block={block}
-                first={standalone && index === 0}
-                studio={studio}
-                locale={locale}
-                label={labels.edit}
-                unsupported={labels.unsupported}
-                services={services}
-                hasServices={hasServices}
-                change={preview ? undefined : (next, path) => onEdit(index, next, path)}
-              />
-            </div>
-          ))}
+          {blocks.map((block, i) => renderBlock(block, i, []))}
         </div>
       </div>
     </div>

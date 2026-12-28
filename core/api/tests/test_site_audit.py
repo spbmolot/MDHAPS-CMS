@@ -1,6 +1,7 @@
 """Site audit and reverse impact paths on real CMS records."""
 import json
 from pathlib import Path
+from typing import Any
 
 from app.api import site_audit
 from app.services.site_audit import Audit, Catalog, Reference, inspect_values
@@ -9,6 +10,58 @@ from tests.test_i18n import create_locale, create_post, create_translation
 from tests.test_permissions import as_user, create_role
 
 URL = "/api/site-audit"
+
+
+def test_block_background_uploads_are_checked_at_every_viewport() -> None:
+    key = ("page", "home")
+    catalog = Catalog(
+        False, "studio.invalid", set(), {key: {"id": "home"}}, set(), {"/uploads/tablet.webp"}
+    )
+    design = {
+        "backgroundImage": "/uploads/desktop.jpg",
+        "tablet": {"backgroundImage": "/uploads/tablet.webp"},
+        "mobile": {"backgroundImage": "/uploads/mobile.avif"},
+    }
+    audit = Audit(catalog)
+    audit.visit(key, {"blocks": [{"type": "hero", "_design": design}]}, [])
+    assert [(i["code"], i["path"]) for i in audit.issues if i["group"] == "links"] == [
+        ("broken_link", "blocks[0]._design.backgroundImage"),
+        ("broken_link", "blocks[0]._design.mobile.backgroundImage"),
+    ]
+
+    # Incomplete drafts may contain invalid overrides; don't treat them as content.
+    draft = {"tablet": [], "mobile": {"url": "/bad", "backgroundImage": {}}}
+    assert inspect_values({"blocks": [{"type": "hero", "_design": draft}]}, []) == ([], [])
+
+
+def test_responsive_covers_and_page_title_supply_one_visible_heading_per_screen() -> None:
+    key = ("page", "home")
+    catalog = Catalog(True, "studio.invalid", set(), {key: {"id": "home"}}, set(), set())
+
+    def headings(blocks: list[dict[str, Any]], title: str = "") -> list[tuple[str, str]]:
+        audit = Audit(catalog)
+        audit.visit(key, {"title": title, "blocks": blocks}, [])
+        return [(i["code"], i["path"]) for i in audit.issues if i["group"] == "headings"]
+
+    desktop = {"type": "hero", "title": "Wide", "_design": {"tablet": {"hidden": True}}}
+    small = {
+        "type": "hero",
+        "title": "Narrow",
+        "_design": {"hidden": True, "tablet": {"hidden": False}},
+    }
+    second = {"type": "hero", "title": "More"}
+    assert not headings([{"type": "pricing"}], "Pricing")
+    assert not headings([desktop], "Fallback")
+    assert headings([desktop]) == [("missing_h1", "title")]
+    assert not headings([desktop, small, second])
+    assert headings([desktop, {**small, "title": ""}]) == [("missing_h1", "blocks[1].title")]
+    phone = {**small, "_design": {"hidden": True, "mobile": {"hidden": False}}}
+    assert headings([desktop, phone]) == [("missing_h1", "title")]  # No tablet heading.
+    assert not headings([desktop, phone], "Tablet")
+    catalog.studio = False
+    assert headings([desktop, small]) == [("missing_h1", "title")]
+    assert not headings([desktop, small], "Fallback")
+    assert not headings([second])
 
 
 def test_studio_audit_matches_real_theme_routes():

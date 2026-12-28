@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Content } from '@mdhaps/sdk';
 import { createServerConfig } from '@mdhaps/sdk/server';
+import { translatedBlocks } from './block-design';
 import type { Locale } from './config';
 
 /**
@@ -137,8 +138,7 @@ export function overlayTranslatedFields(
     if (filled(value) !== undefined) {
       merged[key] = value;
     } else if (Array.isArray(value) && value.length > 0) {
-      // tags may be stored as an array rather than "a, b"
-      merged[key] = value;
+      merged[key] = key === 'blocks' ? translatedBlocks(original.blocks, value, false) : value;
     } else if (value && typeof value === 'object' && Object.keys(value).length > 0) {
       // The translated object replaces the original in full, just like a block list.
       merged[key] = value;

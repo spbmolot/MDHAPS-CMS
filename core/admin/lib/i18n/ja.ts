@@ -476,7 +476,9 @@ export const ja: Dictionary = {
     addVariant: 'ブロックタイプを追加',
     preset: 'ページブロックを追加',
     presetHint:
-      'ヒーロー、特長、本文、ギャラリー、行動喚起を追加します。保存すると本文が任意になります。',
+      'コンテナ、主な数値、よくある質問、引用、手順、料金プランなど11種類のセクションを追加します。保存すると本文は任意になります。',
+    extendPreset: '不足しているセクションを追加',
+    extendPresetHint: '既存のセクションとフィールドは変更されません。',
     newTitle: '新規コンテンツタイプ',
     editTitle: '{label}を編集',
     newSubtitle: '新しいコンテンツタイプを作成',

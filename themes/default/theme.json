@@ -10,7 +10,19 @@
   },
   "reservedSlugs": ["about", "blog", "search", "admin", "api", "uploads"],
   "locales": ["en", "ru", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],
-  "pageBlocks": ["hero", "features", "text", "gallery", "cta"],
+  "pageBlocks": [
+    "hero",
+    "features",
+    "text",
+    "gallery",
+    "stats",
+    "faq",
+    "quote",
+    "steps",
+    "pricing",
+    "container",
+    "cta"
+  ],
   "contentTypes": [
     {
       "id": "page",

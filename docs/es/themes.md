@@ -4,10 +4,12 @@
 
 Un tema es una aplicación Next.js con un manifiesto `theme.json`. El proceso del sitio sirve las páginas. La API lee el manifiesto activo para validar funciones. Elegir un tema en el panel cambia la configuración. Despliega aparte la interfaz correspondiente y dirige el tráfico a ella. El instalador estándar inicia el tema predeterminado.
 
-| Tema    | Ubicación        | Puerto local | Bloques de página                            |
-| ------- | ---------------- | ------------ | -------------------------------------------- |
-| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`                       |
+| Tema    | Ubicación        | Puerto local | Bloques de página                                                                                      |
+| ------- | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
+| Default | `themes/default` | `3010`       | `hero`, `features`, `text`, `gallery`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`, `cta` |
+| Studio  | `themes/studio`  | `3012`       | `hero`, `service_grid`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`                       |
+
+Cada `container` admite entre 1 y 12 secciones en la lista `blocks`. Se permite un nivel adicional de contenedores. Mantenga `hero` y `service_grid` en el nivel superior. Estas reglas también se aplican a las traducciones.
 
 Default incluye blog, páginas de contenido y búsqueda. Studio es un catálogo de servicios con perfiles de especialistas y consultas. Ambos ofrecen diez idiomas de interfaz. Los diccionarios proporcionan las etiquetas y el CMS el contenido traducido. Si la interfaz cambia de idioma y un artículo sigue en el original, revisa el [flujo de traducción](translations.md).
 

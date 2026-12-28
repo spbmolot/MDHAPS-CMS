@@ -8,12 +8,15 @@ import {
   Check,
   Copy,
   Eye,
+  EyeOff,
   FileText,
   History,
   Layers,
   LibraryBig,
   Monitor,
   PanelRight,
+  Palette,
+  CornerLeftUp,
   Pencil,
   Plus,
   Redo2,
@@ -26,6 +29,18 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
+import {
+  isBlockDesign,
+  resolveDesign,
+  designLayer,
+  widths,
+  type BlockDesign,
+} from '../../../../packages/visual/design';
+import { layoutLabels } from './layoutLabels';
+import GlobalDesign, { type SaveState } from './GlobalDesign';
+import { useAccess } from '@/lib/access';
+import { readStyles, type GlobalStyles } from '../../../../packages/visual/global';
+import { accepts, blocksAt, fieldAt, nested, replaceAt, transfer } from './tree';
 import { apiFetch } from '@/lib/api';
 import type { FieldDefinition } from '@/lib/contentTypes';
 import { defaultValues, itemFields, type FieldValues } from '@/lib/fieldValues';
@@ -40,11 +55,11 @@ import { visualLabels } from './labels';
 import styles from './VisualEditor.module.css';
 
 const devices = [
-  { id: 'desktop', width: 1280, Icon: Monitor },
-  { id: 'tablet', width: 768, Icon: Tablet },
-  { id: 'mobile', width: 390, Icon: Smartphone },
+  { id: 'desktop', width: widths.desktop, Icon: Monitor },
+  { id: 'tablet', width: widths.tablet, Icon: Tablet },
+  { id: 'mobile', width: widths.mobile, Icon: Smartphone },
 ] as const;
-type Panel = 'content' | 'design' | 'library' | 'layers' | 'history';
+type Panel = 'project' | 'content' | 'design' | 'library' | 'layers' | 'history';
 type Props = {
   field: FieldDefinition;
   fields: FieldDefinition[];
@@ -53,7 +68,7 @@ type Props = {
   onApply: (changes: FieldValues) => void;
   onClose: () => void;
 };
-type Site = { theme: string; siteName: string; supported?: string[] };
+type Site = { saved?: GlobalStyles; theme: string; siteName: string; supported?: string[] };
 
 function Tool({
   icon: Icon,
@@ -63,6 +78,7 @@ function Tool({
   pressed,
   disabled,
   danger = false,
+  marked,
 }: {
   icon: LucideIcon;
   label: string;
@@ -71,6 +87,7 @@ function Tool({
   pressed?: boolean;
   disabled?: boolean;
   danger?: boolean;
+  marked?: boolean;
 }) {
   return (
     <button
@@ -79,6 +96,7 @@ function Tool({
       aria-label={label}
       title={label}
       className={styles.tool + (danger ? ' text-danger' : '')}
+      data-custom={marked || undefined}
       aria-pressed={pressed}
       disabled={disabled}
       onClick={action}
@@ -88,7 +106,14 @@ function Tool({
   );
 }
 
-export default function VisualEditor({ field, fields, values, language, onApply, onClose }: Props) {
+export default function VisualEditor({
+  field: rootField,
+  fields,
+  values,
+  language,
+  onApply,
+  onClose,
+}: Props) {
   const { locale, t } = useI18n();
   const l = visualLabels[locale];
   const modal = useRef<HTMLDialogElement>(null);
@@ -100,28 +125,87 @@ export default function VisualEditor({ field, fields, values, language, onApply,
   const [formVersion, setFormVersion] = useState(0);
   const current = timeline.items[timeline.cursor];
   const { page, active } = current;
-  const { blocks } = page;
+  const scope = current.scope ?? [];
+  const field = fieldAt(rootField, scope) ?? rootField;
+  const blocks = blocksAt(page.blocks, scope);
+  const g = layoutLabels[locale];
+  const { can } = useAccess();
+  const [stylesDraft, setStylesDraft] = useState<GlobalStyles>();
+  const [saving, setSaving] = useState<SaveState>();
+  const [invalid, setInvalid] = useState(false);
   const selected = blocks[active];
   const [panel, setPanel] = useState<Panel>(selected ? 'content' : 'library');
   const [showPanel, setShowPanel] = useState(!selected || window.innerWidth >= 900);
   const [preview, setPreview] = useState(false);
-  const [device, setDevice] = useState<(typeof devices)[number]>(
-    window.innerWidth < 650 ? devices[2] : devices[0]
+  const [styleClipboard, setStyleClipboard] = useState<BlockDesign>();
+  const [width, setWidth] = useState<number>(
+    window.innerWidth < 650 ? widths.mobile : widths.desktop
   );
-  const [available, setAvailable] = useState(device.width as number);
+  const [typedWidth, setTypedWidth] = useState<string>();
+  const device = width >= 1024 ? devices[0] : width >= 640 ? devices[1] : devices[2];
+  const [available, setAvailable] = useState(width);
   const [site, setSite] = useState<Site>({
-    theme: field.block_types?.some((b) => b.name === 'service_grid') ? 'studio' : 'default',
+    theme: rootField.block_types?.some((b) => b.name === 'service_grid') ? 'studio' : 'default',
     siteName: '',
   });
   const full = field.maxItems != null && blocks.length >= field.maxItems;
-  const dirty = JSON.stringify(page) !== JSON.stringify(opening);
+  const globalStyles = stylesDraft ?? site.saved ?? {};
+  const manage = can('settings:manage') && !!site.saved;
+  const pending =
+    !!stylesDraft && JSON.stringify(readStyles(stylesDraft)) !== JSON.stringify(site.saved);
+  const dirty = pending || JSON.stringify(page) !== JSON.stringify(opening);
+  function previewStyles(value: GlobalStyles) {
+    if (!manage || saving === 'saving') return;
+    setStylesDraft(readStyles(value));
+    setSaving(undefined);
+  }
+  async function saveStyles() {
+    if (!manage || !pending || saving === 'saving') return;
+    setSaving('saving');
+    try {
+      const res = await apiFetch('/api/settings/theme', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedTheme: site.theme,
+          expectedGlobalStyles: site.saved,
+          globalStyles,
+        }),
+      });
+      if (!res.ok) {
+        setSaving(res.status === 409 ? 'conflict' : 'error');
+        return;
+      }
+      const result = await res.json();
+      setSite((prev) => ({ ...prev, saved: readStyles(result.globalStyles) }));
+      setStylesDraft(undefined);
+      setSaving('saved');
+    } catch {
+      setSaving('error');
+    }
+  }
   const stale = JSON.stringify(readPage(values)) !== JSON.stringify(opening);
-  const rtl = language === 'ar';
+  // New pages have no explicit content language yet. Match the template copy.
+  const contentLanguage = language || locale;
+  const rtl = contentLanguage === 'ar';
   const name = (item: FieldValues) =>
     field.block_types?.find((b) => b.name === item.type)?.label ?? String(item.type ?? '?');
   const blockLabel = selected ? name(selected) : '';
   const children = selected ? itemFields(field, selected) : undefined;
-  const zoom = Math.min(1, available / device.width);
+  const childField = nested(field);
+  const availableContainers = blocks.flatMap((block, i) => {
+    if (
+      block.type !== 'container' ||
+      i === active ||
+      !childField ||
+      !selected ||
+      !accepts(childField, selected, site.supported)
+    )
+      return [];
+    const count = blocksAt(blocks, [i]).length;
+    return count < (childField.maxItems ?? 12) ? [{ i, count }] : [];
+  });
+  const zoom = Math.min(1, available / width);
 
   useLayoutEffect(() => {
     const el = modal.current!;
@@ -153,6 +237,10 @@ export default function VisualEditor({ field, fields, values, language, onApply,
             theme: support?.theme || settings?.theme || prev.theme,
             siteName: settings?.siteName || '',
             supported: support?.pageBlocks,
+            saved:
+              settings?.globalStyles && (!support?.theme || settings.theme === support.theme)
+                ? readStyles(settings.globalStyles)
+                : undefined,
           }));
       })
       .catch(() => {
@@ -171,37 +259,84 @@ export default function VisualEditor({ field, fields, values, language, onApply,
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  function focusBlock(index: number) {
+  function focusBlock(index: number, parent = scope, grip = false) {
     if (index < 0) return;
     requestAnimationFrame(() => {
-      const el = scroll.current?.querySelector('[data-visual-index="' + index + '"]');
+      const path = [...parent, index].join('.');
+      const el = scroll.current?.querySelector('[data-visual-index="' + path + '"]');
+      if (grip)
+        el?.querySelector<HTMLButtonElement>('[data-visual-drag]')?.focus({ preventScroll: true });
       el?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
   }
-  function select(index: number, focus = false) {
-    if (!blocks[index]) return;
+  function select(index: number, focus = false, parent = scope) {
+    if (index !== -1 && !blocksAt(page.blocks, parent)[index]) return;
+    setInvalid(false);
     setTimeline((prev) => ({
       ...prev,
       items: prev.items.map((entry, i) =>
-        i === prev.cursor && entry.active !== index
-          ? { ...entry, active: index, group: undefined }
+        i === prev.cursor &&
+        (entry.active !== index || (entry.scope ?? []).join('.') !== parent.join('.'))
+          ? { ...entry, active: index, scope: parent, group: undefined }
           : entry
       ),
     }));
-    if (focus) focusBlock(index);
-    if (panel === 'history' || panel === 'library') setPanel('content');
+    if (focus) focusBlock(index, parent);
+    if (panel === 'history' || panel === 'library' || panel === 'project') setPanel('content');
   }
-  function commit(next: DocumentState, index: number, label: string, group?: string) {
+  function enter(parent: number[]) {
+    if (!fieldAt(rootField, parent)) return;
+    const length = blocksAt(page.blocks, parent).length;
+    select(length - 1, true, parent);
+    open(length ? 'content' : 'library');
+  }
+  function commit(
+    next: DocumentState,
+    index: number,
+    label: string,
+    group?: string,
+    parent = scope
+  ) {
     const time = Date.now();
-    setTimeline((prev) => record(prev, { page: next, active: index, label, group, time }));
+    setInvalid(false);
+    setTimeline((prev) =>
+      record(prev, { page: next, active: index, scope: parent, label, group, time })
+    );
   }
-  function edit(index: number, next: FieldValues, path: string) {
-    if (!blocks[index]) return;
-    const list = blocks.slice();
+  function edit(index: number, next: FieldValues, path: string, parent = scope) {
+    const list = blocksAt(page.blocks, parent).slice();
+    if (!list[index]) return;
     list[index] = next;
-    const property = itemFields(field, next)?.find((f) => f.name === path.split('.')[0])?.label;
-    const label = path.startsWith('_design') ? l.design : property || t('common.edit');
-    commit({ ...page, blocks: list }, index, name(next) + ' · ' + label, index + '.' + path);
+    const property = itemFields(fieldAt(rootField, parent) ?? field, next)?.find(
+      (f) => f.name === path.split('.')[0]
+    )?.label;
+    const label = path.startsWith('_design')
+      ? l.design + (path.startsWith('_design.' + device.id + '.') ? ' · ' + l[device.id] : '')
+      : property || t('common.edit');
+    commit(
+      { ...page, blocks: replaceAt(page.blocks, parent, list) },
+      index,
+      name(next) + ' · ' + label,
+      [...parent, index, path].join('.'),
+      parent
+    );
+  }
+  function relocate(from: number[], parent: number[], gap: number) {
+    const result = transfer(page.blocks, rootField, from, parent, gap, site.supported);
+    if (!result) {
+      const same = from.slice(0, -1).join('.') === parent.join('.');
+      if (!same) setInvalid(true);
+      return;
+    }
+    setFormVersion((v) => v + 1);
+    commit({ ...page, blocks: result.blocks }, result.active, l.move, undefined, result.scope);
+    focusBlock(result.active, result.scope, true);
+  }
+  function wrap() {
+    const list = blocks.slice();
+    list[active] = { type: 'container', blocks: [selected] };
+    commit({ ...page, blocks: replaceAt(page.blocks, scope, list) }, active, g.wrap);
+    open('design');
   }
   function insert(items: FieldValues[]) {
     if (!items.length || (field.maxItems != null && blocks.length + items.length > field.maxItems))
@@ -210,7 +345,7 @@ export default function VisualEditor({ field, fields, values, language, onApply,
     const index = active + 1;
     list.splice(index, 0, ...structuredClone(items));
     commit(
-      { ...page, blocks: list },
+      { ...page, blocks: replaceAt(page.blocks, scope, list) },
       index,
       t('common.add') + ' · ' + (items.length > 1 ? items.length : name(items[0]))
     );
@@ -218,17 +353,28 @@ export default function VisualEditor({ field, fields, values, language, onApply,
     setShowPanel(window.innerWidth >= 900);
     focusBlock(index);
   }
-  function move(from: number, to: number) {
-    const next = moveBlock(blocks, from, to);
-    if (next === blocks) return;
-    commit({ ...page, blocks: next }, to, l.move + ' · ' + name(blocks[from]));
-    focusBlock(to);
+  function move(from: number, to: number, parent = scope) {
+    const source = blocksAt(page.blocks, parent);
+    const next = moveBlock(source, from, to);
+    if (next === source) return;
+    commit(
+      { ...page, blocks: replaceAt(page.blocks, parent, next) },
+      to,
+      l.move + ' · ' + name(source[from]),
+      undefined,
+      parent
+    );
+    focusBlock(to, parent, true);
   }
   function remove() {
     setFormVersion((v) => v + 1);
     const next = blocks.filter((_, i) => i !== active);
     const index = Math.min(active, next.length - 1);
-    commit({ ...page, blocks: next }, index, t('common.delete') + ' · ' + blockLabel);
+    commit(
+      { ...page, blocks: replaceAt(page.blocks, scope, next) },
+      index,
+      t('common.delete') + ' · ' + blockLabel
+    );
     if (!next.length) setPanel('library');
     focusBlock(index);
   }
@@ -237,14 +383,27 @@ export default function VisualEditor({ field, fields, values, language, onApply,
     if (next === timeline) return;
     setFormVersion((v) => v + 1);
     setTimeline(next);
-    if (!next.items[index].page.blocks.length && panel !== 'history') setPanel('library');
-    focusBlock(next.items[index].active);
+    const item = next.items[index];
+    if (!blocksAt(item.page.blocks, item.scope ?? []).length && panel !== 'history')
+      setPanel('library');
+    focusBlock(item.active, item.scope ?? []);
   }
   function close() {
-    if (!dirty || window.confirm(l.discard)) onClose();
+    if (
+      saving !== 'saving' &&
+      (!dirty ||
+        window.confirm(
+          pending && JSON.stringify(page) === JSON.stringify(opening) ? g.discard : l.discard
+        ))
+    )
+      onClose();
   }
   function apply() {
-    if (stale) return;
+    if (stale || saving === 'saving') return;
+    if (pending && !window.confirm(g.discard)) {
+      open('project');
+      return;
+    }
     const changes: FieldValues = {};
     for (const key of ['title', 'body', 'blocks'] as const) {
       if (JSON.stringify(page[key]) !== JSON.stringify(opening[key])) changes[key] = page[key];
@@ -260,11 +419,17 @@ export default function VisualEditor({ field, fields, values, language, onApply,
     { id: 'layers', label: l.layers, Icon: Layers },
     { id: 'history', label: l.history, Icon: History },
   ];
+  if (manage) tabs.push({ id: 'project', label: g.project, Icon: Palette });
   function open(p: Panel) {
     setPanel(p);
     setShowPanel(true);
   }
-  const dimension = device.width + ' px';
+  function resize(value: number) {
+    if (Number.isInteger(value) && value >= 320 && value <= 2560) {
+      setWidth(value);
+      focusBlock(active);
+    }
+  }
   const hasPanel = showPanel && !preview;
   return createPortal(
     <dialog
@@ -321,13 +486,42 @@ export default function VisualEditor({ field, fields, values, language, onApply,
               icon={item.Icon}
               test={item.id}
               label={l[item.id]}
-              action={() => setDevice(item)}
+              marked={
+                isBlockDesign(selected?._design) &&
+                Object.keys(designLayer(selected._design, item.id)).length > 0
+              }
+              action={() => {
+                setTypedWidth(undefined);
+                resize(item.width);
+              }}
               pressed={device === item}
             />
           ))}
-          <span className="px-1.5 text-xs tabular-nums text-muted" dir="ltr">
-            {dimension}
-          </span>
+          <label
+            className="flex items-center gap-1 px-1.5 text-xs tabular-nums text-muted"
+            dir="ltr"
+          >
+            <input
+              type="number"
+              min={320}
+              max={2560}
+              inputMode="numeric"
+              data-testid="visual-width"
+              aria-label={l.width}
+              title={l.width + ' · 320–2560 px'}
+              className="w-16 rounded-md border border-transparent bg-transparent py-1.5 text-center text-xs text-foreground hover:border-border focus:border-primary focus:bg-surface"
+              value={typedWidth ?? width}
+              onChange={(event) => {
+                setTypedWidth(event.currentTarget.value);
+                resize(event.currentTarget.valueAsNumber);
+              }}
+              onBlur={() => setTypedWidth(undefined)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur();
+              }}
+            />
+            px
+          </label>
         </div>
         <div className={styles.end}>
           <Tool
@@ -349,7 +543,7 @@ export default function VisualEditor({ field, fields, values, language, onApply,
           <button
             className={btnPrimary + ' ms-1 !px-3'}
             type="button"
-            disabled={stale}
+            disabled={stale || saving === 'saving'}
             onClick={apply}
             data-testid="visual-apply"
           >
@@ -358,6 +552,16 @@ export default function VisualEditor({ field, fields, values, language, onApply,
           </button>
         </div>
       </div>
+      {invalid && (
+        <button
+          type="button"
+          role="alert"
+          className="bg-danger/10 px-5 py-2 text-sm text-danger"
+          onClick={() => setInvalid(false)}
+        >
+          {g.invalid} ×
+        </button>
+      )}
       {stale && (
         <p className="bg-danger/10 px-5 py-2 text-sm text-danger" role="alert">
           {l.changed}
@@ -365,13 +569,14 @@ export default function VisualEditor({ field, fields, values, language, onApply,
       )}
       <div className={styles.work}>
         <div className={styles.scroll} ref={scroll} data-visual-scroll="">
-          <div
-            className={styles.page}
-            data-testid="visual-page"
-            style={{ width: device.width, zoom }}
-          >
+          <div className={styles.page} data-testid="visual-page" style={{ width, zoom }}>
             <Canvas
-              blocks={blocks}
+              device={device.id}
+              blocks={page.blocks}
+              globalStyles={globalStyles}
+              scope={scope}
+              onEnter={enter}
+              onTransfer={relocate}
               active={active}
               onSelect={select}
               onEdit={edit}
@@ -395,16 +600,17 @@ export default function VisualEditor({ field, fields, values, language, onApply,
               preview={preview}
               theme={site.theme}
               dir={rtl ? 'rtl' : 'ltr'}
-              locale={language}
+              locale={contentLanguage}
               labels={{
                 empty: l.empty,
+                hidden: l.hidden,
                 move: l.move,
                 edit: t('common.edit'),
                 unsupported: l.unsupported,
               }}
             />
           </div>
-          {!preview && !blocks.length && (
+          {!preview && !page.blocks.length && (
             <button
               type="button"
               className={btnSecondary + ' mx-auto mt-4 flex w-fit'}
@@ -423,6 +629,7 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                 <Tool
                   key={id}
                   test={'tab-' + id}
+                  marked={id === 'project' && pending}
                   icon={Icon}
                   label={label}
                   pressed={id === panel}
@@ -439,7 +646,7 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                   type="button"
                   className="flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1.5 text-xs font-medium text-primary hover:bg-primary/15 disabled:opacity-50"
                   disabled={full}
-                  hidden={panel === 'library'}
+                  hidden={panel === 'library' || panel === 'project'}
                   data-testid="visual-add"
                   onClick={() => open('library')}
                 >
@@ -447,6 +654,30 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                   {t('builder.addBlock')}
                 </button>
               </div>
+              {panel === 'project' && manage && (
+                <GlobalDesign
+                  styles={globalStyles}
+                  dirty={pending}
+                  save={saveStyles}
+                  state={saving}
+                  update={previewStyles}
+                  revert={() => {
+                    setStylesDraft(undefined);
+                    setSaving(undefined);
+                  }}
+                />
+              )}
+              {scope.length > 0 && panel !== 'project' && panel !== 'history' && (
+                <button
+                  type="button"
+                  data-testid="visual-parent"
+                  className="mb-4 flex w-full items-center gap-1.5 rounded-lg bg-surface-muted p-2 text-start text-xs font-semibold hover:text-primary"
+                  onClick={() => select(scope[scope.length - 1], true, scope.slice(0, -1))}
+                >
+                  <CornerLeftUp size={15} aria-hidden />
+                  {g.up} · {g.scope} {scope.map((i) => i + 1).join('.')}
+                </button>
+              )}
               {(panel === 'content' || panel === 'design') && selected && (
                 <>
                   <select
@@ -496,6 +727,68 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                   </div>
                 </>
               )}
+              {selected && (panel === 'content' || panel === 'design') && (
+                <div className="mb-4 flex flex-wrap items-center gap-2 text-xs font-medium text-primary">
+                  {selected.type === 'container' && childField && (
+                    <button
+                      type="button"
+                      data-testid="visual-enter"
+                      className="w-full rounded-lg bg-primary/10 px-3 py-2 text-start hover:bg-primary/15"
+                      onClick={() => enter([...scope, active])}
+                    >
+                      {g.enter} · {blocksAt(blocks, [active]).length}
+                    </button>
+                  )}
+                  {selected.type === 'container' && panel === 'content' && childField && (
+                    <button
+                      type="button"
+                      className="rounded-lg border border-border px-2 py-1.5"
+                      onClick={() => open('design')}
+                    >
+                      {g.tracks}
+                    </button>
+                  )}
+                  {childField &&
+                    (!site.supported || site.supported.includes('container')) &&
+                    accepts(childField, selected, site.supported) && (
+                      <button
+                        type="button"
+                        data-testid="visual-wrap"
+                        onClick={wrap}
+                        className="rounded-lg border border-border px-2 py-1.5 hover:bg-surface-muted"
+                      >
+                        {g.wrap}
+                      </button>
+                    )}
+                  {scope.length > 0 && (
+                    <button
+                      type="button"
+                      data-testid="visual-lift"
+                      className="rounded-lg border border-border px-2 py-1.5 hover:bg-surface-muted"
+                      onClick={() =>
+                        relocate(
+                          [...scope, active],
+                          scope.slice(0, -1),
+                          scope[scope.length - 1] + 1
+                        )
+                      }
+                    >
+                      {g.lift}
+                    </button>
+                  )}
+                  {availableContainers.map(({ i, count }) => (
+                    <button
+                      type="button"
+                      data-testid={'visual-into-' + i}
+                      key={i}
+                      className="rounded-lg border border-border px-2 py-1.5 hover:bg-surface-muted"
+                      onClick={() => relocate([...scope, active], [...scope, i], count)}
+                    >
+                      {g.into} {i + 1}
+                    </button>
+                  ))}
+                </div>
+              )}
               {(panel === 'content' || panel === 'design') && !selected && (
                 <button type="button" className={btnSecondary} onClick={() => open('library')}>
                   {l.empty}
@@ -503,10 +796,11 @@ export default function VisualEditor({ field, fields, values, language, onApply,
               )}
               {panel === 'content' &&
                 selected &&
+                selected.type !== 'container' &&
                 (children ? (
                   <div
                     className="space-y-4"
-                    key={formVersion + '-' + active + '-' + String(selected.type)}
+                    key={[formVersion, ...scope, active, selected.type].join('-')}
                   >
                     <ContentFields
                       fields={children}
@@ -526,7 +820,21 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                 ))}
               {panel === 'design' && selected && (
                 <Design
-                  key={active}
+                  layout={selected.type === 'container'}
+                  artwork={selected.type === 'hero' && (site.theme === 'studio' || !selected.image)}
+                  cell={scope.length > 0}
+                  key={[...scope, active, device.id, formVersion].join('-')}
+                  device={device.id}
+                  grid={[
+                    'features',
+                    'gallery',
+                    'service_grid',
+                    'stats',
+                    'steps',
+                    'pricing',
+                  ].includes(String(selected.type))}
+                  clipboard={styleClipboard}
+                  onCopy={setStyleClipboard}
                   value={selected._design}
                   rtl={rtl}
                   update={(value, key) => {
@@ -550,7 +858,15 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                         key={variant.name}
                         data-testid={'visual-add-' + variant.name}
                         onClick={() =>
-                          insert([{ type: variant.name, ...defaultValues(variant.children) }])
+                          insert([
+                            variant.name === 'container'
+                              ? {
+                                  type: 'container',
+                                  blocks: [],
+                                  _design: { tracks: [1, 1], mobile: { tracks: [1] } },
+                                }
+                              : { type: variant.name, ...defaultValues(variant.children) },
+                          ])
                         }
                       >
                         <Plus size={14} aria-hidden />
@@ -559,13 +875,22 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                     ))}
                   </div>
                   <Library
+                    root={!scope.length}
+                    onStylePreview={
+                      manage && saving !== 'saving'
+                        ? (value) => {
+                            previewStyles(value);
+                            open('project');
+                          }
+                        : undefined
+                    }
                     field={field}
                     blocks={blocks}
                     active={active}
                     theme={site.theme}
                     title={page.title}
                     supported={site.supported}
-                    locale={language}
+                    locale={contentLanguage}
                     onInsert={insert}
                   />
                 </>
@@ -592,6 +917,14 @@ export default function VisualEditor({ field, fields, values, language, onApply,
                         <span className="shrink-0 text-sm font-semibold tabular-nums text-muted">
                           {String(i + 1).padStart(2, '0')}
                         </span>
+                        {isBlockDesign(block._design) &&
+                          resolveDesign(block._design, device.id).hidden && (
+                            <EyeOff
+                              size={15}
+                              aria-label={l.hidden}
+                              className="shrink-0 text-muted"
+                            />
+                          )}
                         <span className="min-w-0">
                           <strong className="block truncate text-sm font-medium">
                             {name(block)}

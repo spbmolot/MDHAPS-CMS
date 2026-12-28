@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 
+import { translatedBlocks } from '../../default/lib/i18n/block-design';
 import type { ContentTypeName, TypedContent } from '../content';
 
 import type { Locale } from './i18n';
@@ -49,12 +50,7 @@ export async function entry<K extends ContentTypeName>(
       // Studio translations contain complete block lists. Share visual settings only
       // for matching blocks, without replacing translated headings or copy.
       if ('blocks' in row.fields && Array.isArray(overlay.blocks)) {
-        const source = row.fields.blocks;
-        overlay.blocks = overlay.blocks.map((block, index) => {
-          const item = source[index];
-          if (!item || item.type !== block?.type || !('_design' in item)) return block;
-          return { ...block, _design: item._design };
-        });
+        overlay.blocks = translatedBlocks(row.fields.blocks, overlay.blocks, true);
       }
       row.fields = { ...row.fields, ...overlay };
     }
@@ -64,9 +60,12 @@ export async function entry<K extends ContentTypeName>(
 
 export async function settings() {
   type Menu = { label: string; url: string };
-  const site = await read<{ siteName: string; footerText: string; menus: { main?: Menu[] } }>(
-    '/settings/theme'
-  );
+  const site = await read<{
+    globalStyles?: unknown;
+    siteName: string;
+    footerText: string;
+    menus: { main?: Menu[] };
+  }>('/settings/theme');
   if (!site) notFound();
   return site;
 }

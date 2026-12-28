@@ -23,7 +23,8 @@
         }
       ]
     },
-    "socialLinks": []
+    "socialLinks": [],
+    "globalStyles": {}
   },
   "types": {
     "page": {
@@ -80,6 +81,540 @@
                     "relation_type": "service"
                   },
                   "maxItems": 12
+                }
+              ]
+            },
+            {
+              "name": "stats",
+              "label": "Показатели",
+              "children": [
+                {
+                  "name": "title",
+                  "type": "text",
+                  "label": "Заголовок",
+                  "required": true
+                },
+                {
+                  "name": "items",
+                  "type": "array",
+                  "label": "Показатели",
+                  "required": true,
+                  "maxItems": 12,
+                  "item": {
+                    "type": "object",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Значение",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Подпись",
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "faq",
+              "label": "Вопросы и ответы",
+              "children": [
+                {
+                  "name": "title",
+                  "type": "text",
+                  "label": "Заголовок",
+                  "required": true
+                },
+                {
+                  "name": "items",
+                  "type": "array",
+                  "label": "Вопросы и ответы",
+                  "required": true,
+                  "maxItems": 12,
+                  "item": {
+                    "type": "object",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Вопрос",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Ответ",
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "quote",
+              "label": "Цитата",
+              "children": [
+                {
+                  "name": "title",
+                  "type": "text",
+                  "label": "Автор",
+                  "required": true
+                },
+                {
+                  "name": "text",
+                  "type": "textarea",
+                  "label": "Цитата",
+                  "required": true
+                }
+              ]
+            },
+            {
+              "name": "steps",
+              "label": "Этапы",
+              "children": [
+                {
+                  "name": "title",
+                  "type": "text",
+                  "label": "Заголовок",
+                  "required": true
+                },
+                {
+                  "name": "items",
+                  "type": "array",
+                  "label": "Этапы",
+                  "required": true,
+                  "maxItems": 12,
+                  "item": {
+                    "type": "object",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Заголовок",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Описание",
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "pricing",
+              "label": "Тарифы",
+              "children": [
+                {
+                  "name": "title",
+                  "type": "text",
+                  "label": "Заголовок",
+                  "required": true
+                },
+                {
+                  "name": "items",
+                  "type": "array",
+                  "label": "Тарифы",
+                  "required": true,
+                  "maxItems": 6,
+                  "item": {
+                    "type": "object",
+                    "children": [
+                      {
+                        "name": "title",
+                        "type": "text",
+                        "label": "Тариф",
+                        "required": true
+                      },
+                      {
+                        "name": "price",
+                        "type": "text",
+                        "label": "Цена",
+                        "required": true
+                      },
+                      {
+                        "name": "text",
+                        "type": "textarea",
+                        "label": "Описание",
+                        "required": true
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "container",
+              "label": "Контейнер",
+              "children": [
+                {
+                  "name": "blocks",
+                  "label": "Секции",
+                  "type": "blocks",
+                  "required": true,
+                  "maxItems": 12,
+                  "block_types": [
+                    {
+                      "name": "stats",
+                      "label": "Показатели",
+                      "children": [
+                        {
+                          "name": "title",
+                          "type": "text",
+                          "label": "Заголовок",
+                          "required": true
+                        },
+                        {
+                          "name": "items",
+                          "type": "array",
+                          "label": "Показатели",
+                          "required": true,
+                          "maxItems": 12,
+                          "item": {
+                            "type": "object",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Значение",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Подпись",
+                                "required": true
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "name": "faq",
+                      "label": "Вопросы и ответы",
+                      "children": [
+                        {
+                          "name": "title",
+                          "type": "text",
+                          "label": "Заголовок",
+                          "required": true
+                        },
+                        {
+                          "name": "items",
+                          "type": "array",
+                          "label": "Вопросы и ответы",
+                          "required": true,
+                          "maxItems": 12,
+                          "item": {
+                            "type": "object",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Вопрос",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Ответ",
+                                "required": true
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "name": "quote",
+                      "label": "Цитата",
+                      "children": [
+                        {
+                          "name": "title",
+                          "type": "text",
+                          "label": "Автор",
+                          "required": true
+                        },
+                        {
+                          "name": "text",
+                          "type": "textarea",
+                          "label": "Цитата",
+                          "required": true
+                        }
+                      ]
+                    },
+                    {
+                      "name": "steps",
+                      "label": "Этапы",
+                      "children": [
+                        {
+                          "name": "title",
+                          "type": "text",
+                          "label": "Заголовок",
+                          "required": true
+                        },
+                        {
+                          "name": "items",
+                          "type": "array",
+                          "label": "Этапы",
+                          "required": true,
+                          "maxItems": 12,
+                          "item": {
+                            "type": "object",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Заголовок",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Описание",
+                                "required": true
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "name": "pricing",
+                      "label": "Тарифы",
+                      "children": [
+                        {
+                          "name": "title",
+                          "type": "text",
+                          "label": "Заголовок",
+                          "required": true
+                        },
+                        {
+                          "name": "items",
+                          "type": "array",
+                          "label": "Тарифы",
+                          "required": true,
+                          "maxItems": 6,
+                          "item": {
+                            "type": "object",
+                            "children": [
+                              {
+                                "name": "title",
+                                "type": "text",
+                                "label": "Тариф",
+                                "required": true
+                              },
+                              {
+                                "name": "price",
+                                "type": "text",
+                                "label": "Цена",
+                                "required": true
+                              },
+                              {
+                                "name": "text",
+                                "type": "textarea",
+                                "label": "Описание",
+                                "required": true
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "name": "container",
+                      "label": "Контейнер",
+                      "children": [
+                        {
+                          "name": "blocks",
+                          "label": "Секции",
+                          "type": "blocks",
+                          "required": true,
+                          "maxItems": 12,
+                          "block_types": [
+                            {
+                              "name": "stats",
+                              "label": "Показатели",
+                              "children": [
+                                {
+                                  "name": "title",
+                                  "type": "text",
+                                  "label": "Заголовок",
+                                  "required": true
+                                },
+                                {
+                                  "name": "items",
+                                  "type": "array",
+                                  "label": "Показатели",
+                                  "required": true,
+                                  "maxItems": 12,
+                                  "item": {
+                                    "type": "object",
+                                    "children": [
+                                      {
+                                        "name": "title",
+                                        "type": "text",
+                                        "label": "Значение",
+                                        "required": true
+                                      },
+                                      {
+                                        "name": "text",
+                                        "type": "textarea",
+                                        "label": "Подпись",
+                                        "required": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "faq",
+                              "label": "Вопросы и ответы",
+                              "children": [
+                                {
+                                  "name": "title",
+                                  "type": "text",
+                                  "label": "Заголовок",
+                                  "required": true
+                                },
+                                {
+                                  "name": "items",
+                                  "type": "array",
+                                  "label": "Вопросы и ответы",
+                                  "required": true,
+                                  "maxItems": 12,
+                                  "item": {
+                                    "type": "object",
+                                    "children": [
+                                      {
+                                        "name": "title",
+                                        "type": "text",
+                                        "label": "Вопрос",
+                                        "required": true
+                                      },
+                                      {
+                                        "name": "text",
+                                        "type": "textarea",
+                                        "label": "Ответ",
+                                        "required": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "quote",
+                              "label": "Цитата",
+                              "children": [
+                                {
+                                  "name": "title",
+                                  "type": "text",
+                                  "label": "Автор",
+                                  "required": true
+                                },
+                                {
+                                  "name": "text",
+                                  "type": "textarea",
+                                  "label": "Цитата",
+                                  "required": true
+                                }
+                              ]
+                            },
+                            {
+                              "name": "steps",
+                              "label": "Этапы",
+                              "children": [
+                                {
+                                  "name": "title",
+                                  "type": "text",
+                                  "label": "Заголовок",
+                                  "required": true
+                                },
+                                {
+                                  "name": "items",
+                                  "type": "array",
+                                  "label": "Этапы",
+                                  "required": true,
+                                  "maxItems": 12,
+                                  "item": {
+                                    "type": "object",
+                                    "children": [
+                                      {
+                                        "name": "title",
+                                        "type": "text",
+                                        "label": "Заголовок",
+                                        "required": true
+                                      },
+                                      {
+                                        "name": "text",
+                                        "type": "textarea",
+                                        "label": "Описание",
+                                        "required": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "name": "pricing",
+                              "label": "Тарифы",
+                              "children": [
+                                {
+                                  "name": "title",
+                                  "type": "text",
+                                  "label": "Заголовок",
+                                  "required": true
+                                },
+                                {
+                                  "name": "items",
+                                  "type": "array",
+                                  "label": "Тарифы",
+                                  "required": true,
+                                  "maxItems": 6,
+                                  "item": {
+                                    "type": "object",
+                                    "children": [
+                                      {
+                                        "name": "title",
+                                        "type": "text",
+                                        "label": "Тариф",
+                                        "required": true
+                                      },
+                                      {
+                                        "name": "price",
+                                        "type": "text",
+                                        "label": "Цена",
+                                        "required": true
+                                      },
+                                      {
+                                        "name": "text",
+                                        "type": "textarea",
+                                        "label": "Описание",
+                                        "required": true
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
                 }
               ]
             }

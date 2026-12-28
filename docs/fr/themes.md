@@ -4,10 +4,12 @@
 
 Un thème réunit une application Next.js et un manifeste `theme.json`. Le processus du site sert les pages. L’API valide les fonctionnalités en lisant le manifeste actif. Sélectionner un thème dans l’administration modifie la configuration. Déployez séparément l’interface correspondante et dirigez le trafic vers elle. L’installateur standard lance le thème par défaut.
 
-| Thème   | Emplacement      | Port local | Blocs de page                                |
-| ------- | ---------------- | ---------- | -------------------------------------------- |
-| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `cta` |
-| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`                       |
+| Thème   | Emplacement      | Port local | Blocs de page                                                                                          |
+| ------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------ |
+| Default | `themes/default` | `3010`     | `hero`, `features`, `text`, `gallery`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`, `cta` |
+| Studio  | `themes/studio`  | `3012`     | `hero`, `service_grid`, `stats`, `faq`, `quote`, `steps`, `pricing`, `container`                       |
+
+Chaque `container` contient de 1 à 12 sections dans la liste `blocks`. Un niveau de conteneurs supplémentaire est autorisé. Gardez `hero` et `service_grid` au premier niveau. Les mêmes règles s’appliquent aux traductions.
 
 Default comprend un blog, des pages de contenu et la recherche. Studio propose un catalogue de services avec profils de spécialistes et consultations. Les deux interfaces existent en dix langues. Les dictionnaires fournissent les libellés et le CMS le contenu traduit. Consultez le [circuit de traduction](translations.md) si un article reste dans sa langue d’origine après changement de langue de l’interface.
 

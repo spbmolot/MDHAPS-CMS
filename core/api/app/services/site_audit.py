@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from posixpath import normpath
+from typing import Any
 from urllib.parse import unquote, urljoin, urlsplit
 
 from app.services.localization import overlay_translation_fields
@@ -31,10 +32,10 @@ class Reference:
 class Markup(HTMLParser):
     """Extract references and heading structure without rendering the HTML."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
-        self.links = []
-        self.headings = []
+        self.links: list[str] = []
+        self.headings: list[int] = []
         self.empty = False
         self.in_heading = False
         self.has_text = False
@@ -71,6 +72,18 @@ class Markup(HTMLParser):
             self.in_heading = False
 
 
+def background_images(
+    design: dict[str, Any], path: str
+) -> Iterator[tuple[str, str, str, dict[str, str]]]:
+    """Inspect only explicit upload references, even in partially edited drafts."""
+    for device in ("", "tablet", "mobile"):
+        settings = design.get(device) if device else design
+        image = settings.get("backgroundImage") if isinstance(settings, dict) else None
+        if isinstance(image, str):
+            prefix = f"{path}.{device}" if device else path
+            yield f"{prefix}.backgroundImage", "backgroundImage", image, {"type": "image"}
+
+
 def scalar_values(data, spec, path="", name="", depth=0) -> Iterator[tuple[str, str, str, dict]]:
     """Walk both schema-defined fields and legacy HTML kept outside the current schema."""
     if depth > 32:
@@ -80,10 +93,12 @@ def scalar_values(data, spec, path="", name="", depth=0) -> Iterator[tuple[str, 
     elif isinstance(data, dict):
         children = {item["name"]: item for item in spec.get("children") or []}
         for key, value in data.items():
-            if key != "_design":
-                yield from scalar_values(
-                    value, children.get(key, {}), f"{path}.{key}" if path else key, key, depth + 1
-                )
+            child_path = f"{path}.{key}" if path else key
+            if key == "_design":
+                if isinstance(data.get("type"), str) and isinstance(value, dict):
+                    yield from background_images(value, child_path)
+                continue
+            yield from scalar_values(value, children.get(key, {}), child_path, key, depth + 1)
     elif isinstance(data, list):
         blocks = {block["name"]: block for block in spec.get("block_types") or []}
         for i, item in enumerate(data):
@@ -93,7 +108,9 @@ def scalar_values(data, spec, path="", name="", depth=0) -> Iterator[tuple[str, 
             yield from scalar_values(item, child, f"{path}[{i}]", name, depth + 1)
 
 
-def inspect_values(fields, schema):
+def inspect_values(
+    fields: dict[str, Any], schema: list[dict[str, Any]]
+) -> tuple[list[Reference], list[tuple[str, str]]]:
     references, headings = [], []
     for path, name, value, spec in scalar_values(fields, {"children": schema}):
         kind = spec.get("type")
@@ -126,6 +143,43 @@ def inspect_values(fields, schema):
         ):
             references.append(Reference(path, value.strip()))
     return references, headings
+
+
+def missing_page_heading(fields: dict[str, Any], studio: bool) -> str | None:
+    """Return the first missing H1 source across desktop, tablet and phone."""
+    title = text(fields.get("title"))
+    blocks = fields.get("blocks")
+    if not isinstance(blocks, list):
+        blocks = []
+    if not studio:
+        # Default only promotes an opening cover on pages without body text.
+        if title:
+            return None
+        if text(fields.get("body"), fields.get("content")).replace("<p></p>", "").strip():
+            return "title"
+        blocks = blocks[:1]
+
+    # Studio promotes the first visible cover independently at each width.
+    # Other covers have H2s. Both themes fall back to the page title.
+    pending = {"desktop", "tablet", "mobile"}
+    for index, block in enumerate(blocks):
+        if not isinstance(block, dict) or block.get("type") != "hero":
+            continue
+        design = block.get("_design")
+        hidden = False
+        for device in ("desktop", "tablet", "mobile"):
+            layer = design
+            if device != "desktop" and isinstance(design, dict):
+                layer = design.get(device)
+            if isinstance(layer, dict) and isinstance(layer.get("hidden"), bool):
+                hidden = layer["hidden"]
+            if not hidden and device in pending:
+                if not text(block.get("title")):
+                    return f"blocks[{index}].title"
+                pending.remove(device)
+        if not pending:
+            return None
+    return None if title else "title"
 
 
 def route(key: Key) -> str:
@@ -222,7 +276,9 @@ class Audit:
     reverse: dict[Key, list[Key]] = field(default_factory=lambda: defaultdict(list))
     missing: dict[Key, set[Key]] = field(default_factory=lambda: defaultdict(set))
 
-    def issue(self, key, group, code, locale="", path="", detail=""):
+    def issue(
+        self, key: Key, group: str, code: str, locale: str = "", path: str = "", detail: str = ""
+    ) -> None:
         # Never echo whole URLs containing credentials, private preview tokens or query strings.
         self.issues.append(
             {
@@ -236,8 +292,17 @@ class Audit:
         )
 
     def visit(
-        self, key, fields, schema, meta=None, locale="", *, base=None, revision=False, checks=True
-    ):
+        self,
+        key: Key,
+        fields: dict[str, Any],
+        schema: list[dict[str, Any]],
+        meta: dict[str, Any] | None = None,
+        locale: str = "",
+        *,
+        base: dict[str, Any] | None = None,
+        revision: bool = False,
+        checks: bool = True,
+    ) -> None:
         refs, headings = inspect_values(fields, schema)
         for ref in refs:
             target, problem = self.catalog.resolve(key, ref, remember_missing=self.collect_edges)
@@ -285,18 +350,11 @@ class Audit:
                 str(len(description)),
             )
 
-        blocks = effective.get("blocks")
-        if not isinstance(blocks, list):
-            blocks = []
-        heroes = [b for b in blocks if isinstance(b, dict) and b.get("type") == "hero"]
-        if key[0] == "page" and self.catalog.studio:
-            if not heroes or not text(heroes[0].get("title")):
-                self.issue(key, "headings", "missing_h1", locale, "blocks")
-            if len(heroes) > 1:
-                self.issue(key, "headings", "extra_h1", locale, "blocks")
-        elif not text(effective.get("title")) and not (
-            key[0] == "page" and heroes and blocks[0] is heroes[0] and text(heroes[0].get("title"))
-        ):
+        if key[0] == "page":
+            missing = missing_page_heading(effective, self.catalog.studio)
+            if missing:
+                self.issue(key, "headings", "missing_h1", locale, missing)
+        elif not text(effective.get("title")):
             self.issue(key, "headings", "missing_h1", locale, "title")
 
     def duplicates(self, changed=None):

@@ -39,6 +39,21 @@ POST_ID = "00000000-0000-4000-8000-000000000001"
 PAGE_ID = "00000000-0000-4000-8000-000000000002"
 COMPOSITE_TYPES = frozenset({"object", "array", "blocks"})
 MAX_COMPOSITE_DEPTH = 4
+MAX_CONTAINER_DEPTH = 2
+CONTAINER_BLOCKS = frozenset(
+    {
+        "container",
+        "stats",
+        "pricing",
+        "faq",
+        "steps",
+        "quote",
+        "text",
+        "features",
+        "gallery",
+        "cta",
+    }
+)
 
 
 def _validate_options(name: str, options: list[str] | None) -> None:
@@ -156,6 +171,24 @@ class FieldDefinition(BaseModel):
     source: Optional[str] = None
 
 
+def validate_page_containers(fields: list[FieldDefinition], depth: int = 0) -> None:
+    """Page containers are real nested blocks. Other content types own their own variants."""
+    blocks = next((field for field in fields if field.name == "blocks"), None)
+    if depth and (not blocks or blocks.type != "blocks" or not blocks.required):
+        raise ValueError("A page container needs a required 'blocks' field of type blocks")
+    if not blocks or blocks.type != "blocks":
+        return
+    for variant in blocks.block_types or []:
+        if depth and variant.name not in CONTAINER_BLOCKS:
+            raise ValueError(f"Block '{variant.name}' is not supported inside a page container")
+        if variant.name == "container":
+            if depth >= MAX_CONTAINER_DEPTH:
+                raise ValueError(
+                    f"At most {MAX_CONTAINER_DEPTH} nested page containers are allowed"
+                )
+            validate_page_containers(variant.children, depth + 1)
+
+
 class ContentTypeCreate(BaseModel):
     """Schema for creating a content type"""
     name: str = Field(..., min_length=1, max_length=100, pattern="^[a-z][a-z0-9_]*$")
@@ -167,6 +200,8 @@ class ContentTypeCreate(BaseModel):
     @model_validator(mode="after")
     def validate_schema(self):
         validate_field_definitions(self.fields)
+        if self.name == "page":
+            validate_page_containers(self.fields)
         return self
 
 
@@ -635,26 +670,46 @@ def _validate_fields(
 HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
 
 
-class BlockDesign(TypedDict, total=False):
-    """Optional metadata on a block instance, shared with packages/visual/design.ts."""
+class DesignSettings(TypedDict, total=False):
+    """Allowed overrides at one viewport size, shared with packages/visual/design.ts."""
 
-    __pydantic_config__ = ConfigDict(extra="forbid", strict=True)
+    # Pydantic 2.5 reads this attribute on TypedDict. It predates the with_config decorator.
+    __pydantic_config__ = ConfigDict(extra="forbid", strict=True)  # type: ignore[misc]
     padY: Annotated[int, Field(ge=0, le=160)]
     padX: Annotated[int, Field(ge=0, le=120)]
+    gap: Annotated[int, Field(ge=0, le=96)]
+    radius: Annotated[int, Field(ge=0, le=80)]
+    columns: Annotated[int, Field(ge=1, le=4)]
+    tracks: Annotated[list[Annotated[int, Field(ge=1, le=12)]], Field(min_length=1, max_length=4)]
+    span: Annotated[int, Field(ge=1, le=4)]
+    vertical: Literal["start", "center", "end", "stretch"]
+    artwork: Literal["theme", "pottery", "product", "cabin"]
+    hidden: bool
     background: HexColor
     color: HexColor
-    backgroundImage: Annotated[str, Field(
-        max_length=500,
-        pattern=(
-            r"^/uploads/(?:[\p{L}\p{N}_-][\p{L}\p{N} _-]*/)*"
-            r"[\p{L}\p{N}_-][\p{L}\p{N} _.-]*\.(?:jpe?g|png|webp|gif|svg|avif)$"
+    # Null removes an inherited image, while an omitted key preserves it.
+    backgroundImage: Annotated[
+        str,
+        Field(
+            max_length=500,
+            pattern=(
+                r"^/uploads/(?:[\p{L}\p{N}_-][\p{L}\p{N} _-]*/)*"
+                r"[\p{L}\p{N}_-][\p{L}\p{N} _.-]*\.(?:jpe?g|png|webp|gif|svg|avif)$"
+            ),
         ),
-    )]
+    ] | None
     font: Literal["sans", "serif", "mono"]
     size: Annotated[int, Field(ge=12, le=36)]
     headingSize: Annotated[int, Field(ge=18, le=96)]
     align: Literal["start", "center", "end"]
     weight: Literal[400, 500, 600, 700, 800]
+
+
+class BlockDesign(DesignSettings, total=False):
+    """Keep the original flat design as the base and store only viewport overrides."""
+
+    tablet: DesignSettings
+    mobile: DesignSettings
 
 
 _block_design = TypeAdapter(BlockDesign)

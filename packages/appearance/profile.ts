@@ -11,6 +11,7 @@ type Profile = Preferences & { profile_key: string | null };
 type Status = 'loading' | 'saving' | 'saved' | 'error' | 'guest';
 type Picker = CustomElementConstructor & {
   guestColor: string;
+  defaultColor: string;
   display(color: string): void;
   saveGuest(color: string): void;
   showSaveError(failed: boolean): void;
@@ -101,7 +102,8 @@ export function connectAccentProfile(request: RequestProfile) {
     const values = { ...server, ...pending };
     const profile = !!server?.profile_key;
     const color =
-      values.accent_color ?? (profile || 'accent_color' in pending ? fallback : picker.guestColor);
+      values.accent_color ??
+      (profile || 'accent_color' in pending ? picker.defaultColor : picker.guestColor);
     picker.display(color);
     picker.showSaveError(status === 'error' && 'accent_color' in pending);
     snapshot = {
@@ -116,7 +118,7 @@ export function connectAccentProfile(request: RequestProfile) {
   }
 
   function guest() {
-    if ('accent_color' in pending) picker.saveGuest(pending.accent_color ?? fallback);
+    if ('accent_color' in pending) picker.saveGuest(pending.accent_color ?? picker.defaultColor);
     pending = {};
     update('guest');
   }
