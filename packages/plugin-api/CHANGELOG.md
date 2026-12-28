@@ -1,5 +1,11 @@
 # @mdhaps/plugin-api
 
+## 1.2.0
+
+### Minor Changes
+
+- 131a8e0: Support the optional IndexNow plugin that tells search engines the address of a post when it is published, updated or unpublished. After-hooks receive `previous_slug` when a save renames an entry.
+
 ## 1.1.0
 
 ### Minor Changes

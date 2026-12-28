@@ -50,7 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Pour un site existant, [effectuez une sauvegarde et testez la restauration](recovery.md) avant la mise à jour. La mise à jour de MDHAPS de `1.0.0` vers `1.0.1` fait passer le schéma de la base de données de la révision `026` à la révision `027`. La mise à jour de `1.0.1` vers `1.1.0` ne modifie pas le schéma, qui reste à la révision `027`. Si seul le style d’un bloc change, la traduction n’est plus signalée comme obsolète. Le lanceur de développement ne configure pas de serveur web public.
+## Passer à MDHAPS 1.2.0
+
+Avant de mettre à jour un site existant, [sauvegardez-le et testez la restauration](recovery.md). Lors de la [mise à jour du serveur](production.md), utilisez l’API, l’interface d’administration et le thème actif de la même version. Le passage de `1.0.1` à `1.2.0` fait passer la base de la révision `027` à `028`. Une nouvelle table relie les brouillons à leurs sources. Le retour au schéma précédent supprime ces liens, mais conserve les brouillons et les fichiers téléversés.
+
+Essayez un ensemble de pages dans l’[éditeur visuel](visual-editor.md). Dès leur enregistrement, les styles globaux s’appliquent à tout le thème. L’[assistant d’importation](transfer.md) permet de vérifier les adresses et de créer des brouillons à publier séparément.
 
 ## Communauté et licence
 

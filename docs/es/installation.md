@@ -7,7 +7,7 @@ Para desarrollar en una estación de trabajo, usa el iniciador local. Escucha en
 Descarga una [versión](https://github.com/spbmolot/MDHAPS-CMS/releases) y verifica la suma de comprobación antes de descomprimirla. También puedes clonar el repositorio. En un servidor usa una etiqueta de versión revisada. Ejecuta los comandos siguientes en la raíz del repositorio o en la carpeta extraída que contiene `package.json`. Nunca descomprimas una versión nueva sobre un sitio en ejecución.
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.2.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

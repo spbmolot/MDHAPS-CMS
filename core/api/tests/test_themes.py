@@ -1,8 +1,11 @@
 """Theme discovery and theme settings API."""
 
+import json
+
 import pytest
 
 from app.config import get_settings
+from app.services.themes import themes_dir
 
 
 @pytest.fixture(autouse=True)
@@ -44,7 +47,10 @@ def test_list_themes_finds_default(api):
     assert "default" in names
     default = next(t for t in data["themes"] if t["name"] == "default")
     assert default["active"] is True
-    assert default["version"] == "1.0.0"
+    for name in ("default", "studio"):
+        package = themes_dir(get_settings()) / name / "package.json"
+        theme = next(t for t in data["themes"] if t["name"] == name)
+        assert theme["version"] == json.loads(package.read_text(encoding="utf-8"))["version"]
 
 
 def test_activate_unknown_theme_404(api):

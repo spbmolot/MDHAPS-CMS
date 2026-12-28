@@ -7,7 +7,7 @@
 [रिलीज़](https://github.com/spbmolot/MDHAPS-CMS/releases) डाउनलोड करें और फ़ाइलें निकालने से पहले चेकसम जाँचें। आप रिपॉज़िटरी का क्लोन भी बना सकते हैं। सर्वर के लिए जाँचा हुआ रिलीज़ टैग लें। नीचे के कमांड रिपॉज़िटरी की मूल डायरेक्टरी या पैकेज से निकाली गई उस डायरेक्टरी में चलाएँ जिसमें `package.json` है। नई रिलीज़ की फ़ाइलें कभी भी चलती साइट के ऊपर न निकालें।
 
 ```sh
-git clone https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.2.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

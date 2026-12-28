@@ -1,6 +1,6 @@
 {
   "name": "@mdhaps/plugin-api",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "MDHAPS Plugin API - Types and utilities for building MDHAPS plugins",
   "license": "MIT",
   "main": "./dist/index.js",

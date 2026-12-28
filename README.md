@@ -8,9 +8,15 @@
 
 [Read the manual](docs/en/README.md) · [Server installation](docs/en/production.md) · [Release archives](docs/en/releases.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
+## Download MDHAPS 1.2.0
+
+[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0.tar.gz) · [Offline manual in ten languages](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.2.0/mdhaps-1.2.0-docs.zip) · [Checksums and release notes](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.2.0)
+
+Both system archives contain the same source code and installation scripts. [Verify the download](docs/en/releases.md) before extracting it. Installation requires an internet connection. To read the manual offline, extract the entire documentation archive and open `index.html`.
+
 ## Run locally
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it and skip the first two commands.
+For local development, use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it, enter the `mdhaps-1.2.0` directory and skip the first two commands.
 
 ```sh
 git clone https://github.com/spbmolot/MDHAPS-CMS.git
@@ -32,9 +38,10 @@ Enter your own administrator email and password when prompted. The installer cre
 
 ## Where to start
 
-- [Publish a first page](docs/en/first-site.md), build layouts in the [visual editor](docs/en/visual-editor.md) and review [translations](docs/en/translations.md).
+- [Publish your first page](docs/en/first-site.md) or start with a kit in the [visual editor](docs/en/visual-editor.md). Each kit creates three drafts. Nest sections in containers, adjust columns for phones and tablets, and preview global styles before applying them to the whole site.
+- [Import posts and pages](docs/en/transfer.md) from WordPress, Ghost, Drupal or Joomla. Try a [sample export](examples/migration/README.md), resolve URL conflicts and review drafts before publishing. The wizard recognizes previously imported items when you resume.
 - Add [forms](docs/en/forms.md), [search](docs/en/search.md) and [analytics](docs/en/analytics.md). Search needs Meilisearch. Analytics needs ClickHouse.
-- Check [links and SEO](docs/en/seo.md), [move content](docs/en/transfer.md) and manage [client sites](docs/en/fleet.md).
+- Review [translations](docs/en/translations.md), check [links and SEO](docs/en/seo.md) and manage [client sites](docs/en/fleet.md).
 - Connect a [headless client](docs/en/api.md), create [themes](docs/en/themes.md) and add [plugins](docs/en/plugins.md).
 
 ## Build and verify
@@ -52,7 +59,7 @@ pnpm release:build
 pnpm release:verify
 ```
 
-For an existing site, [back up and rehearse restoration](docs/en/recovery.md) before updating. Upgrading from MDHAPS `1.0.0` to `1.0.1` moves the database schema from revision `026` to `027`. Upgrading from `1.0.1` to `1.1.0` does not change the schema, which stays at revision `027`. Changes to block styling alone no longer mark translations as outdated. The development launcher does not provision a public web server.
+For an existing site, [back up and rehearse restoration](docs/en/recovery.md) before updating. MDHAPS `1.2.0` upgrades the database from revision `027` to `028` to track imported drafts. Update the API, admin panel and theme together. To enable containers on an existing page type, open the `page` settings, choose **Add missing sections**, review the changes and save the schema.
 
 ## Community and licensing
 

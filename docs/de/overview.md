@@ -50,7 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Bei einer bestehenden Website [erstellen Sie vor dem Update eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Das Update von MDHAPS `1.0.0` auf `1.0.1` hebt das Datenbankschema von Revision `026` auf `027` an. Das Update von `1.0.1` auf `1.1.0` ändert das Schema nicht, es bleibt bei Revision `027`. Ändert sich nur die Gestaltung eines Blocks, gilt die Übersetzung nicht mehr als veraltet. Der Entwicklungs-Launcher richtet keinen öffentlichen Webserver ein.
+## Auf MDHAPS 1.2.0 aktualisieren
+
+Erstellen Sie vor dem Update einer bestehenden Website [eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Verwenden Sie beim [Serverupdate](production.md) API, Verwaltungsoberfläche und aktives Theme aus derselben Version. Beim Wechsel von `1.0.1` auf `1.2.0` wechselt die Datenbank von Revision `027` auf `028`. Eine neue Tabelle ordnet Entwürfe ihren Quellen zu. Bei einer Rückkehr zum früheren Schema gehen diese Zuordnungen verloren. Entwürfe und hochgeladene Dateien bleiben erhalten.
+
+Probieren Sie im [visuellen Editor](visual-editor.md) ein Seitenpaket aus. Gespeicherte globale Stile gelten sofort für das gesamte Theme. Im [Importassistenten](transfer.md) prüfen Sie Adressen und erstellen Entwürfe, die Sie anschließend separat veröffentlichen können.
 
 ## Community und Lizenzierung
 

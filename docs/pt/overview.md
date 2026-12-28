@@ -50,7 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). A atualização do MDHAPS de `1.0.0` para `1.0.1` altera a revisão do esquema do banco de dados de `026` para `027`. A atualização de `1.0.1` para `1.1.0` não altera o esquema, que permanece na revisão `027`. Quando muda apenas o estilo de um bloco, o sistema deixa de marcar a tradução como desatualizada. O inicializador de desenvolvimento não configura um servidor web público.
+## Atualizar para o MDHAPS 1.2.0
+
+Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). Ao [atualizar o servidor](production.md), use a API, o painel de administração e o tema ativo da mesma versão. Na atualização de `1.0.1` para `1.2.0`, o banco de dados passa da revisão `027` para a `028`. Uma nova tabela vincula os rascunhos às respectivas fontes. A reversão do esquema remove esses vínculos, mas mantém os rascunhos e os arquivos enviados.
+
+Experimente um conjunto de páginas no [editor visual](visual-editor.md). Ao salvar os estilos globais, eles passam a valer imediatamente para todo o tema. O [assistente de importação](transfer.md) permite conferir os endereços e criar rascunhos para publicar separadamente.
 
 ## Comunidade e licenças
 

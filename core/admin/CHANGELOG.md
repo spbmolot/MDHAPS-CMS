@@ -1,5 +1,21 @@
 # @mdhaps/admin
 
+## 1.2.0
+
+### Minor Changes
+
+- 2df735f: Preview and import posts and pages from WordPress, Ghost, Drupal, Joomla, feeds, CSV and JSON. The import wizard flags conflicts, reuses matching images and resumes from saved drafts. A separate command can export public WordPress posts, pages and images over HTTPS.
+
+  Back up the database and apply migration `028` before using the updated admin panel. Review and publish imported drafts separately. Downgrading removes the import history used to recognize earlier drafts. It leaves the drafts and uploaded files in place.
+
+- ab7359d: Compose pages with two levels of responsive containers, weighted columns, spans and vertical alignment. Start from a localized site kit and create three unpublished pages in one operation. Preview theme-wide colors, fonts and spacing, then save them separately with the `settings:manage` permission.
+
+  Deploy the updated API, theme and editor together. Extend the page schema from the content type editor to enable containers. Review draft addresses and replace example prices and copy before publishing. Revert affected page revisions and the schema before downgrading.
+
+- ab7359d: Edit spacing, colors, typography, grids and section visibility at desktop, tablet and phone widths. Both themes now support statistics, steps, pricing, quotes and FAQs. The library includes searchable layouts and ready-to-edit sections in ten languages.
+
+  Existing block settings remain the base design. Upgrade the API and theme before adding missing sections to the page schema. To roll back, restore the earlier page revisions and schema before reverting the theme or API.
+
 ## 1.1.0
 
 ### Minor Changes

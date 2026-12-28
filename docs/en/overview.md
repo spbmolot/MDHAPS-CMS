@@ -50,7 +50,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-For an existing site, [back up and rehearse restoration](recovery.md) before updating. Upgrading from MDHAPS `1.0.0` to `1.0.1` moves the database schema from revision `026` to `027`. Upgrading from `1.0.1` to `1.1.0` does not change the schema, which stays at revision `027`. Changes to block styling alone no longer mark translations as outdated. The development launcher does not provision a public web server.
+## Upgrading to MDHAPS 1.2.0
+
+Before updating an existing site, [back it up and test restoration](recovery.md). [Update the server](production.md) with the API, admin panel and active theme from the same release. Upgrading from `1.0.1` to `1.2.0` moves the database from revision `027` to `028`. The new table records which drafts came from each source. Downgrading the schema removes this history but keeps the drafts and uploaded files.
+
+Try a page kit in the [visual editor](visual-editor.md). Saving global styles affects the entire theme immediately. The [import wizard](transfer.md) lets you review addresses and create drafts for separate publication.
 
 ## Community and licensing
 
