@@ -18,10 +18,12 @@ import { useContentType, useContentTypes } from '@/lib/contentTypes';
 import { clearFieldErrors, defaultValues, requiredErrors } from '@/lib/fieldValues';
 import { apiFetch } from '@/lib/api';
 import { useAccess } from '@/lib/access';
+import { useIndependentReview } from '@/components/EditorialPolicy';
+import { approvalCopy } from '@/lib/approvalCopy';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { dateTimeLocalToIso, isScheduleRangeValid } from '@/lib/scheduling';
 import { isValidSlug, slugify } from '@/lib/slug';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
 import {
   alertError,
   alertWarning,
@@ -56,7 +58,9 @@ function NewContentForm({
 }) {
   const router = useRouter();
   const { can } = useAccess();
-  const t = useT();
+  const independent = useIndependentReview();
+  const direct = can('content:publish') && !independent;
+  const { t, locale } = useI18n();
   const { contentTypes, error: contentTypesError } = types;
   const { schema, error: schemaError } = useContentType(contentType);
 
@@ -122,9 +126,9 @@ function NewContentForm({
         body: JSON.stringify({
           content_type_id: contentType,
           slug,
-          status: can('content:publish') ? status : 'draft',
-          publish_at: can('content:publish') ? dateTimeLocalToIso(publishAt) : undefined,
-          unpublish_at: can('content:publish') ? dateTimeLocalToIso(unpublishAt) : undefined,
+          status: direct ? status : 'draft',
+          publish_at: direct ? dateTimeLocalToIso(publishAt) : undefined,
+          unpublish_at: direct ? dateTimeLocalToIso(unpublishAt) : undefined,
           fields: values,
         }),
       });
@@ -140,7 +144,12 @@ function NewContentForm({
         setPilot(undefined);
         return;
       }
-      router.push(`/content?type=${encodeURIComponent(contentType)}`);
+      const type = encodeURIComponent(contentType);
+      router.push(
+        independent
+          ? `/content/work?type=${type}&slug=${encodeURIComponent(slug)}`
+          : `/content?type=${type}`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : t('contentForm.createError'));
       setLoading(false);
@@ -181,6 +190,7 @@ function NewContentForm({
         </Link>
       </div>
 
+      {independent && <p className={`mb-6 ${alertWarning}`}>{approvalCopy[locale].guide}</p>}
       {contentTypesError && <div className={`mb-6 ${alertWarning}`}>{contentTypesError}</div>}
 
       {schemaError && <div className={`mb-6 ${alertWarning}`}>{schemaError}</div>}
@@ -226,6 +236,7 @@ function NewContentForm({
                 !schema.fields.some((field) => field.name === 'blocks') && <PageBlocksLink />}
             </section>
             <ContentSettings
+              independent={independent}
               contentType={contentType}
               slug={slug}
               onSlugChange={setSlug}

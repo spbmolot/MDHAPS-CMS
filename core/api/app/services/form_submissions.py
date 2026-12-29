@@ -6,6 +6,7 @@ import io
 import re
 import secrets
 from collections import OrderedDict
+from collections.abc import AsyncGenerator
 from datetime import timedelta
 
 from fastapi import HTTPException, Request
@@ -13,7 +14,9 @@ from multipart.exceptions import MultipartParseError
 from PIL import Image
 from pydantic import EmailStr, TypeAdapter, ValidationError
 from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import Insert as PgInsert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import Insert as SQLiteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -22,17 +25,13 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 
 from app.config import get_settings
 from app.core.datetimes import utc_now
-from app.db.core_models import Content
 from app.db.form_models import Form, FormChallenge, FormRate, LeadFile
-from app.db.models.translation import ContentTranslation, Locale
 from app.schemas.forms import FieldFocus, Submission, View
-from app.services import form_offers
-from app.services.studio import localized_fields
+from app.services.form_catalog import TYPES, Choice, agreed_field
 
 MAX_REQUEST = 11 * 1024 * 1024
 MAX_FILE = 5 * 1024 * 1024
 EMAIL = TypeAdapter(EmailStr)
-TYPES = {"service", "specialist"}
 # Per-worker, bounded guard for optional telemetry. A read-only lookup avoids a
 # write lock on the lead database for every focus change. Only issued challenges
 # can occupy a slot. Aggregate reports count unique attempts, not these hits.
@@ -55,8 +54,12 @@ async def throttle(session: AsyncSession, request: Request, form_id: str, *, sub
     value = f"forms:{form_id}:{submit}:{minute}:{address}"
     bucket = hmac.digest(get_settings().secret_key.encode(), value.encode(), "sha256").hex()
     limit = 10 if submit else 60
-    insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
-    hit = insert(FormRate).values(bucket=bucket, minute=minute, attempts=1)
+    insert: PgInsert | SQLiteInsert = (
+        pg_insert(FormRate)
+        if session.get_bind().dialect.name == "postgresql"
+        else sqlite_insert(FormRate)
+    )
+    hit = insert.values(bucket=bucket, minute=minute, attempts=1)
     result = await session.scalar(
         hit.on_conflict_do_update(
             index_elements=[FormRate.bucket],
@@ -153,106 +156,6 @@ async def consume(session: AsyncSession, form_id: str, data: Submission) -> Form
     return form
 
 
-async def catalog_options(
-    session: AsyncSession,
-    language: str,
-    types: set[str],
-    *,
-    form: Form | None = None,
-    previous: str | None = None,
-    submitting: bool = False,
-    service_slug: str | None = None,
-) -> dict[str, list[dict]]:
-    """Build choices from published content and published translations only."""
-    locale_id = (
-        select(Locale.id)
-        .where(Locale.code == language, Locale.is_active.is_(True))
-        .scalar_subquery()
-    )
-    query = (
-        select(
-            Content.content_type_id,
-            Content.slug,
-            Content.fields,
-            ContentTranslation.fields,
-            Content.id,
-            Content.version,
-            ContentTranslation.version,
-        )
-        .outerjoin(
-            ContentTranslation,
-            (ContentTranslation.content_id == Content.id)
-            & (ContentTranslation.status == "published")
-            & (ContentTranslation.locale_id == locale_id),
-        )
-        .where(Content.status == "published", Content.content_type_id.in_(types))
-        .order_by(Content.slug)
-    )
-    if service_slug is not None:
-        query = query.where(Content.slug == service_slug)
-    rows = await session.execute(query)
-    options = {kind: [] for kind in TYPES}
-    specialists = set()
-    prior = form_offers.read(previous, form, language) if previous and form else None
-    for kind, slug, source, translation, content_id, version, translated_version in rows:
-        fields = localized_fields(kind, source, translation, language)
-        title = str(fields.get("title") or slug)[:200]
-        option = {"value": slug, "label": {language: title}}
-        if kind == "service" and form:
-            duration = fields.get("duration")
-            if submitting:
-                # Used for validation only. A slug may have been reused by another service.
-                option["_id"] = content_id
-                option["_has_duration"] = isinstance(duration, str) and bool(duration)
-            elif isinstance(duration, str) and duration:
-                snapshot = {
-                    "content_id": content_id,
-                    "slug": slug,
-                    "title": title,
-                    "duration": duration,
-                    "version": version,
-                    "translation_version": translated_version,
-                }
-                offer = {**snapshot, "token": form_offers.sign(form, language, snapshot)}
-                if (
-                    prior
-                    and prior["content_id"] == content_id
-                    and prior["slug"] == slug
-                    and prior != snapshot
-                ):
-                    offer["previous"] = {**prior, "token": previous}
-                option["offer"] = offer
-        if kind == "specialist":
-            specialists.add(slug)
-        elif isinstance(source.get("specialist"), str):
-            option["specialist"] = source["specialist"]
-        options[kind].append(option)
-    for option in options["service"]:
-        if option.get("specialist") not in specialists:
-            option.pop("specialist", None)
-    return options
-
-
-async def fields_for(
-    session: AsyncSession,
-    form: Form,
-    language: str,
-    *,
-    previous: str | None = None,
-    submitting: bool = False,
-) -> list[dict]:
-    types = {item["type"] for item in form.fields} & TYPES
-    if not types:
-        return form.fields
-    options = await catalog_options(
-        session, language, types, form=form, previous=previous, submitting=submitting
-    )
-    return [
-        {**item, "options": options[item["type"]]} if item["type"] in types else item
-        for item in form.fields
-    ]
-
-
 class BodyTooLarge(MultiPartException):
     pass
 
@@ -266,7 +169,7 @@ async def multipart(request: Request) -> tuple[Submission, dict[str, LeadFile]]:
     ):
         raise issue(422, "invalid_submission")
 
-    async def limited():
+    async def limited() -> AsyncGenerator[bytes, None]:
         size = 0
         async for chunk in request.stream():
             size += len(chunk)
@@ -337,7 +240,7 @@ def valid_attachment(file: LeadFile) -> bool:
         return False
 
 
-def valid_value(field: dict, value: str) -> bool:
+def valid_value(field: Choice, value: str) -> bool:
     kind = field["type"]
     if kind == "checkbox":
         return value == "true" or (not field["required"] and value == "false")
@@ -358,39 +261,14 @@ def valid_value(field: dict, value: str) -> bool:
     return len(value) <= (5000 if kind == "textarea" else 500)
 
 
-def _service_field(form: Form, data: Submission, field: dict, selected: dict) -> dict:
-    """Validate against the live service, but keep the terms actually displayed."""
-    service_id = selected.pop("_id")
-    has_duration = selected.pop("_has_duration")
-    claim = data.offers.get(field["key"])
-    if not claim:
-        # Old themes send no offers object at all. Accept those leads without
-        # claiming that they saw the duration in the live catalogue.
-        if has_duration and "offers" in data.model_fields_set:
-            raise issue(409, "offer_changed")
-        return field
-
-    def verified(token: str) -> dict:
-        saved = form_offers.read(token, form, data.locale)
-        if not saved or saved["content_id"] != service_id or saved["slug"] != selected["value"]:
-            raise issue(409, "offer_changed")
-        return saved
-
-    shown = verified(claim.current)
-    if claim.previous:
-        shown["previous"] = verified(claim.previous)
-    selected["label"] = {data.locale: shown["title"]}
-    return {**field, "offer": shown}
-
-
 async def validate(
     form: Form,
-    fields: list[dict],
+    fields: list[Choice],
     submission: Submission,
     files: dict[str, LeadFile],
-) -> tuple[dict[str, str], list[dict]]:
+) -> tuple[dict[str, str], list[Choice]]:
     """Evaluate in definition order. An invisible parent hides all its descendants."""
-    values = {}
+    values: dict[str, str] = {}
     visible = []
     remaining = set(submission.values)
     attachments = set(files)
@@ -421,9 +299,9 @@ async def validate(
                     **field,
                     "options": [dict(opt) for opt in field["options"] if opt["value"] == value],
                 }
-                if kind == "service" and value:
+                if value:
                     offers.discard(key)
-                    field = _service_field(form, submission, field, field["options"][0])
+                    field = agreed_field(form, submission, field, field["options"][0])
         visible.append(field)
     if remaining or attachments or offers:
         raise issue(422, "invalid_submission")

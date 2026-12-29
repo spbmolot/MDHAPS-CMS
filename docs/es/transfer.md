@@ -1,8 +1,8 @@
 # Importaciones y entorno de pruebas
 
-[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
+[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
 
-Haz una copia de seguridad y aplica las migraciones hasta la `028` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
+Haz una copia de seguridad y aplica las migraciones hasta la `031` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
 
 ## Quién puede trasladar contenidos
 
@@ -35,6 +35,24 @@ Tras la verificación, revisa el origen detectado. Elige un límite de 1 a 1000 
 En el asistente de WordPress, `wp_type` permite elegir entradas (`posts`), páginas (`pages`) o ambas (`both`, valor predeterminado). En este último caso se alternan hasta el límite conjunto. Compare en `wp_counts` (`total`, `included`, `skipped`, `remaining`) el total declarado por tipo y las cantidades incluidas, omitidas y pendientes. Para el resto elija un tipo o exporte por fechas desde la consola. Omita la opción para fuentes de noticias.
 
 El asistente usa HTTPS público en el puerto 443, valida las direcciones, bloquea redes internas, inicios de sesión y redirecciones y respeta `robots.txt`. Se permite una solicitud por segundo y por servidor, hasta 240 solicitudes en cinco minutos. Si superas el límite, reduce la selección. Si el sitio prohíbe las descargas, pide una exportación al titular.
+
+## Trasladar un sitio WordPress grande por lotes
+
+En Importación, elija WordPress por lotes. Verifique sus permisos sobre la instalación exacta, incluida la ruta. Seleccione entradas, páginas o ambas. Las imágenes requieren `media:write:own`. Empiece con el inventario. El asistente lee hasta 100 000 elementos públicos en lotes de 1 a 50 sin crear borradores.
+
+Revise la lista y confirme por separado la creación de borradores. Solo entonces se copian las imágenes a la biblioteca. Los archivos pueden tener direcciones públicas antes de publicar el contenido. Los cambios y la posición de lectura se guardan juntos para cada lote. Puede cerrar la pestaña.
+
+Cada verificación permite 240 solicitudes, incluidas las comprobaciones de permisos y de las reglas del sitio. Vuelva a verificar la misma dirección después de 15 minutos o al agotar el cupo. Un código nuevo sustituye la sesión anterior. Tras una desconexión o un reinicio, abra la tarea y continúe desde el último lote guardado. Si la lista de origen cambió, repita la comparación.
+
+Antes del lanzamiento, compare el original, la última importación y el borrador actual. Se conservan los cambios del equipo editorial. Revise los conflictos, las entradas ausentes y los archivos no disponibles. Cancelar conserva los archivos y distingue los borradores intactos de los editados. El propietario debe aprobar por separado la publicación y el cambio de dominio.
+
+Descargue el registro de contenidos, enlaces e imágenes `report.csv`, la tabla de direcciones `redirects.csv` y el resumen de lotes `summary.json`. Compruebe los bucles, las cadenas y los destinos que faltan. La tabla señala posibles errores 404. Para comprobar las respuestas HTTP reales tras la publicación, guarde la tabla con el nombre indicado, sustituya la dirección de ejemplo por la de su sitio y ejecute el siguiente comando desde `core/api`.
+
+```bash
+python -m scripts.wp_redirects --origin https://www.example.org --input redirects.csv --output result.csv --offset 0 --limit 100
+```
+
+El comando revisa hasta 500 filas por ejecución con una solicitud por segundo como máximo y sin seguir redirecciones. Cambie `--offset` y el nombre del archivo de salida para el siguiente lote. Revertir la migración `030` borra el registro y los puntos de reanudación. Antes, haga una copia de seguridad.
 
 ## Copias temporales
 

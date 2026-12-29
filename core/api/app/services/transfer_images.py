@@ -125,6 +125,8 @@ async def promote(
     state: stage.State,
     rows: list[dict[str, Any]],
     background: BackgroundTasks,
+    *,
+    prepared: dict[str, Picture] | None = None,
 ) -> tuple[dict[str, str], dict[Path, bytes]]:
     """Only promote references emitted by the HTML sanitizer in the selected batch."""
     from app.api.media import generate_unique_filename, get_upload_dir
@@ -163,7 +165,11 @@ async def promote(
             ):
                 replacements[src] = existing.url
                 continue
-        data = await load(user.user_id, state["id"], digest)
+        data = (
+            prepared[digest].data
+            if prepared is not None
+            else await load(user.user_id, state["id"], digest)
+        )
         extension = info["mime"].split("/")[1]
         name = generate_unique_filename(f"image.{extension}")
         pending[root / name] = data

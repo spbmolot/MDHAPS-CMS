@@ -29,7 +29,11 @@ export function ContainerSection({
           const content = render(child, index);
           if (content == null) return null;
           return (
-            <div key={index} data-visual-cell="" {...cellProps(child._design, editing)}>
+            <div
+              key={typeof child._block_id === 'string' ? child._block_id : index}
+              data-visual-cell=""
+              {...cellProps(child._design, editing)}
+            >
               {content}
             </div>
           );

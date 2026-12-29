@@ -10,6 +10,7 @@ import { fieldText, highlightChange, plainText } from './DiffText';
 
 type Change = {
   path: string;
+  kind?: 'added' | 'removed' | 'changed';
   before: unknown;
   after: unknown;
   translated: unknown;
@@ -186,9 +187,9 @@ function Compare({
         </bdi>
       </div>
       <ul className="divide-y divide-border">
-        {(all ? changes : changes.slice(0, 3)).map((change) => (
+        {(all ? changes : changes.slice(0, 3)).map((change, index) => (
           <ChangeRow
-            key={change.path}
+            key={JSON.stringify([change.path, change.kind, index])}
             change={change}
             language={language}
             label={fieldLabels?.get(change.path)}

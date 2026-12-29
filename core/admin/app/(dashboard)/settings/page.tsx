@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { InterfaceLanguageSelect } from '@/components/InterfaceLanguageSelect';
 import SiteOperations from '@/components/SiteOperations';
+import { EditorialPolicy } from '@/components/EditorialPolicy';
 import { useAccess } from '@/lib/access';
 import { apiFetch } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -247,6 +248,7 @@ export default function SettingsPage() {
         </aside>
         {manageSettings && (
           <div className="min-w-0 space-y-5 sm:space-y-6 xl:col-start-1 xl:row-start-1">
+            <EditorialPolicy />
             {/* General Settings */}
 
             <div className={`${cardClass} p-4 sm:p-6`}>

@@ -30,7 +30,8 @@ from app.services.cms_migration import LIMIT, MAX_IMAGES, MAX_RECORDS, prepare_m
 from app.services.content_import import MAX_BYTES, MAX_ROWS, parse_export
 from app.services.content_types import ensure_content_types_initialized, validate_content_fields
 from app.services.editor_search import title_match
-from app.services.publication import ContentCreate, ContentUpdate, validate_fields_or_422
+from app.services.editorial_policy import require_review
+from app.services.publication import ContentCreate, ContentUpdate, prepare_fields_for_write
 from app.services.translation_state import version_differences
 
 router = APIRouter(dependencies=[Depends(require_human_user)])
@@ -617,11 +618,13 @@ async def _original(session: AsyncSession, row: SandboxEntry) -> Content:
     return original
 
 
-async def _check_fields(session: AsyncSession, kind: str, fields: dict[str, Any]) -> dict[str, Any]:
+async def _check_fields(
+    session: AsyncSession, kind: str, fields: dict[str, Any], previous: dict[str, Any]
+) -> dict[str, Any]:
     if _size(fields) > MAX_BYTES:
         raise HTTPException(413, "too_large")
     definition = await content.content_type_definition(session, get_settings(), kind)
-    return validate_fields_or_422(definition, fields)
+    return prepare_fields_for_write(definition, fields, previous=previous)
 
 
 def _detail(row: SandboxEntry) -> dict[str, Any]:
@@ -646,7 +649,7 @@ async def save_copy(
     await ensure_content_types_initialized(session, get_settings())
     row = await _entry(session, box_id, entry_id, body.lock)
     # The regular update API merges top-level keys. Keep the preview identical.
-    fields = await _check_fields(session, row.kind, {**row.fields, **body.fields})
+    fields = await _check_fields(session, row.kind, {**row.fields, **body.fields}, row.fields)
     row.fields = fields
     row.state = "changed" if next(version_differences(row.original, fields, []), None) else "clean"
     row.edited_by = user.user_id
@@ -664,8 +667,10 @@ async def approve_copy(
     row = await _entry(session, box_id, entry_id, body.lock)
     if row.state != "changed":
         raise HTTPException(409, "copy_conflict")
+    if await require_review(session) and row.edited_by == user.user_id:
+        raise HTTPException(403, "Independent review required")
     await _original(session, row)
-    fields = await _check_fields(session, row.kind, row.fields)
+    fields = await _check_fields(session, row.kind, row.fields, row.fields)
     if next(version_differences(row.fields, fields, []), None):
         raise HTTPException(409, "schema")
     row.state = "approved"

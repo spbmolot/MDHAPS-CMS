@@ -98,10 +98,20 @@ test('an opt-in page trial counts surviving library copies and exports only meas
     const saved = page.waitForRequest((r) => r.url() === content && r.method() === 'POST');
     await create.click();
     await expect(results).toBeVisible();
-    expect((await saved).postDataJSON().fields.blocks).toEqual([
-      { type: 'hero', title: 'Private section' },
-      { type: 'hero', title: 'Private revision' },
+    const blocks = (await saved).postDataJSON().fields.blocks;
+    expect(blocks).toEqual([
+      {
+        type: 'hero',
+        title: 'Private section',
+        _block_id: expect.stringMatching(/^[0-9a-f]{32}$/),
+      },
+      {
+        type: 'hero',
+        title: 'Private revision',
+        _block_id: expect.stringMatching(/^[0-9a-f]{32}$/),
+      },
     ]);
+    expect(blocks[0]._block_id).not.toBe(blocks[1]._block_id);
     await results.getByLabel('Preview vs. publication').selectOption('mismatch');
     await results.getByLabel('Successful imports').fill('2');
     await results.getByLabel('Rejected or failed imports').fill('1');

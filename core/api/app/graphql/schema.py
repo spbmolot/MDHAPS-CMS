@@ -579,9 +579,9 @@ def make_item_resolver(machine_name: str):
                 draft_token
                 and content_preview_token_allows(
                     draft_token,
-                    machine_name,
-                    slug,
+                    content,
                     context["settings"],
+                    allow_revision=False,
                 )
             )
             if not preview_allowed:

@@ -2,6 +2,17 @@
   "name": "Бюро «Форма»",
   "version": "1.1.0",
   "description": "Каталог услуг со страницами специалистов",
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "pageBlocks", "forms", "previewRoutes", "menus"]
+  },
+  "previewRoutes": {
+    "page": "/[locale]/[slug]",
+    "service": "/services/[slug]?lang=[locale]",
+    "specialist": "/specialists/[slug]?lang=[locale]"
+  },
   "reservedSlugs": ["admin", "api", "uploads", "services", "specialists"],
   "locales": ["ru", "en", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],
   "pageBlocks": ["hero", "service_grid", "stats", "faq", "quote", "steps", "pricing", "container"],

@@ -131,8 +131,15 @@ def test_installation_and_maintenance_are_isolated(tmp_path, monkeypatch):
     assert current["restart_required"]
     current = ops.execute(tmp_path, a, "update_plugins")
     assert "seo 2.0.1" in current["plugins_version"]
+    # The installed extensions support 1.x only. A major upgrade must be rejected
+    # before the backup / migration path, even if the controller is still on 1.x.
+    with pytest.raises(ops.FleetError, match="extension_incompatible"):
+        ops.execute(tmp_path, a, "update_cms")
+    assert ops.execute(tmp_path, a, "check") == current
+    cms = source / "package.json"
+    ops._write(cms, {**ops._read(cms), "version": "1.9.1"})
     current = ops.execute(tmp_path, a, "update_cms")
-    assert current["cms_version"] == "2.0.1"
+    assert current["cms_version"] == "1.9.1"
     assert current["backup_count"] == 4
     assert not (one / "core/api/credentials.json").exists()
     assert dotenv_values(one / "core/api/.env") == env1

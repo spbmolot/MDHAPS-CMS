@@ -157,14 +157,23 @@ type Props = {
   stage?: Stage;
   onStage: (stage?: Stage) => void;
   onBusy: (busy: boolean) => void;
-  onReady: (site: string, id: string, signal: AbortSignal) => Promise<void>;
+  onReady?: (site: string, id: string, signal: AbortSignal) => Promise<void>;
+  onBatches?: (site: string) => void;
+  verifyOnly?: { site?: string; onVerified: (site: string) => void; close: () => void };
 };
 
-export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Props) {
+export default function DomainTransfer({
+  stage,
+  onStage,
+  onBusy,
+  onReady,
+  onBatches,
+  verifyOnly,
+}: Props) {
   const { l, d, t, errorMessage } = useTools();
   const { can } = useAccess();
   const canUpload = can('media:write:own');
-  const [site, setSite] = useState('');
+  const [site, setSite] = useState(verifyOnly?.site ?? '');
   const [method, setMethod] = useState<Method>('dns');
   const [rights, setRights] = useState(false);
   const [challenge, setChallenge] = useState<Challenge>();
@@ -209,6 +218,7 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
     setWpType('both');
     setMedia(false);
     setRights(false);
+    verifyOnly?.close();
   }
 
   async function start() {
@@ -238,13 +248,17 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
     const result = await request<Proof>('transfer/domain/' + stage.id + '/verify', 'POST');
     // The verification code must still be valid when the scan starts.
     // Its shorter deadline applies until the first status response.
+    if (verifyOnly && challenge) {
+      verifyOnly.onVerified(challenge.site);
+      return;
+    }
     setProof(result);
     setKind(result.detected === 'feed' ? 'feed' : 'wordpress');
     setPath(result.feed_path ?? '');
   }
 
   async function scan() {
-    if (!stage || !challenge) return;
+    if (!stage || !challenge || !onReady) return;
     const { id } = stage;
     if (!scanning) {
       await request('transfer/domain/' + id + '/scan', 'POST', {
@@ -311,6 +325,7 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
                 data-testid="transfer-site"
                 dir="ltr"
                 value={site}
+                readOnly={!!verifyOnly?.site}
                 maxLength={2048}
                 autoComplete="off"
                 autoCapitalize="none"
@@ -349,6 +364,16 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
           >
             {d.request}
           </button>
+          {verifyOnly && (
+            <button
+              className={btnSecondary + ' ms-2'}
+              type="button"
+              disabled={busy}
+              onClick={cancel}
+            >
+              {t('common.cancel')}
+            </button>
+          )}
         </form>
       ) : (
         <>
@@ -504,6 +529,17 @@ export default function DomainTransfer({ stage, onStage, onBusy, onReady }: Prop
                   {l.recheck}
                 </button>
               )
+            )}
+            {proof && kind === 'wordpress' && !scanning && onBatches && (
+              <button
+                type="button"
+                className={btnSecondary}
+                data-testid="transfer-use-batches"
+                disabled={busy}
+                onClick={() => onBatches(challenge.site)}
+              >
+                {d.wpBatches}
+              </button>
             )}
             <button
               type="button"

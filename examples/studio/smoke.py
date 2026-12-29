@@ -338,7 +338,12 @@ def run(directory, source, target=None):
                      "_design": {"span": 3, "mobile": {"hidden": True}}},
                 ],
             }
-            client.post("/api/content/page", headers=headers, json={
+            # Swap two quotes in the source, then link the translations by ID.
+            # Matching by type and position would hide the wrong quote on mobile.
+            layout["blocks"][0]["_design"]["color"] = "#ff0000"
+            layout["blocks"][2]["_design"]["color"] = "#0000ff"
+            layout["blocks"].reverse()
+            grid_page = client.post("/api/content/page", headers=headers, json={
                 "slug": "grid-test", "status": "published",
                 "fields": {"title": "Отзывы", "blocks": [layout]},
             }).raise_for_status()
@@ -353,10 +358,16 @@ def run(directory, source, target=None):
                     {"type": "quote", "title": "Olga", "text": "Garden"},
                 ],
             }
-            client.post("/api/i18n/content/page/grid-test/translations", headers=headers, json={
-                "locale_code": "en", "status": "published",
-                "fields": {"title": "Reviews", "blocks": [translated]},
-            }).raise_for_status()
+            base_grid = grid_page.json()["fields"]["blocks"][0]
+            translated["_block_id"] = base_grid["_block_id"]
+            for section, original in zip(translated["blocks"], reversed(base_grid["blocks"]), strict=True):
+                section["_block_id"] = original["_block_id"]
+            for locale in locales():
+                if locale["code"] != "ru":
+                    client.post("/api/i18n/content/page/grid-test/translations", headers=headers, json={
+                        "locale_code": locale["code"], "status": "published",
+                        "fields": {"title": "Reviews", "blocks": [translated]},
+                    }).raise_for_status()
             grid_preview = client.post(
                 "/api/content/page/grid-test/preview-token", headers=headers
             ).raise_for_status().json()["preview_token"]

@@ -1,8 +1,8 @@
 # Imports and sandbox
 
-[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
+[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
 
-Back up the site and apply migrations through `028` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
+Back up the site and apply migrations through `031` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
 
 ## Who may migrate content
 
@@ -35,6 +35,24 @@ After verification, check the detected source. Choose a limit of 1–1,000 publi
 In the WordPress wizard, `wp_type` selects posts (`posts`), pages (`pages`) or both (`both`, the default). With both selected, they alternate within the combined limit. For each type check the reported total, included, skipped and remaining items in `wp_counts` (`total`, `included`, `skipped`, `remaining`). For the rest, select one type or export date ranges with the CLI. Omit this option for feeds.
 
 The wizard uses public HTTPS on port 443, validates addresses, rejects internal networks, logins and redirects, and respects `robots.txt`. Scans allow one request per second per host, up to 240 requests in five minutes. Reduce the selection if you hit a limit. If the site prohibits downloading, request an export from the owner.
+
+## Move a large WordPress site in batches
+
+Choose the WordPress batch option in Imports. Verify the exact installation, including its path. Select posts, pages or both. Images require `media:write:own`. Start with the inventory. The wizard reads up to 100,000 public items in batches of 1 to 50 without creating drafts.
+
+Review the list and explicitly confirm draft creation. Only this step copies images into the library. Uploaded files may have public URLs before publication. The worker saves each batch and its checkpoint together. You can close the tab.
+
+Each proof allows 240 requests including ownership and site policy checks. Verify the same address again after 15 minutes or when the quota runs out. A new challenge replaces the previous session. After a network interruption or a server restart, reopen the job and resume from the last committed batch. If the source list changed, run a new comparison.
+
+Before launch, compare the source, the last import and the current draft. Editor changes are preserved. Review conflicts, missing entries and unavailable files. Cancelling keeps files and distinguishes untouched drafts from edited ones. The owner must separately approve publication and domain cutover.
+
+Download the item, link and image ledger `report.csv`, the address map `redirects.csv` and the batch summary `summary.json`. Check the map for loops, chains and missing destinations. It indicates potential 404s. To verify actual HTTP responses after publication, save the map under the indicated name, substitute your site for the example and run the following command from `core/api`.
+
+```bash
+python -m scripts.wp_redirects --origin https://www.example.org --input redirects.csv --output result.csv --offset 0 --limit 100
+```
+
+The command checks up to 500 rows per run at most once per second without following redirects. For the next slice, change `--offset` and choose a new output file. Rolling back migration `030` removes the ledger and checkpoints. Back up first.
 
 ## Temporary copies
 

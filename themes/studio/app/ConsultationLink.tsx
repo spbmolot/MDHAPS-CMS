@@ -44,7 +44,7 @@ export async function ConsultationLink({
       offer.content_id === shown.id &&
       offer.version === shown.version &&
       offer.title === shown.title &&
-      offer.duration === shown.duration
+      offer.duration === (shown.duration ?? '')
     )
       params.set('offer', offer.token);
   }

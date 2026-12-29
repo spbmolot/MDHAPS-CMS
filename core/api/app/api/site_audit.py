@@ -27,6 +27,7 @@ from app.db.session import get_session, get_session_context
 from app.security.auth import TokenData, require_human_user, require_permission
 from app.services.audit_report import Inputs, Report, affected, finish
 from app.services.content_types import ensure_content_types_initialized, row_to_dict
+from app.services.deletion_impact import deletion_impact
 from app.services.editor_search import title_match
 from app.services.plugins import active_plugins
 from app.services.site_audit import Audit, Catalog, text
@@ -446,6 +447,7 @@ async def impact(
     session: Session,
     user: Reader,
     limit: int | None = Query(None, ge=1, le=100),
+    forms_page: int = Query(1, ge=1, le=10000000),
     incoming_page: int = Query(1, ge=1, le=10000000),
     outgoing_page: int = Query(1, ge=1, le=10000000),
     refresh: bool = False,
@@ -468,6 +470,7 @@ async def impact(
         incoming_page=incoming_page,
         outgoing_page=outgoing_page,
     )
+    result["deletion"] = await deletion_impact(session, content_id, key[0], forms_page=forms_page)
     if background:
         result["audit_status"] = status_info
     return result

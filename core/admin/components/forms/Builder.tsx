@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Eye, FolderCog, Globe2, Pencil, Save, Settings2 } from 'lucide-react';
-import { LOCALE_ORDER, LOCALE_NAMES, useI18n, type LocaleCode } from '@/lib/i18n';
+import {
+  LOCALE_ORDER,
+  LOCALE_NAMES,
+  isSupportedLocale,
+  useI18n,
+  type LocaleCode,
+} from '@/lib/i18n';
+import { formLabels } from '@/components/analytics/formLabels';
 import {
   alertError,
   btnPrimary,
@@ -46,17 +53,26 @@ function editable(input: Form | Template, forms: Form[]): FormInput {
   const { slug, title, description, submit_label, fields, published, channels } = input;
   return { slug, title, description, submit_label, fields, published, channels };
 }
-type Props = { initial: Form | Template; catalog: Catalog; close: (saved: boolean) => void };
+type Props = {
+  initial: Form | Template;
+  catalog: Catalog;
+  close: (saved: boolean) => void;
+  report?: { locale: string | null; field: string | null; version: number };
+};
 
-export function Builder({ initial, catalog, close }: Props) {
+export function Builder({ initial, catalog, close, report }: Props) {
   const { locale, t } = useI18n();
   const l = labels[locale];
-  const [language, setLanguage] = useState<LocaleCode>(locale);
+  const [language, setLanguage] = useState<LocaleCode>(
+    report?.locale && isSupportedLocale(report.locale) ? report.locale : locale
+  );
   const [base] = useState(() => editable(initial, catalog.forms));
   const [draft, setDraft] = useState(base);
   const [busy, setBusy] = useState(false);
   const [error, warn] = useState('');
-  const [active, pick] = useState('');
+  const [active, pick] = useState(
+    () => base.fields.find((field) => field.key === report?.field)?.key || ''
+  );
   const [preview, setPreview] = useState(false);
   const dirty = draft !== base;
   const { fields } = draft;
@@ -190,6 +206,14 @@ export function Builder({ initial, catalog, close }: Props) {
           </button>
         </div>
       </header>
+      {current && report && report.version > 0 && report.version !== current.version && (
+        <p role="status" className="rounded-xl bg-surface-muted p-3 text-sm">
+          {formLabels[locale].changed}{' '}
+          <bdi dir="ltr">
+            v{report.version} → v{current.version}
+          </bdi>
+        </p>
+      )}
       {error && (
         <p role="alert" className={alertError + ' sticky top-20 z-10 bg-surface'}>
           {error}

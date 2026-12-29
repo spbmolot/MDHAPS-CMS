@@ -95,7 +95,9 @@ test('build a conditional form and process a private attachment in the inbox', a
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByTestId('lead-delete').click();
   await expect.poll(async () => (await request.get(api, { headers })).status()).toBe(404);
-  await expect(lead).toHaveCount(0);
+  // Other forms may still have leads. The inbox can open the next one automatically.
+  await expect(page.getByTestId('lead-row-' + id)).toHaveCount(0);
+  await expect(page.locator(`[data-lead="${id}"]`)).toHaveCount(0);
   await page.goto(ADMIN_URL + '/forms');
   await card.getByTestId('forms-edit').click();
   await pick('published').uncheck();

@@ -63,7 +63,7 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `GET` | `/api/content/{content_type}` | `page, limit, status, tag, locale` |
 | `POST` | `/api/content/{content_type}` | `—` |
 | `DELETE` | `/api/content/{content_type}/{slug}` | `expected_version` |
-| `GET` | `/api/content/{content_type}/{slug}` | `draft_token, studio_locale` |
+| `GET` | `/api/content/{content_type}/{slug}` | `draft_token, studio_locale, require_preview` |
 | `PUT` | `/api/content/{content_type}/{slug}` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/preview-token` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/publish` | `expected_version` |
@@ -78,6 +78,8 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `POST` | `/api/editor-discussions/{thread_id}/reply` | `—` |
 | `POST` | `/api/editor-discussions/{thread_id}/resolve` | `—` |
 | `GET` | `/api/editorial` | `—` |
+| `GET` | `/api/editorial/policy` | `—` |
+| `PUT` | `/api/editorial/policy` | `—` |
 | `GET` | `/api/editorial/{kind}/{slug}` | `revision` |
 | `POST` | `/api/editorial/{kind}/{slug}` | `—` |
 | `POST` | `/api/editorial/{kind}/{slug}/{revision}/preview` | `—` |
@@ -90,10 +92,15 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `GET` | `/api/fleet/brand` | `—` |
 | `PUT` | `/api/fleet/brand` | `—` |
 | `POST` | `/api/fleet/clients` | `—` |
+| `GET` | `/api/fleet/rollouts` | `—` |
+| `POST` | `/api/fleet/rollouts` | `—` |
+| `POST` | `/api/fleet/rollouts/{rollout_id}/advance` | `—` |
+| `POST` | `/api/fleet/rollouts/{rollout_id}/cancel` | `—` |
 | `POST` | `/api/fleet/sites` | `—` |
 | `PUT` | `/api/fleet/sites/{site_id}/access` | `—` |
 | `POST` | `/api/fleet/sites/{site_id}/actions` | `—` |
 | `GET` | `/api/fleet/sites/{site_id}/backups` | `—` |
+| `POST` | `/api/fleet/sites/{site_id}/reconcile` | `—` |
 | `GET` | `/api/forms` | `—` |
 | `POST` | `/api/forms` | `—` |
 | `GET` | `/api/forms/catalog-impact` | `content_id*` |
@@ -127,6 +134,7 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `GET` | `/api/leads/{lead_id}` | `—` |
 | `PATCH` | `/api/leads/{lead_id}` | `—` |
 | `GET` | `/api/leads/{lead_id}/files/{file_id}` | `—` |
+| `POST` | `/api/leads/{lead_id}/reconcile` | `—` |
 | `POST` | `/api/leads/{lead_id}/retry` | `—` |
 | `GET` | `/api/media` | `page, limit, folder, collection, q, duplicates, mime_type` |
 | `GET` | `/api/media/folders/list` | `—` |
@@ -142,6 +150,7 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `PUT` | `/api/media/{media_id}` | `—` |
 | `GET` | `/api/plugins` | `—` |
 | `GET` | `/api/plugins/capabilities` | `—` |
+| `POST` | `/api/plugins/check-compatibility` | `—` |
 | `GET` | `/api/plugins/hooks/available` | `—` |
 | `POST` | `/api/plugins/sync` | `—` |
 | `DELETE` | `/api/plugins/{slug}` | `—` |
@@ -150,11 +159,13 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `POST` | `/api/plugins/{slug}/enable` | `—` |
 | `GET` | `/api/plugins/{slug}/settings` | `—` |
 | `PUT` | `/api/plugins/{slug}/settings` | `—` |
-| `GET` | `/api/public/forms/{slug}` | `locale, offer, link_service` |
+| `GET` | `/api/public/forms/{slug}` | `locale, offer, service, specialist, link_service` |
 | `POST` | `/api/public/forms/{slug}/field` | `—` |
+| `GET` | `/api/public/forms/{slug}/options` | `kind*, version*, locale, q, cursor, selected` |
 | `POST` | `/api/public/forms/{slug}/submit` | `—` |
 | `POST` | `/api/public/forms/{slug}/view` | `—` |
 | `POST` | `/api/public/studio/services` | `—` |
+| `GET` | `/api/relations/options` | `content_type, locale, q, page, limit` |
 | `POST` | `/api/revalidate/all` | `—` |
 | `POST` | `/api/revalidate/content` | `—` |
 | `POST` | `/api/revalidate/path` | `—` |
@@ -178,11 +189,14 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `PUT` | `/api/settings/theme` | `—` |
 | `GET` | `/api/site-audit` | `group, q, locale, published, page, refresh, background` |
 | `GET` | `/api/site-audit/catalog` | `q, page` |
-| `GET` | `/api/site-audit/impact/{content_id}` | `limit, incoming_page, outgoing_page, refresh, background` |
+| `GET` | `/api/site-audit/impact/{content_id}` | `limit, forms_page, incoming_page, outgoing_page, refresh, background` |
 | `GET` | `/api/site-audit/status` | `—` |
+| `POST` | `/api/starters/remove-demo` | `—` |
 | `GET` | `/api/themes` | `—` |
 | `PUT` | `/api/themes/active` | `dry_run` |
 | `GET` | `/api/themes/blocks` | `—` |
+| `POST` | `/api/themes/check-compatibility` | `—` |
+| `GET` | `/api/themes/preview-routes` | `—` |
 | `POST` | `/api/transfer/apply` | `—` |
 | `POST` | `/api/transfer/domain/challenge` | `—` |
 | `POST` | `/api/transfer/domain/{identifier}/scan` | `—` |
@@ -195,6 +209,14 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `POST` | `/api/transfer/stage/{identifier}/media` | `—` |
 | `GET` | `/api/transfer/stage/{identifier}/media/{digest}` | `—` |
 | `GET` | `/api/transfer/wordpress-plugin` | `—` |
+| `GET` | `/api/transfer/wordpress/jobs` | `—` |
+| `POST` | `/api/transfer/wordpress/jobs` | `—` |
+| `GET` | `/api/transfer/wordpress/jobs/{identifier}` | `—` |
+| `GET` | `/api/transfer/wordpress/jobs/{identifier}/redirects.csv` | `—` |
+| `GET` | `/api/transfer/wordpress/jobs/{identifier}/report` | `kind, state, offset, limit` |
+| `GET` | `/api/transfer/wordpress/jobs/{identifier}/report.csv` | `—` |
+| `GET` | `/api/transfer/wordpress/jobs/{identifier}/summary.json` | `—` |
+| `POST` | `/api/transfer/wordpress/jobs/{identifier}/{action}` | `—` |
 | `GET` | `/api/webhooks` | `page, limit` |
 | `POST` | `/api/webhooks` | `—` |
 | `GET` | `/api/webhooks/events` | `—` |
@@ -269,6 +291,7 @@ Consulta los ejemplos y grupos de servicios en [Configuración](configuration.md
 | `REVALIDATE_SECRET` | `str / None` |
 | `THEME_RUNTIME_URL` | `str / None` |
 | `SYNC_LEASE_SECONDS` | `int` |
+| `SYNC_EXTERNAL_WORKER` | `bool` |
 | `SCHEDULER_INTERVAL_SECONDS` | `float` |
 | `PLUGIN_HOST_URL` | `str / None` |
 | `PLUGIN_HOST_SECRET` | `str / None` |
@@ -291,5 +314,8 @@ Consulta los ejemplos y grupos de servicios en [Configuración](configuration.md
 | `FORM_TELEGRAM_CHAT_ID` | `str` |
 | `FORM_CRM_URL` | `SecretStr / None` |
 | `FORM_CRM_TOKEN` | `SecretStr / None` |
+| `FORM_CRM_EVENT_VERSION` | `Literal['v1', 'v2']` |
+| `FORM_CRM_FIELDS` | `list[str] / str` |
+| `FORM_CRM_IDEMPOTENT` | `bool` |
 | `GEOIP_DB_PATH` | `str / None` |
 | `LOG_LEVEL` | `Literal['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']` |

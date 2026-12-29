@@ -192,8 +192,13 @@ jobs:
       - name: Verify studio types and plugin archives
         run: |
           node examples/studio/types.mjs --check
-          node tests/compatibility/generators.mjs
           python core/plugin-host/test_package.py
+
+      - name: Install and publish from the packaged theme generator
+        run: |
+          python -m pip install -r core/api/requirements.txt
+          pnpm exec playwright install --with-deps chromium
+          node tests/compatibility/generators.mjs --live
 
   api:
     name: API — ruff, pytest
@@ -379,7 +384,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        baseline: [v1.0.0, v1.2.0, v1.3.0]
+        baseline: [v1.0.0, v1.2.0, v1.3.0, v1.3.1]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

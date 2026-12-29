@@ -179,7 +179,9 @@ def test_shared_sections_publish_with_the_installed_theme_schema(
         json={"slug": "overview", "fields": fields, "status": "published"},
     )
     assert response.status_code == 201, response.text
-    assert client.get("/api/content/page/overview").json()["fields"] == fields
+    stored = client.get("/api/content/page/overview").json()["fields"]
+    assert stored == response.json()["fields"]
+    assert test_page_builder.without_generated_ids(stored) == fields
 
 
 @pytest.mark.parametrize(

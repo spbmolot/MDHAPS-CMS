@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 import httpx
@@ -50,6 +51,19 @@ def seed_translations(
         path = f"content/{entry['content_type_id']}/{slug}"
         source = read(path)
         expected = dict(entry, version=1, meta=None, publish_at=None, unpublish_at=None)
+        # This sample contains a single hero and service grid. Server-assigned
+        # IDs may differ per site, but every other property must still match.
+        if entry["content_type_id"] == "page":
+            seen = set()
+            blocks = source["fields"].get("blocks")
+            if not isinstance(blocks, list):
+                raise ValueError(f"Studio source differs from the unedited demo at {path}")
+            for block in blocks:
+                if isinstance(block, dict) and "_block_id" in block:
+                    token = block.pop("_block_id")
+                    if not isinstance(token, str) or not re.fullmatch("[0-9a-f]{32}", token) or token in seen:
+                        raise ValueError(f"Invalid Studio block identity at {path}")
+                    seen.add(token)
         if any(source[key] != value for key, value in expected.items()):
             raise ValueError(f"Studio source differs from the unedited demo at {path}")
         endpoint = f"i18n/{path}/translations"

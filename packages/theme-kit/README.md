@@ -22,6 +22,22 @@ pnpm add @mdhaps/theme-kit
 
 ## 🚀 Quick Start
 
+### Проверка файла темы
+
+В созданном проекте файл `theme.json` описывает работу темы с CMS. Тип `RuntimeThemeManifest` задаёт его структуру. Параметры оформления и слоты компонентов хранятся отдельно в `ThemeManifest`. Функция `validateManifest` распознаёт оба формата.
+
+```typescript
+import { readFile } from 'node:fs/promises'
+import { validateRuntimeManifest, formatValidationResult } from '@mdhaps/theme-kit'
+
+const file = JSON.parse(await readFile('theme.json', 'utf8'))
+const result = validateRuntimeManifest(file)
+console.log(formatValidationResult(result))
+if (!result.valid) process.exitCode = 1
+```
+
+Локальная проверка находит ошибки в диапазонах версий, языках и путях предпросмотра. Перед загрузкой примеров выполните `pnpm cms:check` в созданном проекте. Команда сверит требования с версиями и возможностями конкретной установки.
+
 ### Использование демо-темы
 
 ```typescript

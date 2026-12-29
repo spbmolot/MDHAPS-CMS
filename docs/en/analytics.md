@@ -47,6 +47,14 @@ Issuing a token counts as opening a form. The first focused field or submission 
 
 Content recommendations need `content:read`. Translations also require `translations:read` and `versions:read`. Opening the builder requires `forms:manage`. Catalog matching covers up to 500 popular paths and 500 path and language pairs. For custom URL structures, check the rules in `core/api/app/services/insights.py`.
 
+## Read the form report
+
+Compare opens, starts, submissions and abandonments separately for each form, version and language. An opening without a submission after 30 minutes counts as an abandonment even if the visitor never focused a field. The opening date in UTC determines the reporting period. Replaying an event does not increase counts.
+
+The report shows up to 30 combinations ranked by opens. It flags a shortened list, missing events, unknown languages and older archives that combine languages. Attempts without a recorded opening are counted separately. A dash replaces the conversion rate for groups with pending attempts or incomplete data. Use requests from real visitors to assess conversion.
+
+A weekly recommendation opens the relevant translation or the current form in the visitor’s language. The editor selects the field if it still exists and warns when the version has changed. Incomplete groups do not trigger field recommendations.
+
 ## Weekly report and API
 
 Open the Weekly report tab at `/analytics?tab=weekly`. For an installation under `/admin`, add that prefix. Select a week and use print to save a PDF. Starting Monday at 01:00 UTC the API archives the previous Monday through Sunday. After a temporary failure it retries in five minutes. The snapshot lives in the main site database. Late events do not change an archived report.

@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. Restart, synchronize, enable and test a draft before publishing. If a configured mandatory check cannot run, saving can return `503`. Check the service log, approved version, shared secret and interpreter. To roll back, restore the previous plugin directory and approvals together, restart and synchronize again.
+
+## Theme and extension compatibility
+
+Before deployment send the entire manifest to `POST /api/themes/check-compatibility` or `POST /api/plugins/check-compatibility`. The check returns versions and capabilities. For `409 extension_incompatible` correct the requirements or select a compatible build. These are sample requirements for a theme and a plugin.
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+Use stable `x.y.z` versions. Supported operators are `=`, `>`, `>=`, `<`, `<=`, `^` and `~`. All space-separated conditions must hold. Declare only required capabilities from the list for your type.
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+Legacy manifests without `requires`, `mdhapsVersion` and `requires.mdhaps` are still accepted. When upgrading move the constraint to `requires.cms`, add tested ranges, bump the plugin version and update `approved.json`. Test synchronization and saving a draft on staging before deployment.

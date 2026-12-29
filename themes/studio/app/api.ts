@@ -42,11 +42,16 @@ export const entry = cache(async function entry<K extends ContentTypeName>(
 ) {
   if (typeof slug !== 'string' || !/^[a-z0-9-]+$/.test(slug)) return null;
   const path = '/content/' + kind + '/' + encodeURIComponent(slug);
-  if (kind === 'service' && !token) {
-    return read<Detail<K>>(path + '?studio_locale=' + (locale ?? (await siteLanguages()).primary));
-  }
+  if (token !== undefined && (typeof token !== 'string' || !token || token.length > 4096))
+    return null;
   const query = token ? '?draft_token=' + encodeURIComponent(token) : '';
-  const row = await read<Detail<K>>(path + query);
+  const params = new URLSearchParams(query);
+  if (token) params.set('require_preview', 'true');
+  if (kind === 'service') {
+    params.set('studio_locale', locale ?? (await siteLanguages()).primary);
+    return read<Detail<K>>(path + '?' + params);
+  }
+  const row = await read<Detail<K>>(path + (params.size ? '?' + params : ''));
   if (
     row &&
     locale &&

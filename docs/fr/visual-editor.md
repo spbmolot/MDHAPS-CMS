@@ -50,3 +50,9 @@ Avec le droit `settings:manage`, vous pouvez prévisualiser les styles d’un en
 Utilisez Annuler et Rétablir en cours de modification. Enregistrez une section souvent utilisée dans la bibliothèque et insérez-en une copie sur une autre page. Vérifiez les liens, traductions et textes alternatifs de la copie. Pour les modifications enregistrées, consultez l’[historique des versions](content.md). Vérifiez la compatibilité du thème avant de changer de modèle.
 
 Dans Studio, l’éditeur et le site récupèrent les services publiés via `POST /api/public/studio/services`, jusqu’à 100 identifiants par requête. Le catalogue fournit le délai dans la langue choisie. Si un service manque, vérifiez son adresse et son état de publication.
+
+## Conserver les liens entre sections
+
+Une section déplacée conserve son identifiant. Une copie et tous les blocs qu’elle contient reçoivent de nouveaux identifiants. Vous pouvez changer l’ordre des sections dans la traduction. Studio reprend le style des sections liées à l’original. Default accepte des styles personnalisés. Pour une section indépendante, choisissez l’option réservée à la langue en cours.
+
+Si deux citations ne peuvent pas être associées automatiquement, comparez-les à l’original dans l’éditeur de traduction et choisissez la source de chacune. Si les identifiants manquent dans l’original, enregistrez-le avec les droits de modification ou demandez à un administrateur de préparer les anciennes pages. Avant de publier, testez l’affichage mobile et l’annulation.

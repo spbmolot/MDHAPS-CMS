@@ -50,3 +50,9 @@ Con el permiso `settings:manage` puede probar los estilos de un conjunto y ajust
 Usa deshacer y rehacer al editar. Guarda una sección frecuente en la biblioteca e inserta una copia en otra página. Revisa enlaces, traducciones y textos alternativos de las imágenes de la copia. Para cambios ya guardados usa el [historial de revisiones](content.md). Comprueba la compatibilidad del tema antes de cambiar de plantilla.
 
 En Studio, el editor y el sitio consultan los servicios publicados mediante `POST /api/public/studio/services`, con hasta 100 identificadores por solicitud. El catálogo proporciona el plazo en el idioma elegido. Si falta un servicio, compruebe su dirección y estado de publicación.
+
+## Mantener el vínculo entre secciones
+
+Al mover una sección, se conserva su identificador. Una copia y todos los bloques anidados copiados reciben identificadores nuevos. Puedes cambiar el orden en la traducción. Studio hereda el diseño de las secciones vinculadas del original. Default admite estilos propios. Para una sección independiente, elige la opción de usarla solo en el idioma actual.
+
+Si no se pueden vincular automáticamente dos citas, compáralas con el original en el editor de traducciones y elige la sección correspondiente a cada una. Si el original aún no tiene identificadores, guárdalo con permisos de edición o pide al administrador que prepare las páginas antiguas. Comprueba la vista móvil y la función de deshacer antes de publicar.

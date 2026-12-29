@@ -7,7 +7,7 @@ Nutzen Sie zur Entwicklung auf Ihrem Rechner den lokalen Launcher. Er bindet sic
 Laden Sie ein [Release](https://github.com/spbmolot/MDHAPS-CMS/releases) herunter und prüfen Sie vor dem Entpacken die Prüfsumme. Alternativ können Sie das Repository klonen. Verwenden Sie für Server ein geprüftes Release-Tag. Führen Sie die folgenden Befehle im Stammverzeichnis des Repositorys oder im entpackten Verzeichnis mit `package.json` aus. Entpacken Sie nie eine neue Version über eine laufende Website.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

@@ -1,0 +1,921 @@
+{
+  "starter": "catalog",
+  "brand": "FORM",
+  "homeType": "landing",
+  "type": "product",
+  "locales": [
+    "en",
+    "ru",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "zh",
+    "ja",
+    "hi",
+    "ar"
+  ],
+  "models": [
+    {
+      "name": "landing",
+      "label": "Pages",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "menu",
+          "label": "Menu label",
+          "type": "text"
+        },
+        {
+          "name": "listLabel",
+          "label": "Collection label",
+          "type": "text"
+        },
+        {
+          "name": "sections",
+          "label": "Sections",
+          "type": "array",
+          "item": {
+            "type": "object",
+            "children": [
+              {
+                "name": "title",
+                "label": "Title",
+                "type": "text",
+                "required": true
+              },
+              {
+                "name": "body",
+                "label": "Text",
+                "type": "textarea"
+              }
+            ]
+          },
+          "maxItems": 8
+        }
+      ]
+    },
+    {
+      "name": "product",
+      "label": "Products",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "price",
+          "label": "Price",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "slug": "home",
+      "en": {
+        "title": "Made to stay",
+        "eyebrow": "Furniture and lighting",
+        "description": "Chairs, tables and lighting made in small batches.",
+        "body": "At FORM, one maker follows each piece from the first cut to the final coat of oil.",
+        "menu": "Home",
+        "listLabel": "Collection",
+        "sections": [
+          {
+            "title": "Materials",
+            "body": "We choose the boards in pairs so the grain continues across each tabletop."
+          },
+          {
+            "title": "Repair",
+            "body": "We keep templates for replacement parts and can match the original finish."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Вещи надолго",
+        "eyebrow": "Мебель и свет",
+        "description": "Маленькими сериями выпускаем кресла, столы и светильники.",
+        "body": "В FORM один мастер ведёт каждую вещь от первого распила до последнего слоя масла.",
+        "menu": "Главная",
+        "listLabel": "Коллекция",
+        "sections": [
+          {
+            "title": "Материалы",
+            "body": "Подбираем доски парами, чтобы рисунок дерева на столешнице не прерывался."
+          },
+          {
+            "title": "Ремонт",
+            "body": "Храним шаблоны деталей и можем повторить исходную отделку."
+          }
+        ]
+      },
+      "de": {
+        "title": "Für viele Jahre",
+        "eyebrow": "Möbel und Licht",
+        "description": "Sessel, Tische und Leuchten aus kleinen Serien.",
+        "body": "Bei FORM begleitet eine Person jedes Stück vom ersten Schnitt bis zum letzten Ölauftrag.",
+        "menu": "Startseite",
+        "listLabel": "Kollektion",
+        "sections": [
+          {
+            "title": "Materialien",
+            "body": "Wir wählen Bretter paarweise aus, damit die Maserung der Tischplatte durchläuft."
+          },
+          {
+            "title": "Reparatur",
+            "body": "Wir bewahren Schablonen für Ersatzteile auf und können die Oberfläche wiederherstellen."
+          }
+        ]
+      },
+      "es": {
+        "title": "Hechos para durar",
+        "eyebrow": "Muebles e iluminación",
+        "description": "Sillones, mesas y lámparas en pequeñas series.",
+        "body": "En FORM un artesano acompaña cada pieza desde el primer corte hasta la última capa de aceite.",
+        "menu": "Inicio",
+        "listLabel": "Colección",
+        "sections": [
+          {
+            "title": "Materiales",
+            "body": "Elegimos las tablas por pares para que la veta recorra toda la mesa."
+          },
+          {
+            "title": "Reparación",
+            "body": "Guardamos plantillas para repuestos y podemos reproducir el acabado original."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Faits pour durer",
+        "eyebrow": "Mobilier et luminaires",
+        "description": "Fauteuils, tables et luminaires en petites séries.",
+        "body": "Chez FORM, un artisan suit chaque pièce de la première coupe à la dernière couche d’huile.",
+        "menu": "Accueil",
+        "listLabel": "Collection",
+        "sections": [
+          {
+            "title": "Matériaux",
+            "body": "Nous choisissons les planches par paires pour que le fil du bois traverse tout le plateau."
+          },
+          {
+            "title": "Réparation",
+            "body": "Nous gardons les gabarits des pièces de rechange et pouvons reproduire la finition d’origine."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Feitos para durar",
+        "eyebrow": "Móveis e iluminação",
+        "description": "Poltronas, mesas e luminárias em pequenas séries.",
+        "body": "Na FORM, um artesão acompanha cada peça do primeiro corte à última camada de óleo.",
+        "menu": "Início",
+        "listLabel": "Coleção",
+        "sections": [
+          {
+            "title": "Materiais",
+            "body": "Escolhemos as tábuas aos pares para dar continuidade aos veios da madeira no tampo."
+          },
+          {
+            "title": "Reparo",
+            "body": "Guardamos moldes de peças de reposição e podemos reproduzir o acabamento original."
+          }
+        ]
+      },
+      "zh": {
+        "title": "长久相伴",
+        "eyebrow": "家具与灯具",
+        "description": "小批量制作的扶手椅、桌子和灯具。",
+        "body": "在 FORM，从第一次切割到最后一次上油，每件作品都由同一位工匠完成。",
+        "menu": "首页",
+        "listLabel": "系列",
+        "sections": [
+          {
+            "title": "材料",
+            "body": "我们成对挑选木板，让木纹在桌面上自然延续。"
+          },
+          {
+            "title": "维修",
+            "body": "我们保留了配件模板，也可以复原最初的表面处理效果。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "長く使える道具",
+        "eyebrow": "家具と照明",
+        "description": "椅子やテーブル、照明を少しずつ作っています。",
+        "body": "FORM では最初の切り出しから最後のオイル仕上げまで、一人の職人が担当します。",
+        "menu": "ホーム",
+        "listLabel": "コレクション",
+        "sections": [
+          {
+            "title": "素材",
+            "body": "天板の木目がつながるように、板を二枚ずつ選びます。"
+          },
+          {
+            "title": "修理",
+            "body": "交換用の部品の型を保管し、元の仕上げを再現します。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "लंबा साथ",
+        "eyebrow": "फ़र्नीचर और रोशनी",
+        "description": "छोटी खेप में बनी कुर्सियाँ, मेज़ें और लैंप।",
+        "body": "FORM में पहली कटाई से तेल की आखिरी परत तक एक ही कारीगर हर वस्तु पर काम करता है।",
+        "menu": "मुखपृष्ठ",
+        "listLabel": "संग्रह",
+        "sections": [
+          {
+            "title": "सामग्री",
+            "body": "हम तख्ते जोड़े में चुनते हैं ताकि मेज़ पर लकड़ी की धारियाँ जुड़ी दिखें।"
+          },
+          {
+            "title": "मरम्मत",
+            "body": "हम पुर्ज़ों के साँचे रखते हैं और मूल फ़िनिश दोबारा बना सकते हैं।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "صُنعت لتدوم",
+        "eyebrow": "أثاث وإضاءة",
+        "description": "كراسٍ وطاولات ومصابيح نصنعها على دفعات صغيرة.",
+        "body": "في FORM يتولى حرفي واحد كل قطعة من أول قصّة حتى آخر طبقة من الزيت.",
+        "menu": "الرئيسية",
+        "listLabel": "المجموعة",
+        "sections": [
+          {
+            "title": "المواد",
+            "body": "نختار الألواح في أزواج لتستمر عروق الخشب عبر سطح الطاولة."
+          },
+          {
+            "title": "الإصلاح",
+            "body": "نحتفظ بقوالب قطع الغيار ويمكننا إعادة التشطيب الأصلي."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "about",
+      "en": {
+        "title": "Workshop",
+        "eyebrow": "FORM",
+        "description": "At FORM, one maker follows each piece from the first cut to the final coat of oil.",
+        "body": "Chairs, tables and lighting made in small batches.",
+        "menu": "Workshop",
+        "sections": [
+          {
+            "title": "Materials",
+            "body": "We choose the boards in pairs so the grain continues across each tabletop."
+          },
+          {
+            "title": "Repair",
+            "body": "We keep templates for replacement parts and can match the original finish."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Мастерская",
+        "eyebrow": "FORM",
+        "description": "В FORM один мастер ведёт каждую вещь от первого распила до последнего слоя масла.",
+        "body": "Маленькими сериями выпускаем кресла, столы и светильники.",
+        "menu": "Мастерская",
+        "sections": [
+          {
+            "title": "Материалы",
+            "body": "Подбираем доски парами, чтобы рисунок дерева на столешнице не прерывался."
+          },
+          {
+            "title": "Ремонт",
+            "body": "Храним шаблоны деталей и можем повторить исходную отделку."
+          }
+        ]
+      },
+      "de": {
+        "title": "Werkstatt",
+        "eyebrow": "FORM",
+        "description": "Bei FORM begleitet eine Person jedes Stück vom ersten Schnitt bis zum letzten Ölauftrag.",
+        "body": "Sessel, Tische und Leuchten aus kleinen Serien.",
+        "menu": "Werkstatt",
+        "sections": [
+          {
+            "title": "Materialien",
+            "body": "Wir wählen Bretter paarweise aus, damit die Maserung der Tischplatte durchläuft."
+          },
+          {
+            "title": "Reparatur",
+            "body": "Wir bewahren Schablonen für Ersatzteile auf und können die Oberfläche wiederherstellen."
+          }
+        ]
+      },
+      "es": {
+        "title": "Taller",
+        "eyebrow": "FORM",
+        "description": "En FORM un artesano acompaña cada pieza desde el primer corte hasta la última capa de aceite.",
+        "body": "Sillones, mesas y lámparas en pequeñas series.",
+        "menu": "Taller",
+        "sections": [
+          {
+            "title": "Materiales",
+            "body": "Elegimos las tablas por pares para que la veta recorra toda la mesa."
+          },
+          {
+            "title": "Reparación",
+            "body": "Guardamos plantillas para repuestos y podemos reproducir el acabado original."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Atelier",
+        "eyebrow": "FORM",
+        "description": "Chez FORM, un artisan suit chaque pièce de la première coupe à la dernière couche d’huile.",
+        "body": "Fauteuils, tables et luminaires en petites séries.",
+        "menu": "Atelier",
+        "sections": [
+          {
+            "title": "Matériaux",
+            "body": "Nous choisissons les planches par paires pour que le fil du bois traverse tout le plateau."
+          },
+          {
+            "title": "Réparation",
+            "body": "Nous gardons les gabarits des pièces de rechange et pouvons reproduire la finition d’origine."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Oficina",
+        "eyebrow": "FORM",
+        "description": "Na FORM, um artesão acompanha cada peça do primeiro corte à última camada de óleo.",
+        "body": "Poltronas, mesas e luminárias em pequenas séries.",
+        "menu": "Oficina",
+        "sections": [
+          {
+            "title": "Materiais",
+            "body": "Escolhemos as tábuas aos pares para dar continuidade aos veios da madeira no tampo."
+          },
+          {
+            "title": "Reparo",
+            "body": "Guardamos moldes de peças de reposição e podemos reproduzir o acabamento original."
+          }
+        ]
+      },
+      "zh": {
+        "title": "工坊",
+        "eyebrow": "FORM",
+        "description": "在 FORM，从第一次切割到最后一次上油，每件作品都由同一位工匠完成。",
+        "body": "小批量制作的扶手椅、桌子和灯具。",
+        "menu": "工坊",
+        "sections": [
+          {
+            "title": "材料",
+            "body": "我们成对挑选木板，让木纹在桌面上自然延续。"
+          },
+          {
+            "title": "维修",
+            "body": "我们保留了配件模板，也可以复原最初的表面处理效果。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "工房",
+        "eyebrow": "FORM",
+        "description": "FORM では最初の切り出しから最後のオイル仕上げまで、一人の職人が担当します。",
+        "body": "椅子やテーブル、照明を少しずつ作っています。",
+        "menu": "工房",
+        "sections": [
+          {
+            "title": "素材",
+            "body": "天板の木目がつながるように、板を二枚ずつ選びます。"
+          },
+          {
+            "title": "修理",
+            "body": "交換用の部品の型を保管し、元の仕上げを再現します。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "कार्यशाला",
+        "eyebrow": "FORM",
+        "description": "FORM में पहली कटाई से तेल की आखिरी परत तक एक ही कारीगर हर वस्तु पर काम करता है।",
+        "body": "छोटी खेप में बनी कुर्सियाँ, मेज़ें और लैंप।",
+        "menu": "कार्यशाला",
+        "sections": [
+          {
+            "title": "सामग्री",
+            "body": "हम तख्ते जोड़े में चुनते हैं ताकि मेज़ पर लकड़ी की धारियाँ जुड़ी दिखें।"
+          },
+          {
+            "title": "मरम्मत",
+            "body": "हम पुर्ज़ों के साँचे रखते हैं और मूल फ़िनिश दोबारा बना सकते हैं।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "الورشة",
+        "eyebrow": "FORM",
+        "description": "في FORM يتولى حرفي واحد كل قطعة من أول قصّة حتى آخر طبقة من الزيت.",
+        "body": "كراسٍ وطاولات ومصابيح نصنعها على دفعات صغيرة.",
+        "menu": "الورشة",
+        "sections": [
+          {
+            "title": "المواد",
+            "body": "نختار الألواح في أزواج لتستمر عروق الخشب عبر سطح الطاولة."
+          },
+          {
+            "title": "الإصلاح",
+            "body": "نحتفظ بقوالب قطع الغيار ويمكننا إعادة التشطيب الأصلي."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "contact",
+      "en": {
+        "title": "Ask about a piece",
+        "eyebrow": "Contact",
+        "description": "Tell us which piece you like, your preferred finish and where it will be delivered.",
+        "body": "We usually respond within two working days.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Privacy",
+            "body": "Please leave sensitive information out of your message."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Узнать о заказе",
+        "eyebrow": "Контакты",
+        "description": "Напишите, что вам понравилось, какую отделку вы предпочитаете и куда доставить заказ.",
+        "body": "Обычно мы отвечаем в течение двух рабочих дней.",
+        "menu": "Контакты",
+        "sections": [
+          {
+            "title": "Конфиденциальность",
+            "body": "Пожалуйста, не указывайте в сообщении конфиденциальные данные."
+          }
+        ]
+      },
+      "de": {
+        "title": "Produkt anfragen",
+        "eyebrow": "Kontakt",
+        "description": "Welches Stück gefällt Ihnen, welche Oberfläche wünschen Sie und wohin dürfen wir liefern?",
+        "body": "Wir antworten in der Regel innerhalb von zwei Werktagen.",
+        "menu": "Kontakt",
+        "sections": [
+          {
+            "title": "Datenschutz",
+            "body": "Bitte geben Sie keine vertraulichen Daten in der Nachricht an."
+          }
+        ]
+      },
+      "es": {
+        "title": "Consulta por una pieza",
+        "eyebrow": "Contacto",
+        "description": "Indica qué pieza te gusta, qué acabado prefieres y dónde la recibirás.",
+        "body": "Solemos responder en dos días laborables.",
+        "menu": "Contacto",
+        "sections": [
+          {
+            "title": "Privacidad",
+            "body": "No incluyas datos confidenciales en tu mensaje."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Demander un devis",
+        "eyebrow": "Contact",
+        "description": "Précisez la pièce qui vous plaît, la finition souhaitée et le lieu de livraison.",
+        "body": "Nous répondons en général sous deux jours ouvrés.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Confidentialité",
+            "body": "Merci de ne pas inclure de données sensibles dans votre message."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Consulte uma peça",
+        "eyebrow": "Contato",
+        "description": "Diga qual peça chamou sua atenção, o acabamento de sua preferência e o local da entrega.",
+        "body": "Costumamos responder em até dois dias úteis.",
+        "menu": "Contato",
+        "sections": [
+          {
+            "title": "Privacidade",
+            "body": "Evite incluir dados confidenciais na sua mensagem."
+          }
+        ]
+      },
+      "zh": {
+        "title": "咨询产品",
+        "eyebrow": "联系我们",
+        "description": "请告诉我们你喜欢的款式、希望的表面处理方式和收货地点。",
+        "body": "我们通常会在两个工作日内回复。",
+        "menu": "联系我们",
+        "sections": [
+          {
+            "title": "隐私",
+            "body": "请勿在留言中提供敏感信息。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "製品のご相談",
+        "eyebrow": "お問い合わせ",
+        "description": "気になる製品、ご希望の仕上げ、お届け地域をお知らせください。",
+        "body": "通常、2営業日以内に返信します。",
+        "menu": "お問い合わせ",
+        "sections": [
+          {
+            "title": "プライバシー",
+            "body": "機密情報は入力しないでください。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "उत्पाद के बारे में पूछें",
+        "eyebrow": "संपर्क",
+        "description": "बताएँ कि कौन सी वस्तु पसंद है, कैसी फ़िनिश चाहिए और सामान कहाँ भेजना है।",
+        "body": "हम आम तौर पर दो कार्यदिवस में जवाब देते हैं।",
+        "menu": "संपर्क",
+        "sections": [
+          {
+            "title": "गोपनीयता",
+            "body": "संदेश में गोपनीय जानकारी न लिखें।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "استفسر عن قطعة",
+        "eyebrow": "تواصل معنا",
+        "description": "أخبرنا عن القطعة التي أعجبتك والتشطيب الذي تفضله ووجهة التوصيل.",
+        "body": "نرد عادة خلال يومي عمل.",
+        "menu": "تواصل معنا",
+        "sections": [
+          {
+            "title": "الخصوصية",
+            "body": "يرجى عدم تضمين معلومات حساسة في الرسالة."
+          }
+        ]
+      }
+    }
+  ],
+  "items": [
+    {
+      "slug": "arc",
+      "en": {
+        "title": "Arc lounge chair",
+        "eyebrow": "Seating",
+        "description": "Curved oak and a soft linen seat.",
+        "body": "The back is bent from a single strip of oak. The cushion cover comes off for cleaning. Seat height 41 cm.",
+        "price": "€ 480"
+      },
+      "ru": {
+        "title": "Кресло Arc",
+        "eyebrow": "Кресла",
+        "description": "Гнутый дуб и мягкое сиденье из льна.",
+        "body": "Спинку гнём из одной полосы дуба. Чехол подушки снимается для чистки. Высота сиденья 41 см.",
+        "price": "€ 480"
+      },
+      "de": {
+        "title": "Sessel Arc",
+        "eyebrow": "Sitzmöbel",
+        "description": "Gebogene Eiche und ein weicher Leinensitz.",
+        "body": "Die Lehne ist aus einem Stück Eiche gebogen. Der Kissenbezug lässt sich abnehmen. Sitzhöhe 41 cm.",
+        "price": "€ 480"
+      },
+      "es": {
+        "title": "Sillón Arc",
+        "eyebrow": "Asientos",
+        "description": "Roble curvado y asiento blando de lino.",
+        "body": "El respaldo se curva a partir de una sola tira de roble. La funda se retira para limpiarla. Altura del asiento 41 cm.",
+        "price": "€ 480"
+      },
+      "fr": {
+        "title": "Fauteuil Arc",
+        "eyebrow": "Assises",
+        "description": "Chêne cintré et assise moelleuse en lin.",
+        "body": "Le dossier est cintré dans une seule lame de chêne. Le coussin est déhoussable. Hauteur d’assise 41 cm.",
+        "price": "€ 480"
+      },
+      "pt": {
+        "title": "Poltrona Arc",
+        "eyebrow": "Assentos",
+        "description": "Carvalho curvo e assento macio de linho.",
+        "body": "O encosto é curvado a partir de uma única tira de carvalho. A capa é removível para limpeza. Altura do assento de 41 cm.",
+        "price": "€ 480"
+      },
+      "zh": {
+        "title": "Arc 休闲椅",
+        "eyebrow": "座椅",
+        "description": "弯曲的橡木与柔软的亚麻坐垫。",
+        "body": "椅背由一整条橡木弯制而成。坐垫套可拆洗。座高 41 厘米。",
+        "price": "€ 480"
+      },
+      "ja": {
+        "title": "Arc ラウンジチェア",
+        "eyebrow": "椅子",
+        "description": "曲げたオーク材と柔らかなリネンの座面。",
+        "body": "背もたれは一枚のオーク材を曲げて作ります。クッションカバーは取り外して洗えます。座面高は41cm。",
+        "price": "€ 480"
+      },
+      "hi": {
+        "title": "Arc आरामकुर्सी",
+        "eyebrow": "बैठने की जगह",
+        "description": "मुड़ी हुई ओक की लकड़ी और लिनन की मुलायम सीट।",
+        "body": "पीठ का सहारा ओक की एक ही पट्टी मोड़कर बनता है। कुशन का कवर सफ़ाई के लिए निकल जाता है। सीट की ऊँचाई 41 सेमी है।",
+        "price": "€ 480"
+      },
+      "ar": {
+        "title": "كرسي الاسترخاء Arc",
+        "eyebrow": "مقاعد",
+        "description": "خشب بلوط منحني ومقعد من الكتان الناعم.",
+        "body": "صنعنا الظهر بثني شريحة واحدة من البلوط. يمكن نزع غطاء الوسادة للتنظيف. ارتفاع المقعد 41 سم.",
+        "price": "€ 480"
+      }
+    },
+    {
+      "slug": "line",
+      "en": {
+        "title": "Line dining table",
+        "eyebrow": "Tables",
+        "description": "A long ash table for six.",
+        "body": "The legs detach for narrow staircases. The top measures 180 × 90 cm and takes a fresh coat of oil once a year.",
+        "price": "€ 920"
+      },
+      "ru": {
+        "title": "Обеденный стол Line",
+        "eyebrow": "Столы",
+        "description": "Длинный стол из ясеня на шестерых.",
+        "body": "Ножки снимаются, чтобы стол прошёл по узкой лестнице. Столешницу размером 180 × 90 см раз в год покрывают маслом.",
+        "price": "€ 920"
+      },
+      "de": {
+        "title": "Esstisch Line",
+        "eyebrow": "Tische",
+        "description": "Ein langer Tisch aus Esche für sechs.",
+        "body": "Für schmale Treppen lassen sich die Beine abnehmen. Die Platte misst 180 × 90 cm und wird einmal im Jahr geölt.",
+        "price": "€ 920"
+      },
+      "es": {
+        "title": "Mesa de comedor Line",
+        "eyebrow": "Mesas",
+        "description": "Una mesa larga de fresno para seis.",
+        "body": "Las patas se quitan para subir escaleras estrechas. El tablero de 180 × 90 cm se aceita una vez al año.",
+        "price": "€ 920"
+      },
+      "fr": {
+        "title": "Table à manger Line",
+        "eyebrow": "Tables",
+        "description": "Une longue table en frêne pour six.",
+        "body": "Les pieds se démontent pour les escaliers étroits. Le plateau de 180 × 90 cm s’huile une fois par an.",
+        "price": "€ 920"
+      },
+      "pt": {
+        "title": "Mesa de jantar Line",
+        "eyebrow": "Mesas",
+        "description": "Uma longa mesa de freixo para seis.",
+        "body": "Os pés saem para passar em escadas estreitas. O tampo mede 180 × 90 cm e recebe óleo uma vez por ano.",
+        "price": "€ 920"
+      },
+      "zh": {
+        "title": "Line 餐桌",
+        "eyebrow": "桌子",
+        "description": "可供六人围坐的白蜡木长桌。",
+        "body": "桌腿可拆，方便搬过狭窄的楼梯。桌面尺寸为 180 × 90 厘米，每年上油一次。",
+        "price": "€ 920"
+      },
+      "ja": {
+        "title": "Line ダイニングテーブル",
+        "eyebrow": "テーブル",
+        "description": "六人掛けの長いタモ材のテーブル。",
+        "body": "狭い階段でも運べるよう脚を取り外せます。180 × 90cm の天板には年に一度オイルを塗ります。",
+        "price": "€ 920"
+      },
+      "hi": {
+        "title": "Line डाइनिंग टेबल",
+        "eyebrow": "मेज़ें",
+        "description": "छह लोगों के लिए ऐश की लकड़ी की लंबी मेज़।",
+        "body": "सँकरी सीढ़ियों के लिए पाये निकल जाते हैं। 180 × 90 सेमी की सतह पर साल में एक बार तेल लगाया जाता है।",
+        "price": "€ 920"
+      },
+      "ar": {
+        "title": "طاولة طعام Line",
+        "eyebrow": "طاولات",
+        "description": "طاولة طويلة من خشب الدردار لستة أشخاص.",
+        "body": "يمكن فك الأرجل لنقلها على السلالم الضيقة. يبلغ قياس السطح 180 × 90 سم ويُدهن بالزيت مرة في السنة.",
+        "price": "€ 920"
+      }
+    },
+    {
+      "slug": "cove",
+      "en": {
+        "title": "Cove pendant light",
+        "eyebrow": "Lighting",
+        "description": "A hand-thrown shade in warm white clay.",
+        "body": "A glazed interior directs light down to the table. The ceramic shade is 28 cm across and hangs from a braided cord.",
+        "price": "€ 240"
+      },
+      "ru": {
+        "title": "Подвесной светильник Cove",
+        "eyebrow": "Свет",
+        "description": "Плафон из белой глины тёплого оттенка, сделанный на круге.",
+        "body": "Глазурь внутри плафона направляет свет на стол. Керамический плафон диаметром 28 см висит на плетёном шнуре.",
+        "price": "€ 240"
+      },
+      "de": {
+        "title": "Pendelleuchte Cove",
+        "eyebrow": "Licht",
+        "description": "Ein handgedrehter Schirm aus warmweißem Ton.",
+        "body": "Die Innenglasur lenkt das Licht auf den Tisch. Der Keramikschirm mit 28 cm Durchmesser hängt an einer geflochtenen Schnur.",
+        "price": "€ 240"
+      },
+      "es": {
+        "title": "Lámpara colgante Cove",
+        "eyebrow": "Iluminación",
+        "description": "Una pantalla torneada a mano en arcilla blanca cálida.",
+        "body": "El esmalte interior dirige la luz hacia la mesa. La pantalla de cerámica mide 28 cm de diámetro y cuelga de un cable trenzado.",
+        "price": "€ 240"
+      },
+      "fr": {
+        "title": "Suspension Cove",
+        "eyebrow": "Éclairage",
+        "description": "Un abat-jour tourné à la main en terre blanc chaud.",
+        "body": "L’émail intérieur dirige la lumière vers la table. L’abat-jour de 28 cm de diamètre est suspendu à un cordon tressé.",
+        "price": "€ 240"
+      },
+      "pt": {
+        "title": "Pendente Cove",
+        "eyebrow": "Iluminação",
+        "description": "Cúpula torneada à mão em argila branca de tom quente.",
+        "body": "O esmalte interno direciona a luz para a mesa. A cúpula de cerâmica mede 28 cm de diâmetro e pende de um fio trançado.",
+        "price": "€ 240"
+      },
+      "zh": {
+        "title": "Cove 吊灯",
+        "eyebrow": "灯具",
+        "description": "以暖白色陶土手工拉坯制成的灯罩。",
+        "body": "内层釉面将光线引向桌面。直径 28 厘米的陶瓷灯罩悬挂在编织线上。",
+        "price": "€ 240"
+      },
+      "ja": {
+        "title": "Cove ペンダントライト",
+        "eyebrow": "照明",
+        "description": "温かみのある白い粘土をろくろで成形したシェード。",
+        "body": "内側の釉薬が光をテーブルに向けます。直径28cmの陶器のシェードを組みひもで吊るします。",
+        "price": "€ 240"
+      },
+      "hi": {
+        "title": "Cove लटकता लैंप",
+        "eyebrow": "रोशनी",
+        "description": "हल्की क्रीम रंग की मिट्टी को चाक पर ढालकर बना शेड।",
+        "body": "अंदर की चमकीली परत मेज़ की ओर रोशनी भेजती है। 28 सेमी व्यास का यह शेड बुनी हुई डोरी से लटकता है।",
+        "price": "€ 240"
+      },
+      "ar": {
+        "title": "مصباح معلّق Cove",
+        "eyebrow": "إضاءة",
+        "description": "غطاء من طين أبيض دافئ شُكّل يدويًا على دولاب الخزف.",
+        "body": "يوجّه الطلاء الزجاجي الداخلي الضوء نحو الطاولة. يتدلى الغطاء الخزفي بقطر 28 سم من سلك مجدول.",
+        "price": "€ 240"
+      }
+    }
+  ],
+  "form": {
+    "slug": "catalog-inquiry",
+    "title": {
+      "en": "Ask about a piece",
+      "ru": "Узнать о заказе",
+      "de": "Produkt anfragen",
+      "es": "Consulta por una pieza",
+      "fr": "Demander un devis",
+      "pt": "Consulte uma peça",
+      "zh": "咨询产品",
+      "ja": "製品のご相談",
+      "hi": "उत्पाद के बारे में पूछें",
+      "ar": "استفسر عن قطعة"
+    },
+    "submit_label": {
+      "en": "Send",
+      "ru": "Отправить",
+      "de": "Senden",
+      "es": "Enviar",
+      "fr": "Envoyer",
+      "pt": "Enviar",
+      "zh": "发送",
+      "ja": "送信",
+      "hi": "भेजें",
+      "ar": "إرسال"
+    },
+    "published": true,
+    "fields": [
+      {
+        "key": "name",
+        "type": "text",
+        "required": true,
+        "label": {
+          "en": "Name",
+          "ru": "Имя",
+          "de": "Name",
+          "es": "Nombre",
+          "fr": "Nom",
+          "pt": "Nome",
+          "zh": "姓名",
+          "ja": "お名前",
+          "hi": "नाम",
+          "ar": "الاسم"
+        }
+      },
+      {
+        "key": "email",
+        "type": "email",
+        "required": true,
+        "label": {
+          "en": "Email",
+          "ru": "Электронная почта",
+          "de": "E-Mail",
+          "es": "Correo electrónico",
+          "fr": "Adresse e-mail",
+          "pt": "E-mail",
+          "zh": "电子邮箱",
+          "ja": "メールアドレス",
+          "hi": "ईमेल",
+          "ar": "البريد الإلكتروني"
+        }
+      },
+      {
+        "key": "subject",
+        "type": "text",
+        "required": false,
+        "label": {
+          "en": "Subject",
+          "ru": "Тема",
+          "de": "Betreff",
+          "es": "Asunto",
+          "fr": "Objet",
+          "pt": "Assunto",
+          "zh": "主题",
+          "ja": "件名",
+          "hi": "विषय",
+          "ar": "الموضوع"
+        }
+      },
+      {
+        "key": "message",
+        "type": "textarea",
+        "required": true,
+        "label": {
+          "en": "Message",
+          "ru": "Сообщение",
+          "de": "Nachricht",
+          "es": "Mensaje",
+          "fr": "Message",
+          "pt": "Mensagem",
+          "zh": "留言",
+          "ja": "メッセージ",
+          "hi": "संदेश",
+          "ar": "الرسالة"
+        }
+      }
+    ]
+  }
+}

@@ -21,6 +21,7 @@ from app.db.models.content_version import ContentVersion
 from app.db.models.editorial import EditorialRevision
 from app.db.session import get_session_context
 from app.services.audit import record_audit
+from app.services.editorial_policy import require_review
 from app.services.events import handle_content_event
 from app.services.search_indexer import content_to_dict
 from app.services.sync_jobs import enqueue_content
@@ -187,6 +188,9 @@ async def _apply_due_transition(
             Content.status == candidate.status,
         )
         if action == "publish":
+            # Jobs created before independent review was enabled cannot bypass it.
+            if await require_review(session):
+                return None
             statement = statement.where(
                 Content.status == "draft",
                 Content.publish_at <= now,

@@ -155,5 +155,5 @@ For an installation that tracks Git directly, unset `MDHAPS_SOURCE_DIR` and use 
 For a standalone API build the image from the project root. The example below uses Python 3.12. Mount persistent storage for data, configuration, uploads and backups. Pass connection settings and both secret keys through the environment. The Linux service example runs `core/api/start.sh` with `ENVIRONMENT=production`. After restart check `GET /api/health/ready`. Expect HTTP 503 when the database is unavailable.
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```

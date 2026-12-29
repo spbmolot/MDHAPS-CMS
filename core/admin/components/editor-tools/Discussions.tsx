@@ -13,6 +13,7 @@ type Thread = Note & {
   id: string;
   lock: number;
   path: string;
+  current_path?: string | null;
   source_version: number;
   block_type: string | null;
   revision_id: string | null;
@@ -80,7 +81,7 @@ export function Discussions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState<Page>();
-  const snapshot = revision || String(version);
+  const snapshot = JSON.stringify([contentId, revision, version, language]);
   const path = selected?.snapshot === snapshot ? selected.path : '';
   const endpoint = '/api/editor-discussions/';
   const url = endpoint + encodeURIComponent(contentId);
@@ -291,8 +292,14 @@ export function Discussions({
                 const closed = !!thread.resolved_at;
                 const same =
                   thread.revision_id === (revision ?? null) && thread.source_version === version;
-                const active =
-                  same && canWrite && data.targets.some((item) => item.path === thread.path);
+                // Older servers only provide the original address. Never reuse it for another snapshot.
+                const current =
+                  thread.current_path === undefined
+                    ? same
+                      ? thread.path
+                      : null
+                    : thread.current_path;
+                const active = canWrite && data.targets.find((item) => item.path === current);
                 return (
                   <article
                     key={thread.id}
@@ -300,7 +307,10 @@ export function Discussions({
                     className="space-y-3 break-words rounded-xl border border-border bg-surface p-3"
                   >
                     <header className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                      <code className="break-all font-semibold text-primary">{thread.path}</code>
+                      <code dir="ltr" className="break-all font-semibold text-primary">
+                        {thread.path}
+                        {active && active.path !== thread.path && ' → ' + active.path}
+                      </code>
                       {thread.block_type && <span>{thread.block_type}</span>}
                       <span>
                         {thread.revision_number
@@ -312,9 +322,10 @@ export function Discussions({
                         <button
                           type="button"
                           className="text-primary underline"
-                          onClick={() => go(thread.path)}
+                          data-testid={'discussion-go-' + active.path}
+                          onClick={() => go(active.path)}
                         >
-                          {l.go}
+                          {l.go} · <bdi>{active.label}</bdi>
                         </button>
                       )}
                       {closed && (

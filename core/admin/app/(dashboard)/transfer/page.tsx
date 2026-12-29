@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Globe2, FileCheck2, FileUp, RotateCcw } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { Check, Globe2, FileCheck2, FileUp, Layers, RotateCcw } from 'lucide-react';
 
 import { request, useTools } from '@/components/transfer/client';
 import { useAccess } from '@/lib/access';
@@ -41,6 +42,8 @@ import {
   pageTitleClass,
 } from '@/components/ui';
 
+const WordPressBatches = dynamic(() => import('@/components/transfer/WordPressBatches'));
+type Mode = 'domain' | 'file' | 'batches';
 type Input = Source | { name: string; domain: string };
 type Links = Record<string, string>;
 const empty: Created[] = [];
@@ -50,7 +53,10 @@ export default function ImportPage() {
   const { d, l, t, errorMessage } = useTools();
   const { can } = useAccess();
   const canUseDomain = can('settings:manage');
-  const [domain, setDomain] = useState(canUseDomain);
+  const [mode, setMode] = useState<Mode>(canUseDomain ? 'domain' : 'file');
+  const domain = mode === 'domain';
+  const [verifiedSite, setVerifiedSite] = useState<string>();
+  const assignedStage = useRef<string | undefined>(undefined);
   const [rights, setRights] = useState(false);
   const [domainBusy, setDomainBusy] = useState(false);
   const [cleanupFailed, setCleanupFailed] = useState(false);
@@ -63,6 +69,9 @@ export default function ImportPage() {
   useEffect(() => {
     if (!stageId) return;
     return () => {
+      // Once a background job may own the proof, only the server may expire it.
+      // A lost response does not mean the job failed to start.
+      if (assignedStage.current === stageId) return;
       void request('transfer/stage/' + stageId, 'DELETE').catch(() => {
         setCleanupFailed(true);
       });
@@ -103,6 +112,7 @@ export default function ImportPage() {
   const step = done ? 2 : state ? 1 : 0;
 
   function reset() {
+    setVerifiedSite(undefined);
     setRights(false);
     setStage(undefined);
     setCatalog(noMedia);
@@ -270,65 +280,68 @@ export default function ImportPage() {
     <div className="space-y-5 min-w-0 [overflow-wrap:anywhere]">
       <header>
         <h1 className={pageTitleClass}>{t('nav.transfer')}</h1>
-        <p className={pageDescriptionClass}>{l.intro}</p>
+        {mode !== 'batches' && <p className={pageDescriptionClass}>{l.intro}</p>}
       </header>
-      <ol className="flex items-start gap-2 sm:gap-5 text-sm">
-        {[d.source, l.reviewStep, l.report].map((label, i) => (
-          <li
-            key={i}
-            aria-current={step === i ? 'step' : undefined}
-            className={
-              'min-w-0 flex items-center gap-1.5 sm:gap-2 ' +
-              (step === i ? 'font-semibold text-foreground' : 'text-muted') +
-              (i < 2 ? ' flex-1 after:flex-1 after:border-t after:border-border' : '')
-            }
-          >
-            <span
+      {mode !== 'batches' && (
+        <ol className="flex items-start gap-2 sm:gap-5 text-sm">
+          {[d.source, l.reviewStep, l.report].map((label, i) => (
+            <li
+              key={i}
+              aria-current={step === i ? 'step' : undefined}
               className={
-                'flex shrink-0 items-center justify-center rounded-full h-6 w-6 text-xs font-semibold ' +
-                (i === step
-                  ? 'bg-primary text-primary-foreground'
-                  : i < step
-                    ? 'text-success bg-success/10'
-                    : 'bg-surface border border-border')
+                'min-w-0 flex items-center gap-1.5 sm:gap-2 ' +
+                (step === i ? 'font-semibold text-foreground' : 'text-muted') +
+                (i < 2 ? ' flex-1 after:flex-1 after:border-t after:border-border' : '')
               }
             >
-              {step > i ? <Check size={14} aria-hidden="true" /> : i + 1}
-            </span>
-            <span className={step === i ? '' : 'hidden sm:inline'}>{label}</span>
-          </li>
-        ))}
-      </ol>
+              <span
+                className={
+                  'flex shrink-0 items-center justify-center rounded-full h-6 w-6 text-xs font-semibold ' +
+                  (i === step
+                    ? 'bg-primary text-primary-foreground'
+                    : i < step
+                      ? 'text-success bg-success/10'
+                      : 'bg-surface border border-border')
+                }
+              >
+                {step > i ? <Check size={14} aria-hidden="true" /> : i + 1}
+              </span>
+              <span className={step === i ? '' : 'hidden sm:inline'}>{label}</span>
+            </li>
+          ))}
+        </ol>
+      )}
       {!state && canUseDomain && !stage && (
         <div
           role="group"
           aria-label={d.source}
-          className="grid grid-cols-2 gap-1 rounded-xl bg-surface-muted p-1 w-full sm:max-w-lg"
+          className="grid grid-cols-2 sm:grid-cols-3 gap-1 rounded-xl bg-surface-muted p-1 w-full sm:max-w-2xl"
         >
-          {[true, false].map((mode) => {
-            const Icon = mode ? Globe2 : FileUp;
+          {(['domain', 'file', 'batches'] as const).map((choice) => {
+            const Icon = choice === 'domain' ? Globe2 : choice === 'file' ? FileUp : Layers;
             return (
               <button
-                key={String(mode)}
+                key={choice}
                 type="button"
-                data-testid={mode ? 'transfer-domain-mode' : 'transfer-file-mode'}
+                data-testid={'transfer-' + choice + '-mode'}
                 disabled={disabled || domainBusy}
-                aria-pressed={domain === mode}
+                aria-pressed={choice === mode}
                 className={
                   'min-w-0 flex items-center justify-center gap-2 py-2 px-3 text-sm font-semibold rounded-lg ' +
-                  (domain === mode
+                  (choice === 'batches' ? 'col-span-2 sm:col-span-1 ' : '') +
+                  (choice === mode
                     ? 'bg-surface text-primary shadow-sm'
                     : 'text-muted hover:text-foreground')
                 }
                 onClick={() => {
-                  if (mode !== domain) {
+                  if (choice !== mode) {
                     reset();
-                    setDomain(mode);
+                    setMode(choice);
                   }
                 }}
               >
                 <Icon size={16} aria-hidden className="shrink-0" />
-                {mode ? d.domain : l.file}
+                {choice === 'domain' ? d.domain : choice === 'file' ? l.file : d.wpBatches}
               </button>
             );
           })}
@@ -342,12 +355,31 @@ export default function ImportPage() {
             setStage(stage);
           }}
           onBusy={setDomainBusy}
+          onBatches={(site) => {
+            setVerifiedSite(site);
+            setMode('batches');
+          }}
           onReady={async (site, id, signal) => {
             await preview({ name: site, domain: id }, { signal });
           }}
         />
       )}
-      {!state && !domain && (
+      {canUseDomain && mode === 'batches' && (
+        <WordPressBatches
+          stage={stage}
+          onStage={(value) => {
+            if (value) setCleanupFailed(false);
+            setStage(value);
+          }}
+          verifiedSite={verifiedSite}
+          onVerified={setVerifiedSite}
+          onAssign={() => {
+            assignedStage.current = stageId;
+          }}
+          onBusy={setDomainBusy}
+        />
+      )}
+      {!state && mode === 'file' && (
         <section className={cardClass + ' p-4 sm:p-6 space-y-5'}>
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="min-w-0 basis-64 grow">

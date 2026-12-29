@@ -12,7 +12,14 @@ on:
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
 jobs:
+  rehearsal:
+    if: github.ref == 'refs/heads/master' && inputs.publish
+    uses: ./.github/workflows/scale.yml
+    permissions:
+      contents: read
+
   release:
+    needs: rehearsal
     name: Release
     if: github.ref == 'refs/heads/master' && inputs.publish
     permissions:

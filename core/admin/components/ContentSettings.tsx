@@ -17,6 +17,7 @@ type Status = 'draft' | 'published';
 
 interface ContentSettingsProps {
   children?: ReactNode;
+  independent?: boolean;
   contentType: string;
   originalSlug?: string;
   slug: string;
@@ -31,6 +32,7 @@ interface ContentSettingsProps {
 
 export default function ContentSettings({
   children,
+  independent,
   contentType,
   originalSlug,
   slug,
@@ -44,7 +46,7 @@ export default function ContentSettings({
 }: ContentSettingsProps) {
   const t = useT();
   const { can } = useAccess();
-  const canPublish = can('content:publish');
+  const canPublish = can('content:publish') && !independent;
   const invalid = slug !== originalSlug && !!slug && !isValidSlug(slug);
   return (
     <aside className="min-w-0 space-y-5">

@@ -155,5 +155,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 单独部署 API 时，请在项目根目录构建镜像。下例使用 Python 3.12。为数据、配置、上传文件和备份挂载持久卷。通过环境变量传入连接参数和两个密钥。Linux 服务示例用 `ENVIRONMENT=production` 运行 `core/api/start.sh`。重启后检查 `GET /api/health/ready`。数据库不可用时应返回 HTTP 503。
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```

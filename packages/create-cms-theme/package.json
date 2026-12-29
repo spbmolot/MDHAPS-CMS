@@ -1,6 +1,6 @@
 {
   "name": "create-cms-theme",
-  "version": "1.0.0",
+  "version": "1.8.0",
   "description": "CLI for creating MDHAPS themes",
   "author": "MDHAPS Team",
   "license": "MIT",
@@ -9,7 +9,8 @@
     "create-cms-theme": "./dist/index.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "templates"
   ],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",

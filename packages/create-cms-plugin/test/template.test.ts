@@ -31,6 +31,12 @@ describe('renderPlugin', () => {
     const { dir, files } = generate()
     const manifest = JSON.parse(files['plugin.json'])
     expect(manifest).toMatchObject({ slug: 'reading-time', name: 'Reading time', main: 'index.js' })
+    expect(manifest.requires).toEqual({
+      cms: '>=1.8.0 <2.0.0',
+      api: '>=1.8.0 <2.0.0',
+      pluginApi: '>=1.2.0 <2.0.0',
+      capabilities: ['hooks', 'routes', 'settings'],
+    })
     expect(manifest.settings.properties.greeting.default).toBe('Hello')
 
     const plugin = require(path.join(dir, 'index.js'))
@@ -47,6 +53,7 @@ describe('renderPlugin', () => {
 
   it('leaves out what was not asked for', () => {
     const { dir, files } = generate({ hooks: [], withRoute: false, withSettings: false })
+    expect(JSON.parse(files['plugin.json']).requires.capabilities).toEqual([])
     expect(JSON.parse(files['plugin.json']).settings).toBeUndefined()
     const plugin = require(path.join(dir, 'index.js'))
     expect(plugin.hooks).toEqual({})

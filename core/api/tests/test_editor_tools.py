@@ -3,7 +3,7 @@
 import asyncio
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.core.datetimes import utc_now
 from app.db.models.editor_tools import Discussion, DiscussionReply
@@ -253,6 +253,7 @@ def test_blocks_are_pinned_to_saved_versions_replies_and_resolution_are_optimist
     assert c.post(path, headers=h, json=payload).status_code == 409
     thread = c.get(path, headers=h).json()["items"][0]
     assert thread["block_type"] == "hero" and thread["source_version"] == 1
+    assert thread["path"] == "blocks.0" and thread["current_path"] == "blocks.3"
     assert thread["body"] == "Private draft notes" and thread["replies"][0]["body"] == "Looks good"
     assert not thread["resolved_at"] and thread["lock"] == 4
     assert "Private draft notes" not in c.get(live).text
@@ -338,3 +339,91 @@ def test_publisher_needs_translation_release_permission_and_cannot_resolve_as_re
     payload = {"resolved": True, "lock": 2}
     assert c.post(path + "/resolve", headers=reviewer, json=payload).status_code == 403
     assert c.post(path + "/resolve", headers=publisher, json=payload).status_code == 200
+
+
+def test_discussions_follow_fields_and_legacy_snapshots_but_not_copies(builder):
+    client, headers, page = builder
+    live = "/api/content/page/open-studio"
+    record = client.get(live, headers=headers).json()
+    path = NOTES + record["id"]
+    for key in ("blocks.1.items.0.title", "blocks.1", "title"):
+        response = client.post(
+            path, headers=headers, json={"body": key, "path": key, "source_version": 1}
+        )
+        assert response.status_code == 201, response.text
+
+    async def clear_legacy_anchor():
+        async with get_session_context() as db:
+            await db.execute(
+                update(Discussion)
+                .where(Discussion.path == "blocks.1")
+                .values(block_id=None, block_suffix=None)
+            )
+            await db.commit()
+
+    def paths():
+        result = client.get(path, headers=headers).json()
+        return {item["path"]: item["current_path"] for item in result["items"]}
+
+    asyncio.run(clear_legacy_anchor())
+    blocks = page["fields"]["blocks"]
+    moved = blocks.pop(1)
+    clone = {**moved, "_block_id": "a" * 32}
+    blocks.insert(1, clone)
+    blocks.append(moved)
+    assert client.put(
+        live, headers=headers, json={"fields": {"blocks": blocks}, "expected_version": 1}
+    ).is_success
+    assert paths() == {
+        "blocks.1.items.0.title": "blocks.4.items.0.title",
+        "blocks.1": "blocks.4",
+        "title": None,
+    }
+    assert client.put(
+        live, headers=headers, json={"fields": {"blocks": blocks[:-1]}, "expected_version": 2}
+    ).is_success
+    assert all(address is None for address in paths().values())
+
+
+def test_translation_note_moves_with_the_innermost_saved_block(builder):
+    from tests.test_editorial import body
+
+    client, headers, page = builder
+    create_locale(client, headers)
+    work = "/api/editorial/page/open-studio"
+    live = "/api/content/page/open-studio"
+    path = NOTES + client.get(live, headers=headers).json()["id"]
+
+    def save(fields):
+        current = client.get(work, headers=headers).json()
+        change = body(
+            current,
+            "save",
+            locale="ru",
+            fields=fields,
+            translation_id=None,
+            translation_version=None,
+        )
+        response = client.post(work, headers=headers, json=change)
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    first = save(page["fields"])
+    assert client.post(
+        path,
+        headers=headers,
+        json={
+            "locale": "ru",
+            "revision_id": first,
+            "source_version": 1,
+            "path": "blocks.0.title",
+            "body": "Please shorten",
+        },
+    ).is_success
+    second = save({**page["fields"], "blocks": page["fields"]["blocks"][::-1]})
+    for revision, expected in ((first, "blocks.0.title"), (second, "blocks.3.title")):
+        thread = client.get(
+            path, headers=headers, params={"locale": "ru", "revision": revision}
+        ).json()["items"][0]
+        assert thread["revision_id"] == first and thread["current_path"] == expected
+        assert not client.get(path, headers=headers, params={"revision": revision}).json()["items"]

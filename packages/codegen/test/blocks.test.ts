@@ -65,6 +65,7 @@ function typeCheck(source: string) {
 
 describe('composite fields', () => {
   it('supports standalone inline shapes and typed, importable nested interfaces', () => {
+    expect(fieldTsType(sections)).toContain('_block_id?: string');
     expect(fieldTsType(link)).toBe('{ label: string; "open-in"?: "tab" | "window" }');
     const out = generateDts([page]);
     expect(out).toContain('sections: (PageSectionsBlockHero | PageSectionsBlockCardGrid)[];');
@@ -82,6 +83,9 @@ describe('composite fields', () => {
           `
       declare const page: TypedContent<'page'>;
       for (const section of page.fields.sections) {
+        const id: string | undefined = section._block_id;
+        // @ts-expect-error ids must be strings
+        section._block_id = 23;
         section._design = { padX: 18, tablet: { columns: 2 }, mobile: { hidden: false } };
         // @ts-expect-error breakpoints cannot be nested
         section._design = { tablet: { mobile: { padX: 0 } } };

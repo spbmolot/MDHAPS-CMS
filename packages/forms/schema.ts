@@ -1,6 +1,6 @@
 export type Locale = 'en' | 'ru' | 'zh' | 'es' | 'fr' | 'de' | 'pt' | 'ja' | 'ar' | 'hi';
 type Localized = Record<string, string>;
-type Offer = {
+export type Offer = {
   token: string;
   duration: string;
   title: string;
@@ -10,6 +10,14 @@ type Offer = {
   previous?: Offer;
 };
 
+export type Option = {
+  unavailable?: boolean;
+  value: string;
+  label: Localized;
+  specialist?: string | null;
+  offer?: Offer;
+};
+export type CatalogPage = { options: Option[]; has_more: boolean; next_cursor: string | null };
 export type Field = {
   key: string;
   type:
@@ -24,7 +32,10 @@ export type Field = {
     | 'specialist';
   label: Localized;
   required: boolean;
-  options: { value: string; label: Localized; specialist?: string | null; offer?: Offer }[];
+  options: Option[];
+  has_more?: boolean;
+  next_cursor?: string | null;
+  selected?: string | null;
   condition: { field: string; value: string } | null;
 };
 export type Definition = {
@@ -46,12 +57,13 @@ export function missingChoices(field: Field) {
   return (
     field.required &&
     (field.type === 'specialist' || field.type === 'service') &&
-    !field.options.length
+    !field.has_more &&
+    !field.options.some((item) => !item.unavailable)
   );
 }
 
 export function selectedOffer(field: Field, value: string) {
-  if (field.type !== 'service' || !value) return undefined;
+  if ((field.type !== 'service' && field.type !== 'specialist') || !value) return undefined;
   return field.options.find((option) => option.value === value)?.offer;
 }
 
@@ -75,7 +87,7 @@ export function visibleFields(fields: Field[], choices: Record<string, string>) 
 }
 
 function allowed(field: Field, value: unknown) {
-  return field.options.find((option) => option.value === value)?.value || '';
+  return field.options.find((option) => option.value === value && !option.unavailable)?.value || '';
 }
 
 // Only published service and specialist slugs can be supplied via a link.
@@ -87,11 +99,12 @@ export function initialChoices(fields: Field[], query: Prefill) {
   for (const field of fields) {
     if (field.type === 'checkbox') choices[field.key] = 'false';
   }
-  if (service) choices[service.key] = allowed(service, query.service);
+  if (service) choices[service.key] = allowed(service, service.selected || query.service);
   if (specialist) {
-    const suggestion = service?.options.find((o) => o.value === query.service)?.specialist;
+    const suggestion = service?.options.find((o) => o.value === choices[service.key])?.specialist;
     choices[specialist.key] =
-      allowed(specialist, query.specialist) || allowed(specialist, suggestion);
+      allowed(specialist, specialist.selected || query.specialist) ||
+      allowed(specialist, suggestion);
   }
   return choices;
 }

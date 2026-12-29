@@ -31,6 +31,7 @@ from typing_extensions import TypedDict
 from app.config import Settings
 from app.core.logging import get_logger
 from app.db.models.content_type import ContentType
+from app.services.block_identity import BLOCK_ID, block_id_errors
 
 logger = get_logger(__name__)
 
@@ -107,6 +108,8 @@ def validate_field_definitions(fields: list["FieldDefinition"], depth: int = 0) 
                     raise ValueError(f"block '{block.name}': 'type' is reserved for the block name")
                 if any(child.name == "_design" for child in block.children):
                     raise ValueError(f"block '{block.name}': '_design' is reserved for formatting")
+                if any(child.name == BLOCK_ID for child in block.children):
+                    raise ValueError(f"block '{block.name}': '{BLOCK_ID}' is reserved for block identity")
                 validate_field_definitions(block.children, depth + 1)
 
         # A malformed nested default would otherwise break every new entry.
@@ -544,6 +547,8 @@ def validate_content_fields(
     normalized = copy.deepcopy(values)
     errors: list[dict[str, str]] = []
     _validate_fields(type_definition.get("fields", []), normalized, errors, translation=translation)
+    if not errors:
+        errors.extend(block_id_errors(type_definition, normalized))
     return normalized, errors
 
 

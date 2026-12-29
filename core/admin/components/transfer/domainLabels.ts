@@ -2,6 +2,7 @@ import type { LocaleCode } from '@/lib/i18n';
 
 export const domainLabels = {
   en: {
+    wpBatches: 'WordPress in batches',
     wpType: 'WordPress content',
     wpBoth: 'Posts and pages',
     wpPosts: 'Posts',
@@ -11,7 +12,7 @@ export const domainLabels = {
     wpSkipped: 'Skipped',
     wpRemaining: 'Not yet checked',
     wpIncomplete:
-      'The preview limit was reached. Run a separate scan for each type or use the command line to export by date. Repeating the same scan starts from the beginning.',
+      'Preview limit reached. For a full site, start a new transfer with “WordPress in batches”. Repeating this preview starts from the beginning.',
     wpEmpty:
       'No public items of this type were found. Remove the verification code and start a new transfer to change your selection.',
     copy: 'Copy',
@@ -66,6 +67,7 @@ export const domainLabels = {
     invalidMedia: 'Image unavailable or invalid. Check its format and size.',
   },
   ru: {
+    wpBatches: 'WordPress по частям',
     wpType: 'Материалы WordPress',
     wpBoth: 'Записи и страницы',
     wpPosts: 'Записи',
@@ -75,7 +77,7 @@ export const domainLabels = {
     wpSkipped: 'Пропущено',
     wpRemaining: 'Вне проверки',
     wpIncomplete:
-      'Достигнут лимит предпросмотра. Проверьте каждый тип отдельно или выгрузите материалы по датам через командную строку. Повтор с теми же настройками начнётся с первого материала.',
+      'Достигнут лимит предпросмотра. Для переноса всего сайта начните новый сеанс в режиме «WordPress по частям». Повторный предпросмотр начнётся с первого материала.',
     wpEmpty:
       'Открытых материалов выбранного типа нет. Удалите код подтверждения и начните новый перенос, чтобы изменить выбор.',
     copy: 'Скопировать',
@@ -133,6 +135,7 @@ export const domainLabels = {
     invalidMedia: 'Изображение недоступно или повреждено. Проверьте формат и размер.',
   },
   de: {
+    wpBatches: 'WordPress in Etappen',
     wpType: 'WordPress-Inhalte',
     wpBoth: 'Beiträge und Seiten',
     wpPosts: 'Beiträge',
@@ -142,7 +145,7 @@ export const domainLabels = {
     wpSkipped: 'Übersprungen',
     wpRemaining: 'Noch nicht geprüft',
     wpIncomplete:
-      'Das Vorschaulimit ist erreicht. Prüfen Sie jeden Typ einzeln oder exportieren Sie die Inhalte über die Befehlszeile nach Datum. Dieselbe Abfrage beginnt erneut beim ersten Eintrag.',
+      'Das Vorschaulimit ist erreicht. Starten Sie für die gesamte Website eine neue Übertragung mit „WordPress in Etappen“. Die Vorschau beginnt beim erneuten Aufruf von vorn.',
     wpEmpty:
       'Keine öffentlichen Inhalte dieses Typs gefunden. Entfernen Sie den Bestätigungscode und starten Sie für eine andere Auswahl einen neuen Import.',
     copy: 'Kopieren',
@@ -201,6 +204,7 @@ export const domainLabels = {
     invalidMedia: 'Bild nicht verfügbar oder ungültig. Prüfen Sie Format und Größe.',
   },
   es: {
+    wpBatches: 'WordPress por lotes',
     wpType: 'Contenido de WordPress',
     wpBoth: 'Entradas y páginas',
     wpPosts: 'Entradas',
@@ -210,7 +214,7 @@ export const domainLabels = {
     wpSkipped: 'Omitidos',
     wpRemaining: 'Sin revisar',
     wpIncomplete:
-      'Se alcanzó el límite de la vista previa. Revise cada tipo por separado o exporte por fecha desde la línea de comandos. Si repite la consulta, volverá al principio.',
+      'Se alcanzó el límite de la vista previa. Para migrar todo el sitio, inicie una nueva transferencia con «WordPress por lotes». Si repite la vista previa, volverá al principio.',
     wpEmpty:
       'No se encontraron contenidos públicos del tipo seleccionado. Quite el código de verificación e inicie otra migración para cambiar la selección.',
     copy: 'Copiar',
@@ -268,6 +272,7 @@ export const domainLabels = {
     invalidMedia: 'Imagen no disponible o no válida. Revisa el formato y el tamaño.',
   },
   fr: {
+    wpBatches: 'WordPress par lots',
     wpType: 'Contenus WordPress',
     wpBoth: 'Articles et pages',
     wpPosts: 'Articles',
@@ -277,7 +282,7 @@ export const domainLabels = {
     wpSkipped: 'Ignorés',
     wpRemaining: 'Non vérifiés',
     wpIncomplete:
-      'La limite de l’aperçu est atteinte. Vérifiez chaque type séparément ou exportez par date en ligne de commande. Relancer la même analyse reprend au début.',
+      'La limite de l’aperçu est atteinte. Pour tout le site, lancez un nouveau transfert avec « WordPress par lots ». Relancer l’aperçu reprend au début.',
     wpEmpty:
       'Aucun contenu public de ce type. Retirez le code de vérification et démarrez un nouveau transfert pour changer de sélection.',
     copy: 'Copier',
@@ -335,6 +340,7 @@ export const domainLabels = {
     invalidMedia: 'Image indisponible ou non valide. Vérifiez son format et sa taille.',
   },
   pt: {
+    wpBatches: 'WordPress em lotes',
     wpType: 'Conteúdo do WordPress',
     wpBoth: 'Posts e páginas',
     wpPosts: 'Posts',
@@ -344,7 +350,7 @@ export const domainLabels = {
     wpSkipped: 'Ignorados',
     wpRemaining: 'Não verificados',
     wpIncomplete:
-      'O limite da prévia foi atingido. Verifique cada tipo separadamente ou exporte por data na linha de comando. Repetir a mesma verificação volta ao início.',
+      'O limite da prévia foi atingido. Para migrar todo o site, inicie uma nova transferência com “WordPress em lotes”. Repetir a prévia volta ao início.',
     wpEmpty:
       'Nenhum conteúdo público desse tipo foi encontrado. Remova o código de verificação e inicie uma nova transferência para alterar a seleção.',
     copy: 'Copiar',
@@ -401,6 +407,7 @@ export const domainLabels = {
     invalidMedia: 'Imagem indisponível ou inválida. Confira o formato e o tamanho.',
   },
   zh: {
+    wpBatches: '分批迁移 WordPress',
     wpType: 'WordPress 内容',
     wpBoth: '文章和页面',
     wpPosts: '文章',
@@ -410,7 +417,7 @@ export const domainLabels = {
     wpSkipped: '已跳过',
     wpRemaining: '尚未检查',
     wpIncomplete:
-      '已达到预览上限。请分别检查各类内容，或通过命令行按日期导出。使用相同设置重新检查会从头开始。',
+      '已达到预览上限。如需迁移整个站点，请使用“分批迁移 WordPress”开始新的迁移。重新预览会从第一项开始。',
     wpEmpty: '未找到所选类型的公开内容。请移除验证码并重新开始迁移，以更改选择。',
     copy: '复制',
     cleanupFailed: '无法确认私密文件已删除。会话将自动过期。',
@@ -457,6 +464,7 @@ export const domainLabels = {
     invalidMedia: '图片不可用或无效。请检查格式和大小。',
   },
   ja: {
+    wpBatches: 'WordPress の分割移行',
     wpType: 'WordPress のコンテンツ',
     wpBoth: '投稿と固定ページ',
     wpPosts: '投稿',
@@ -466,7 +474,7 @@ export const domainLabels = {
     wpSkipped: 'スキップ',
     wpRemaining: '未確認',
     wpIncomplete:
-      'プレビュー件数の上限に達しました。種類ごとに確認するか、コマンドラインで日付別にエクスポートしてください。同じ条件で再実行すると先頭から始まります。',
+      'プレビュー件数の上限に達しました。サイト全体には「WordPress の分割移行」で新しい移行を開始してください。再びプレビューすると先頭から始まります。',
     wpEmpty:
       '選択した種類の公開コンテンツはありません。確認コードを削除し、新しい移行を開始して選択を変更してください。',
     copy: 'コピー',
@@ -521,6 +529,7 @@ export const domainLabels = {
     invalidMedia: '画像を読み込めません。形式とサイズを確認してください。',
   },
   ar: {
+    wpBatches: 'ووردبريس على دفعات',
     wpType: 'محتوى ووردبريس',
     wpBoth: 'المقالات والصفحات',
     wpPosts: 'المقالات',
@@ -530,7 +539,7 @@ export const domainLabels = {
     wpSkipped: 'تم تخطيها',
     wpRemaining: 'لم تُفحص بعد',
     wpIncomplete:
-      'بلغت المعاينة الحد الأقصى. افحص كل نوع على حدة أو صدّر المحتوى حسب التاريخ من سطر الأوامر. تكرار الفحص بالإعدادات نفسها يبدأ من أول عنصر.',
+      'بلغت المعاينة الحد الأقصى. لنقل الموقع بأكمله ابدأ عملية نقل جديدة عبر «ووردبريس على دفعات». عند تكرار المعاينة ستبدأ من أول عنصر.',
     wpEmpty:
       'لم نعثر على محتوى عام من النوع المحدد. أزل رمز التحقق وابدأ عملية نقل جديدة لتغيير اختيارك.',
     copy: 'نسخ',
@@ -580,6 +589,7 @@ export const domainLabels = {
     invalidMedia: 'الصورة غير متاحة أو غير صالحة. تحقق من التنسيق والحجم.',
   },
   hi: {
+    wpBatches: 'WordPress को भागों में लाएँ',
     wpType: 'WordPress सामग्री',
     wpBoth: 'पोस्ट और पेज',
     wpPosts: 'पोस्ट',
@@ -589,7 +599,7 @@ export const domainLabels = {
     wpSkipped: 'छोड़े गए',
     wpRemaining: 'जाँच शेष',
     wpIncomplete:
-      'पूर्वावलोकन की सीमा पूरी हो गई है। हर प्रकार की अलग से जाँच करें या कमांड लाइन से तारीख के अनुसार निर्यात करें। उन्हीं सेटिंग के साथ दोबारा जाँच शुरू से होगी।',
+      'पूर्वावलोकन की सीमा पूरी हो गई है। पूरी साइट के लिए “WordPress को भागों में लाएँ” से नया स्थानांतरण शुरू करें। पूर्वावलोकन दोबारा चलाने पर शुरुआत से जाँच होगी।',
     wpEmpty:
       'चुने गए प्रकार की कोई सार्वजनिक सामग्री नहीं मिली। चयन बदलने के लिए पुष्टि कोड हटाएँ और नया स्थानांतरण शुरू करें।',
     copy: 'कॉपी करें',

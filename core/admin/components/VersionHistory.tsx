@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 import { useAccess } from '@/lib/access';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { useI18n } from '@/lib/i18n';
+import { blockLabels } from './translation-center/BlockLabels';
 import type { I18nKey } from '@/lib/i18n';
 import { btnSmSecondary, cardClass } from '@/components/ui';
 
@@ -24,11 +25,13 @@ interface VersionHistoryProps {
   contentType: string;
   slug: string;
   currentVersion: number;
+  readOnly?: boolean;
   onRestore?: () => void;
   onVersionConflict: () => void;
 }
 
 interface Difference {
+  change?: 'position';
   path: (string | number)[];
   kind: 'add' | 'remove' | 'replace';
   old?: unknown;
@@ -44,7 +47,7 @@ function Comparison({
   version: number;
   current: number;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const [changes, setChanges] = useState<Difference[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -71,7 +74,9 @@ function Comparison({
   }, [open, path, version, current]);
 
   const display = (value: unknown) =>
-    typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+    typeof value === 'string'
+      ? value
+      : JSON.stringify(value, (key, item) => (key === '_block_id' ? undefined : item), 2);
   return (
     <div className="w-full min-w-0">
       <button
@@ -93,7 +98,11 @@ function Comparison({
           ) : (
             <div className="max-h-96 overflow-auto divide-y divide-border">
               {changes.map((change) => (
-                <div key={JSON.stringify(change.path)} className="space-y-1 py-2 break-words">
+                <div
+                  key={JSON.stringify([change.kind, change.path, change.change])}
+                  className="space-y-1 py-2 break-words"
+                >
+                  {change.change === 'position' && <p>{blockLabels[locale].moved}</p>}
                   <code className="font-medium">{change.path.join('.')}</code>
                   {change.kind !== 'add' && (
                     <div className="bg-danger/10 p-2 whitespace-pre-wrap">
@@ -129,6 +138,7 @@ export default function VersionHistory({
   contentType,
   slug,
   currentVersion,
+  readOnly,
   onRestore,
   onVersionConflict,
 }: VersionHistoryProps) {
@@ -284,7 +294,7 @@ export default function VersionHistory({
                     </div>
                   </div>
 
-                  {can('content:publish') && version.version !== currentVersion && (
+                  {!readOnly && can('content:publish') && version.version !== currentVersion && (
                     <button
                       type="button"
                       onClick={() => handleRestore(version.version)}

@@ -27,3 +27,27 @@ Mitarbeitende mit `leads:manage` können Anfragen filtern, Anhänge herunterlade
 | CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 Konfigurieren Sie in den Servereinstellungen `FORM_ADMIN_URL` und nur die vorgesehenen Kanäle. Starten Sie die API neu und testen Sie mit einem freigegebenen Testempfänger. Prüfen Sie vor Wiederholung den Zustellverlauf. Hat ein CRM die Anfrage bestätigt, ging aber die Antwort verloren, gleichen Sie erst die Anfragekennung ab. Vergleichen Sie in den [Analysen](analytics.md) Aufrufe, Feldfortschritt und abgeschlossene Einsendungen.
+
+## Katalog und Bestätigung
+
+Eine Anfrage liefert bis zu 50 Optionen. Die Suche berücksichtigt den veröffentlichten Titel in der Sprache des Besuchers und den Slug. Ersetzen Sie `version` durch die Formularversion. Für die Personensuche verwenden Sie `kind=specialist`. Übergeben Sie `next_cursor` unverändert als `cursor`. Bei einer neuen Suche beginnen Sie von vorn.
+
+```http
+GET /api/public/forms/consultation/options?locale=fr&kind=service&version=1&q=maison
+```
+
+Senden Sie `catalog_version=2` und die signierten Werte jeder gewählten Leistung und Fachkraft. Zeigen Sie bei `409 offer_changed` beide Fassungen aus `detail.option.offer` an. Erst nach Zustimmung senden Sie beide Signaturen und `offers.<key>.confirmed=true`. Fehlt der Vergleich, laden Sie das Formular neu. Ändert sich die Dauer nach dem Absenden von 12 auf 16 Wochen, bleiben in der Anfrage 12 Wochen stehen.
+
+## Konditionen ans CRM übermitteln
+
+Standardmäßig sendet `v1` Antworten ohne Anhänge. Geben Sie für `v2` die genauen Feldschlüssel an. Das Ereignis `lead.created` enthält weiterhin `id`, `locale` und `form_version`. `values` enthält nur freigegebene Antworten und `offers` die bestätigten Namen, Laufzeiten und Versionen. Bei leerer Liste entfallen beide Inhalte. Dateien, Signaturen, frühere Konditionen und interne Notizen werden ausgelassen.
+
+```dotenv
+FORM_CRM_EVENT_VERSION=v2
+FORM_CRM_FIELDS=service,specialist,email
+FORM_CRM_IDEMPOTENT=false
+```
+
+Der HTTPS-Empfänger muss die Anfrage und den eindeutigen `Idempotency-Key` mit dem Wert `id` in einer Transaktion speichern. Bei Wiederholung bestätigt er den Erfolg ohne neuen Eintrag. Aktivieren Sie `FORM_CRM_IDEMPOTENT=true` erst nach einem Test mit verlorener Antwort.
+
+Standardmäßig unterbricht ein unklarer Ausgang die Zustellung mit dem Status `reconcile`. Suchen Sie die ID der Anfrage im CRM. Bestätigen Sie den Empfang bei einem Treffer. Senden Sie nur erneut, wenn die Anfrage nachweislich fehlt. Lassen Sie die Prüfung im Zweifel offen. Änderungen der Adresse oder Einstellungen können den erneuten Versand sperren.

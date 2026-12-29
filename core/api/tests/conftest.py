@@ -29,9 +29,11 @@ os.environ["FLEET_DIR"] = ""  # Never provision into a developer's agency regist
 for _key in (
     "FORM_ADMIN_URL", "FORM_SMTP_HOST", "FORM_SMTP_USERNAME", "FORM_SMTP_PASSWORD", "FORM_EMAIL_FROM",
     "FORM_EMAIL_TO", "FORM_TELEGRAM_BOT_TOKEN", "FORM_TELEGRAM_CHAT_ID", "FORM_CRM_URL",
-    "FORM_CRM_TOKEN",
+    "FORM_CRM_TOKEN", "FORM_CRM_FIELDS",
 ):
     os.environ[_key] = ""
+os.environ["FORM_CRM_EVENT_VERSION"] = "v1"
+os.environ["FORM_CRM_IDEMPOTENT"] = "false"
 os.environ["FORM_SMTP_PORT"] = "587"
 os.environ["FORM_SMTP_SECURITY"] = "starttls"
 

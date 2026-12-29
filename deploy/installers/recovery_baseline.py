@@ -13,6 +13,7 @@ BASELINE_COMMIT = "897ad7260f2cb0e9c2b4ad2de908ff0bca6b86e7"
 TRUSTED = {
     BASELINE_TAG: BASELINE_COMMIT,
     "v1.2.0": "dd298d47e7e887cf079cc2544bd10b0f1bcb7a95",
+    "v1.3.1": "d4ac574da5aedd4939dc4fb185088d900138f990",
     "v1.3.0": "d18cb9aea7c57649c348fe96f2c76e4d0e7fa130",
 }
 

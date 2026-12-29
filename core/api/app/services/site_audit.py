@@ -393,6 +393,8 @@ class Audit:
             return {
                 **self.catalog.entries[item],
                 "count": len(evidence),
+                "locales": sorted({locale for locale, *_ in evidence if locale}),
+                "working_copy": any(work for *_, work in evidence),
                 "references": [
                     {"locale": loc, "path": path, "kind": kind, "revision": work}
                     for loc, path, kind, work in evidence[:8]

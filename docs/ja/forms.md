@@ -27,3 +27,27 @@ Studio では選択したサービスの所要期間が表示されます。サ�
 | CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 サーバーで `FORM_ADMIN_URL` と必要な配信先だけを設定します。API を再起動し、承認済みのテスト宛先で試します。再試行前に配信履歴を確認します。CRM が受理しても応答が失われた場合は先に見込み客 ID を照合します。[アクセス解析](analytics.md)で閲覧数、入力の進み具合、送信完了数を比較します。
+
+## カタログと条件の確認
+
+1 回のリクエストで最大 50 件を取得できます。訪問者の言語で公開されたタイトルやスラッグを検索します。例の `version` をフォームのバージョンに置き換えます。担当者の検索には `kind=specialist` を使います。`next_cursor` をそのまま `cursor` に渡します。検索語を変えたら最初から取得します。
+
+```http
+GET /api/public/forms/consultation/options?locale=fr&kind=service&version=1&q=maison
+```
+
+`catalog_version=2` と、選択したサービスや担当者ごとの署名付きの値を送信します。`409 offer_changed` が返ったら `detail.option.offer` の新旧の条件を表示します。訪問者が同意した後にだけ両方の署名と `offers.<key>.confirmed=true` を送信します。比較情報がない場合はフォームを再読み込みします。送信後に期間が 12 週間から 16 週間に変わっても、問い合わせには 12 週間と記録されます。
+
+## 条件を CRM に送る
+
+既定の `v1` は添付ファイルを除く回答を送ります。`v2` ではフォームの正確なフィールドキーを指定します。`lead.created` イベントには `id`、`locale`、`form_version` が残ります。`values` には許可した回答だけが、`offers` には合意した名称、期間、バージョンが入ります。リストが空ならどちらの内容も空です。ファイル、署名、以前の条件、社内メモは送信されません。
+
+```dotenv
+FORM_CRM_EVENT_VERSION=v2
+FORM_CRM_FIELDS=service,specialist,email
+FORM_CRM_IDEMPOTENT=false
+```
+
+HTTPS 受信側は問い合わせと、`id` と同じ値を持つ一意の `Idempotency-Key` を同じトランザクションで保存します。再送時はレコードを追加せず成功を返します。応答が失われる場合の動作を確認してから `FORM_CRM_IDEMPOTENT=true` を有効にします。
+
+既定では結果が不明なときに `reconcile` で配信が止まります。問い合わせ画面の ID を CRM で検索します。登録済みなら受信を確認します。未登録と確認できた場合にだけ再送を許可します。判断できない場合は保留します。送信先や設定を変えると再送できなくなる場合があります。

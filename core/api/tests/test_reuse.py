@@ -13,6 +13,7 @@ from app.services.scheduling import process_due_content
 from scripts.site_bundle import export_site, import_site
 from tests.test_editorial import body
 from tests.test_i18n import add_user, bearer, create_locale, roles
+from tests.test_page_builder import without_generated_ids
 
 STUDIO = Path(__file__).resolve().parents[3] / "examples" / "studio"
 PAGE = "/api/content/page/home"
@@ -45,6 +46,22 @@ def test_transfer(studio):
         import_site(client, exported, apply=True, content=content)
     assert client.put("/api/themes/active", json={"name": "default"}).status_code == 409
     assert client.get("/api/settings/theme").json()["theme"] == "studio"
+
+
+def test_bundle_resume_ignores_only_generated_ids_and_keeps_authored_ids(studio):
+    client, profile, content = studio
+    page = content[-1]
+    blocks = page["fields"]["blocks"]
+    blocks[0]["_block_id"] = "a" * 32
+    import_site(client, profile, content=content, apply=True)
+    stored = client.get(PAGE).json()["fields"]["blocks"]
+    assert stored[0]["_block_id"] == blocks[0]["_block_id"]
+    assert stored[1]["_block_id"] != stored[0]["_block_id"]
+    assert import_site(client, profile, content=content, resume=True)["matched_entries"] == len(content)
+    blocks[0]["_block_id"] = "b" * 32
+    with pytest.raises(ValueError, match="Cannot resume"):
+        import_site(client, profile, content=content, resume=True)
+    assert client.get(PAGE).json()["fields"]["blocks"] == stored
 
 
 def test_studio_demo_import_needs_consent_to_switch_default(studio, monkeypatch, capsys):
@@ -132,7 +149,7 @@ def test_section_snapshots(studio):
     assert client.post(url, json={"name": "Bad", "block": {"type": "hero"}}).status_code == 422
     assert client.delete(url + "/" + section["id"]).status_code == 204
     assert client.get(url).json() == []
-    assert client.get(PAGE).json()["fields"]["blocks"][1] == section["block"]
+    assert without_generated_ids(client.get(PAGE).json()["fields"])["blocks"][1] == section["block"]
     del client.headers["Authorization"]
     assert client.get(url).status_code == 401
 

@@ -101,7 +101,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     from app.services import form_delivery, weekly_reports
     from app.services.scheduling import scheduler_loop
     from app.services.sync_jobs import enabled_channels, worker
-    sync_workers = [asyncio.create_task(worker(channel)) for channel in enabled_channels()]
+    channels = () if settings.sync_external_worker else enabled_channels()
+    sync_workers = [asyncio.create_task(worker(channel)) for channel in channels]
     sync_workers.append(asyncio.create_task(watch_reports()))
     # Expire old report archives even if collection has since been disabled.
     sync_workers.append(asyncio.create_task(weekly_reports.worker(settings)))
@@ -267,8 +268,13 @@ def setup_middleware(app: FastAPI, settings: Settings) -> None:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
-        if request.url.path.startswith("/api/auth/") or any(
-            header in request.headers for header in ("x-mdhaps-session", "authorization", "x-api-key")
+        if (
+            request.url.path.startswith("/api/auth/")
+            or "draft_token" in request.query_params
+            or any(
+                header in request.headers
+                for header in ("x-mdhaps-session", "authorization", "x-api-key")
+            )
         ):
             response.headers["Cache-Control"] = "private, no-store"
         if request.url.path.startswith("/api/"):

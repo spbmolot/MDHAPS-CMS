@@ -83,3 +83,5 @@ def valid(body: bytes, secret: str, signature: str) -> bool:
 ```
 
 3. Dédupliquez par abonnement et `X-Webhook-Event-ID`, enregistrez durablement l’événement avant de répondre `2xx` et traitez les opérations lentes de façon asynchrone. Consultez les tentatives d’envoi sous `GET /api/webhooks/{webhook_id}/deliveries`. Garantissez que répéter le traitement d’un même événement reçu deux fois reste sans risque.
+
+Une section du champ `blocks` peut avoir un `_block_id` de 32 caractères hexadécimaux en minuscules. Conservez-le lors des modifications, déplacements, exports et imports. Une traduction liée reprend le même identifiant. Attribuez des identifiants distincts aux copies. Chaque identifiant doit être unique dans une fiche ou une traduction.

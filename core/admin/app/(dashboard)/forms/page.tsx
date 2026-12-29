@@ -72,6 +72,15 @@ export default function FormsPage() {
       <Builder
         initial={builder}
         catalog={data}
+        report={
+          edit
+            ? undefined
+            : {
+                locale: query.get('locale'),
+                field: query.get('field'),
+                version: Number(query.get('version')),
+              }
+        }
         close={(saved) => {
           setEdit(undefined);
           if (query.has('builder')) navigate('forms', '', '', true);

@@ -11,7 +11,7 @@
 使用 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 以及带 Compose 的 Docker 来运行 Redis。在 Windows 上，请在盘符大写的路径中打开 PowerShell。若已有源码包，请先解压并跳过前两条命令。
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## 升级到 MDHAPS 1.3.1
+## 升级到 MDHAPS 1.9.0
 
-从 `1.3.0` 升级到 `1.3.1` 时，数据库版本仍为 `028`。请先备份，再一同更新 API、管理后台和当前主题。批量发布前请检查旧译文。
+从 `1.3.1` 升级到 `1.9.0` 需要执行迁移 `031`。请同时更新 API、管理后台和当前主题。PostgreSQL 中的译文比较方式将发生变化，迁移不会改写现有页面。请参阅[译文检查指南](translations.md)。
 
 更新已有站点前，请[备份站点并演练恢复](recovery.md)。[更新服务器](production.md)时，API、管理后台和当前主题应使用同一发行版。从 `1.0.1` 升级到 `1.2.0` 后，数据库修订号从 `027` 变为 `028`。新增的数据表记录了草稿与导入来源之间的对应关系。回退数据库结构会删除这些对应关系，但会保留草稿和已上传的文件。
 

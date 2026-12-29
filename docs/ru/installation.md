@@ -7,7 +7,7 @@
 Загрузите [релиз](https://github.com/spbmolot/MDHAPS-CMS/releases) и сверьте контрольную сумму до распаковки. Также можно клонировать репозиторий. Для сервера выбирайте проверенный тег релиза. Выполняйте команды из корня репозитория или распакованного каталога с `package.json`. Распаковывайте новую версию отдельно от работающего сайта.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 ```
 

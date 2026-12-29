@@ -2,6 +2,7 @@
  * Theme Manifest Validator
  */
 
+import { validateRuntimeManifest } from './runtime-manifest'
 import type { ThemeMeta, DesignTokens, ThemeSlots } from './types'
 
 export interface ValidationError {
@@ -19,7 +20,17 @@ export interface ValidationResult {
 /**
  * Validate theme manifest
  */
-export function validateManifest(manifest: any): ValidationResult {
+export function validateManifest(input: unknown): ValidationResult {
+  if (
+    typeof input !== 'object' || input === null || Array.isArray(input) ||
+    'name' in input || 'version' in input || 'requires' in input || 'previewRoutes' in input
+  ) return validateRuntimeManifest(input)
+
+  const manifest = input as {
+    meta?: Partial<ThemeMeta>
+    tokens?: Partial<DesignTokens>
+    slots?: Partial<ThemeSlots>
+  }
   const errors: ValidationError[] = []
   const warnings: ValidationError[] = []
 

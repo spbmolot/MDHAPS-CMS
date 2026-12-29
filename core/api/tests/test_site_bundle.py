@@ -26,6 +26,20 @@ def writes(studio, monkeypatch):
     return sent
 
 
+def test_incompatible_theme_rejected_before_any_import_write(studio, writes, monkeypatch, tmp_path):
+    client, profile, content = studio
+    monkeypatch.setenv("THEMES_DIR", str(tmp_path))
+    target = tmp_path / profile["theme"]
+    target.mkdir()
+    (target / "theme.json").write_text('{"requires":{"sdk":">=2.0.0"}}', encoding="utf-8")
+    before = export_site(client)
+    for apply in (False, True):
+        with pytest.raises(ValueError, match="extension_incompatible"):
+            import_site(client, profile, apply=apply, content=content)
+    assert not writes
+    assert export_site(client) == before
+
+
 @pytest.mark.parametrize("end", ["05:00:00Z", "13:00:00+03:00"])
 def test_invalid_last_window_rejected_before_any_write(studio, writes, end):
     client, profile, content = studio

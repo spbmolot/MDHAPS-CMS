@@ -1,6 +1,7 @@
 """Server-defined destinations for leads. Never expose routing details to form authors."""
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import http.client
@@ -10,12 +11,13 @@ import re
 import smtplib
 import ssl
 from email.message import EmailMessage
+from typing import Any
 from urllib.parse import quote, urlsplit
 
 from email_validator import EmailNotValidError, validate_email
 from pydantic import SecretStr
 
-from app.config import Settings
+from app.config import Settings, crm_field_keys
 from app.core.webhooks import UnsafeWebhookURL, _is_public, ensure_public_url
 
 TIMEOUT = 8
@@ -69,17 +71,43 @@ def destinations(settings: Settings) -> dict[str, str]:
         r"\d+:[A-Za-z0-9_-]+", _secret(settings.form_telegram_bot_token)
     ) and re.fullmatch(r"-?\d+|@[A-Za-z0-9_]+", settings.form_telegram_chat_id):
         routes["telegram"] = [settings.form_telegram_chat_id]
-    if _valid_url(_secret(settings.form_crm_url)):
-        routes["crm"] = [_secret(settings.form_crm_url)]
-    return {
+    result = {
         channel: hmac.new(
             settings.secret_key.encode(), json.dumps([channel, *route]).encode(), hashlib.sha256
         ).hexdigest()
         for channel, route in routes.items()
     }
+    if _valid_url(_secret(settings.form_crm_url)):
+        result["crm"] = crm_destination(settings)
+    return result
 
 
-def _notification(settings: Settings, payload: dict) -> str:
+def crm_destination(settings: Settings, *, unconfigured: bool = False) -> str:
+    """Pin the CRM contract even when the receiver is temporarily unconfigured."""
+    version = settings.form_crm_event_version
+    fields = crm_field_keys(settings.form_crm_fields) if version == "v2" else []
+    contract = [
+        "crm",
+        "" if unconfigured else _secret(settings.form_crm_url),
+        "" if unconfigured else _secret(settings.form_crm_token),
+        version,
+        fields,
+        settings.form_crm_idempotent,
+    ]
+    digest = hmac.digest(settings.secret_key.encode(), json.dumps(contract).encode(), "sha256")
+    return version + ":" + base64.urlsafe_b64encode(digest).decode()
+
+
+def legacy_crm_destination(settings: Settings) -> str | None:
+    """Recognize an older URL-only v1 receipt when upgrading the queue."""
+    if settings.form_crm_event_version != "v1":
+        return None
+    url = _secret(settings.form_crm_url)
+    legacy = hmac.digest(settings.secret_key.encode(), json.dumps(["crm", url]).encode(), "sha256")
+    return legacy.hex()
+
+
+def _notification(settings: Settings, payload: dict[str, Any]) -> str:
     # Do not forward answers, attachments, file names or internal notes in notifications.
     rows = [
         "MDHAPS · " + payload["form_slug"],
@@ -93,7 +121,7 @@ def _notification(settings: Settings, payload: dict) -> str:
     return "\n".join(rows)
 
 
-def _email(settings: Settings, payload: dict) -> None:
+def _email(settings: Settings, payload: dict[str, Any]) -> None:
     message = EmailMessage()
     message["Subject"] = "MDHAPS · " + payload["form_slug"]
     message["From"] = settings.form_email_from
@@ -101,6 +129,7 @@ def _email(settings: Settings, payload: dict) -> None:
     message.set_content(_notification(settings, payload))
     server = (settings.form_smtp_host, settings.form_smtp_port)
     ctx = ssl.create_default_context()
+    client: smtplib.SMTP
     if settings.form_smtp_security == "ssl":
         client = smtplib.SMTP_SSL(*server, timeout=TIMEOUT, context=ctx)
     else:
@@ -114,10 +143,14 @@ def _email(settings: Settings, payload: dict) -> None:
             raise Rejected("smtp_rejected")
 
 
-def _post(url: str, data: dict, headers: dict, *, telegram: bool, allow_private: bool) -> None:
+def _post(
+    url: str, data: dict[str, Any], headers: dict[str, str], *, telegram: bool, allow_private: bool
+) -> None:
     # A bot token is part of the URL. Avoid httpx request logs and URL-bearing tracing spans.
     # HTTPConnection neither follows redirects nor uses an environment-provided HTTP proxy.
     parts = urlsplit(url)
+    if not parts.hostname:
+        raise Rejected("blocked")
     path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
     conn = http.client.HTTPSConnection(
         parts.hostname, parts.port, timeout=TIMEOUT, context=ssl.create_default_context()
@@ -146,7 +179,7 @@ def _post(url: str, data: dict, headers: dict, *, telegram: bool, allow_private:
         conn.close()
 
 
-async def send(channel: str, payload: dict, settings: Settings) -> None:
+async def send(channel: str, payload: dict[str, Any], settings: Settings) -> None:
     if channel == "email":
         try:
             await asyncio.to_thread(_email, settings, payload)

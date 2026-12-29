@@ -70,3 +70,36 @@ python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
 4. 备份站点。先在备用端口部署新渲染器，验证能力后同步切换设置和代理路由。保留原有构建及配置以供回滚。发布被拒绝可能意味着已部署的渲染器不支持请求的页面区块。
 
 两个主题均从十种内置语言中采用站点已启用的语言。请检查主语言不带前缀的网址。缺少译文时，检查原文和 `canonical`。`hreflang` 只能列出可访问的已发布版本。将 `NEXT_PUBLIC_SITE_URL` 设为对外网址。请在发布译文前和撤下译文后对比标题及链接。
+
+## 用生成器创建第一个网站
+
+在仓库根目录选择服务机构 `agency`、刊物 `journal` 或带咨询表单的产品目录 `catalog`。请使用新目录。使用 JavaScript 时加 `--javascript`，仅用普通 CSS 时加 `--no-tailwind`。
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+通过 3000 端口打开 `/ru/services`。未配置 API 时使用本地示例，无法提交咨询。停止服务器。准备一个使用 Redis 且无需强制审核的空白测试站。在终端设置以 `/api` 结尾的 `MDHAPS_API_URL` 和临时管理员令牌 `MDHAPS_TOKEN`。访问远程服务时使用 HTTPS。
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+第一条命令检查 `theme.json`、权限和冲突，不写入数据。第二条命令创建模型、译文和表单，并发布示例。请在 Git 之外保存 `.mdhaps-starter.json`，以便恢复操作或清理。移除令牌，保留 API 地址，将 `MDHAPS_SITE_URL` 设为网站的公开源地址。
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+页面按请求生成。保存原设置，清空 `THEME_REVALIDATE_URL`，将 `THEME_RUNTIME_URL` 指向新版本的 `/api/theme-runtime`，并在启用主题前重启 API。通过可信代理将 `/api/public/forms/` 直接转发到 API，以便按 IP 限流。
+
+用新地址发布一项服务。刊物请检查 `/ru/articles`，产品目录请检查 `/ru/products`。在手机上切换语言，核对标题、`canonical`、404 响应及咨询是否送达。将清单放入 API 主机的 `themes/my-site/`，启用主题并将流量切换至已验证的进程。升级时调高清单中的版本号，在切换前再次检查。
+
+清理同一测试站时，临时恢复令牌并运行 `pnpm cms:remove`。核对跳过的条目。已修改或被引用的内容、模型、语言、表单和咨询会保留。请先准备自己的首页。

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 
+import { CatalogSelect, Terms, type Catalog } from './Catalog';
 import { copy } from './copy';
-import { localized, selectedOffer, type Locale, type Field } from './schema';
+import { localized, selectedOffer, type Locale, type Field, type Option } from './schema';
 
 const allowedFileTypes = ['application/pdf', 'image/jpeg', 'image/png'];
 
@@ -18,7 +19,10 @@ type Props = {
   field: Field;
   locale: Locale;
   choice: string;
-  onChoose: (value: string) => void;
+  onChoose: (value: string, option?: Option) => void;
+  catalog: Catalog;
+  initial: Field;
+  refresh: number;
   paired: boolean;
   error?: string;
 };
@@ -109,6 +113,7 @@ export function Control(props: Props) {
       )}
     </span>
   );
+  const offer = selectedOffer(field, choice);
   const attrs = {
     id,
     name: id,
@@ -117,12 +122,11 @@ export function Control(props: Props) {
     'aria-invalid': !!error,
     'aria-describedby': error
       ? id + '-error'
-      : field.type === 'service'
+      : offer?.duration || offer?.previous
         ? id + '-offer'
         : undefined,
   };
   const type = field.type;
-  const offer = selectedOffer(field, choice);
   return (
     <div className={props.paired ? 'mf-field' : 'mf-field mf-wide'}>
       {type === 'checkbox' ? (
@@ -142,7 +146,9 @@ export function Control(props: Props) {
             <Attachment {...props} />
           ) : type === 'textarea' ? (
             <textarea {...attrs} className="mf-input" dir="auto" rows={3} maxLength={5000} />
-          ) : type === 'select' || type === 'service' || type === 'specialist' ? (
+          ) : type === 'service' || type === 'specialist' ? (
+            <CatalogSelect key={props.refresh} {...props} attrs={attrs} />
+          ) : type === 'select' ? (
             <select
               {...attrs}
               className="mf-input"
@@ -174,28 +180,7 @@ export function Control(props: Props) {
           )}
         </>
       )}
-      {type === 'service' && !error && (
-        <span
-          id={id + '-offer'}
-          className="mf-hint"
-          role="status"
-          data-testid={'public-offer-' + field.key}
-        >
-          {offer && (
-            <>
-              {offer.previous &&
-                (offer.previous.duration !== offer.duration ||
-                  offer.previous.title !== offer.title) && (
-                  <span className="mf-previous">
-                    {labels.previousOffer} · <bdi>{offer.previous.title}</bdi> ·{' '}
-                    <bdi>{offer.previous.duration}</bdi>
-                  </span>
-                )}
-              {labels.offerDuration} · <bdi>{offer.duration}</bdi>
-            </>
-          )}
-        </span>
-      )}
+      {offer && <Terms id={id} field={field} offer={offer} locale={locale} />}
       {error && (
         <span id={id + '-error'} className="mf-error">
           {error}

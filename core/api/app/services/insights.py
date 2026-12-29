@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from datetime import date, datetime, timedelta
+from typing import Any
 from urllib.parse import unquote
 
 from sqlalchemy import select
@@ -21,6 +22,7 @@ from app.services.translation_state import translation_cells
 ROUTES = {"blog": "post", "services": "service", "specialists": "specialist"}
 RESERVED = {"admin", "api", "uploads", "preview", "forms"}
 Key = tuple[str, str]
+Row = dict[str, Any]
 
 
 def _route(path: str, locales: set[str], studio: bool) -> tuple[Key, str] | None:
@@ -44,7 +46,9 @@ def _route(path: str, locales: set[str], studio: bool) -> tuple[Key, str] | None
     return (kind, slug), locale
 
 
-async def editorial(session: AsyncSession, metrics: dict, today: date) -> tuple[list, list]:
+async def editorial(
+    session: AsyncSession, metrics: Row, today: date
+) -> tuple[list[Row], list[Row]]:
     """Match on both type and slug. Count demand for the requested language, not the fallback."""
     if not metrics["pages"] and not metrics["demand"]:
         return [], []
@@ -98,8 +102,8 @@ async def editorial(session: AsyncSession, metrics: dict, today: date) -> tuple[
             "content_type": key[0],
             "title": str(item.title or item.slug)[:300],
         }
-        if views.get(key, 0) >= 10:
-            age = (today - normalize_datetime_to_utc(item.updated_at).date()).days
+        if views.get(key, 0) >= 10 and (updated := normalize_datetime_to_utc(item.updated_at)):
+            age = (today - updated.date()).days
             if age >= 90:
                 updates.append({**info, "path": paths[key], "views": views[key], "age_days": age})
         originals[item.id] = key, info
@@ -132,13 +136,15 @@ async def editorial(session: AsyncSession, metrics: dict, today: date) -> tuple[
     return updates[:15], translations[:15]
 
 
-def recommend(report: dict) -> list[dict]:
+def recommend(report: Row) -> list[Row]:
     """At most one evidenced action per category. Avoid advice based on isolated events."""
     actions = []
     if report["declines"]:
         actions.append({"kind": "declines", "index": 0})
     stops = [
-        (row["fields"][0]["stops"], i) for i, row in enumerate(report["funnel"]) if row["fields"]
+        (row["fields"][0]["stops"], i)
+        for i, row in enumerate(report["funnel"])
+        if row["fields"] and not row.get("incomplete")
     ]
     if stops:
         count, index = max(stops, key=lambda pair: pair[0])
@@ -150,6 +156,8 @@ def recommend(report: dict) -> list[dict]:
         ("updates", "views", 10),
         ("sources", "submits", 2),
     ]:
+        if kind == "sources" and set(report.get("form_warnings", ())) & {"pending", "unmatched"}:
+            continue
         for index, row in enumerate(report[kind]):
             if row[number] >= minimum and (kind != "sources" or row["path"]):
                 actions.append({"kind": kind, "index": index})
@@ -157,7 +165,7 @@ def recommend(report: dict) -> list[dict]:
     return actions
 
 
-def for_editor(report: dict, user: TokenData) -> dict:
+def for_editor(report: Row, user: TokenData) -> Row:
     """Recheck permissions for every read of a shared snapshot, including recommendations."""
     if not report["enabled"]:
         return report
@@ -169,17 +177,29 @@ def for_editor(report: dict, user: TokenData) -> dict:
         "can_translate": translate,
         "can_forms": user.can("forms:manage"),
     }
+    # Older archives only carry combined language counts. Keep the original
+    # snapshot immutable and do not attribute its stops to any specific translation.
+    legacy = "form_warnings" not in report
+    if legacy:
+        result["form_warnings"] = ["legacy"]
+        result["funnel"] = [dict(row, incomplete=True) for row in report["funnel"]]
     if not content:
         result["updates"] = []
     if not translate:
         result["translations"] = []
-    result["recommendations"] = [a for a in report["recommendations"] if result[a["kind"]]]
+    result["recommendations"] = [
+        a
+        for a in report["recommendations"]
+        if result[a["kind"]] and not (legacy and a["kind"] in {"funnel", "sources"})
+    ]
     return result
 
 
 async def build_report(
     session: AsyncSession, start: date, end: date, now: datetime, retention: int
-) -> dict:
+) -> Row:
+    updates: list[Row]
+    translations: list[Row]
     # SQL intervals are half-open. Display dates are inclusive on both ends.
     if not analytics.analytics_enabled():
         return {"enabled": False}
@@ -221,6 +241,7 @@ async def build_report(
         "generated_at": now.isoformat(),
         "history": "expired" if start < oldest else "full" if compare else "current",
         "archived": False,
+        "form_warnings": metrics.get("form_warnings", []),
         "updates": updates,
         "translations": translations,
     }

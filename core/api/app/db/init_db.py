@@ -60,10 +60,11 @@ def _create_legacy_tables(sync_conn) -> None:
         table for table in Base.metadata.sorted_tables
         if table.name not in {
             "api_keys", "content_types", "audit_log", "comments", "sync_jobs", "catalog_changes",
-            "editorial_revisions", "page_sections", "forms", "form_leads",
+            "editorial_revisions", "editorial_policy", "page_sections", "forms", "form_leads",
             "form_files", "form_deliveries", "form_challenges", "form_rate_limits", "weekly_reports",
             "media_groups", "media_collection_items", "media_fingerprints",
             "editor_discussions", "editor_replies", "content_sandboxes", "sandbox_entries", "imported_sources",
+            "wordpress_jobs", "wordpress_records", "wordpress_batches",
         }
     ]
     Base.metadata.create_all(sync_conn, tables=tables)

@@ -34,18 +34,26 @@ Das Datenbankkonto benötigt Rechte zum Anlegen von Datenbank und Tabellen, zum 
 
 Die Übersicht umfasst den heutigen Tag. Empfehlungen vergleichen volle UTC-Tage mit dem gleich langen Vorzeitraum. Öffnen Sie einen Vorschlag und prüfen Sie vor Inhaltsänderungen die zugrunde liegenden Zeilen. Der Server wendet Regeln ohne Sprachmodell an. Er zeigt höchstens eine Empfehlung je Bereich und veröffentlicht Änderungen nie automatisch.
 
-| Signal | Prüfung |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Mindestens zwei Einsendungen über einen bekannten internen Pfad | Letzte Seite vor Öffnen des Formulars ermitteln. Einsendequote und Anzahl vergleichen. Verkäufe separat prüfen. |
-| Mindestens 25 % weniger Aufrufe bei mindestens 10 im Vergleichszeitraum | Verfügbarkeit, URL-Änderungen, saisonale Effekte und Erfassungsumfang für beide Zeiträume prüfen. |
-| Mindestens drei Suchen ohne Treffer | Sprache und Indexzustand prüfen. Eventuell die Formulierung der Leser in den Inhalt aufnehmen. |
-| Mindestens fünf Aufrufe einer prüfbedürftigen Sprachfassung | Im [Übersetzungszentrum](translations.md) nach fehlenden oder geänderten Texten suchen. |
-| Mindestens zehn Aufrufe und 90 Tage ohne Änderung | Datumsangaben, Preise, Kontaktdaten und Links im Artikel prüfen. |
-| Dasselbe letzte Feld bei mindestens drei abgebrochenen Versuchen | Bezeichnung, Pflichtstatus und mobile Eingabe prüfen. Der letzte Fokus erklärt keinen Abbruchgrund. |
+| Signal                                                                  | Prüfung                                                                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Mindestens zwei Einsendungen über einen bekannten internen Pfad         | Letzte Seite vor Öffnen des Formulars ermitteln. Einsendequote und Anzahl vergleichen. Verkäufe separat prüfen. |
+| Mindestens 25 % weniger Aufrufe bei mindestens 10 im Vergleichszeitraum | Verfügbarkeit, URL-Änderungen, saisonale Effekte und Erfassungsumfang für beide Zeiträume prüfen.               |
+| Mindestens drei Suchen ohne Treffer                                     | Sprache und Indexzustand prüfen. Eventuell die Formulierung der Leser in den Inhalt aufnehmen.                  |
+| Mindestens fünf Aufrufe einer prüfbedürftigen Sprachfassung             | Im [Übersetzungszentrum](translations.md) nach fehlenden oder geänderten Texten suchen.                         |
+| Mindestens zehn Aufrufe und 90 Tage ohne Änderung                       | Datumsangaben, Preise, Kontaktdaten und Links im Artikel prüfen.                                                |
+| Dasselbe letzte Feld bei mindestens drei abgebrochenen Versuchen        | Bezeichnung, Pflichtstatus und mobile Eingabe prüfen. Der letzte Fokus erklärt keinen Abbruchgrund.             |
 
 Ein ausgestelltes Token zählt als Formularöffnung. Das erste fokussierte Feld oder die Einsendung markiert den Start. Jeder Versuch hat ein Zeitfenster von 30 Minuten. Später gelöschte oder als Spam markierte Anfragen bleiben in der Ereignisstatistik. Zahlen können daher vom aktuellen Posteingang abweichen.
 
 Inhaltsempfehlungen erfordern `content:read`. Für Übersetzungen sind zusätzlich `translations:read` und `versions:read` nötig. Zum Öffnen des Formularbaukastens benötigen Sie `forms:manage`. Der Katalogabgleich umfasst bis zu 500 beliebte Pfade und 500 Pfad-Sprach-Paare. Prüfen Sie bei eigenen URL-Strukturen die Regeln in `core/api/app/services/insights.py`.
+
+## Formularbericht lesen
+
+Vergleichen Sie Öffnungen, begonnene Eingaben, Einsendungen und Abbrüche getrennt nach Formular, Version und Sprache. Nach 30 Minuten gilt eine Öffnung ohne Einsendung als Abbruch, auch wenn kein Feld ausgewählt wurde. Der Tag der Öffnung in UTC bestimmt den Berichtszeitraum. Doppelte Ereignisse erhöhen die Zähler nicht.
+
+Der Bericht zeigt bis zu 30 Kombinationen nach Anzahl der Öffnungen. Er kennzeichnet gekürzte Listen, fehlende Ereignisse, unbekannte Sprachen und ältere Archive mit zusammengefassten Sprachen. Versuche ohne erfasste Öffnung werden separat gezählt. Bei laufenden Versuchen oder unvollständigen Daten zeigt die Gruppe einen Strich anstelle der Abschlussrate. Bewerten Sie die Abschlussrate anhand von Anfragen echter Besucher.
+
+Eine Empfehlung im Wochenbericht öffnet die passende Übersetzung oder das aktuelle Formular in der Sprache des Besuchers. Der Editor wählt das Feld aus, sofern es noch vorhanden ist, und weist auf Versionsänderungen hin. Für unvollständige Gruppen gibt es keine Feldempfehlungen.
 
 ## Wochenbericht und API
 

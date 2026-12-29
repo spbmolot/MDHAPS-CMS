@@ -59,7 +59,8 @@ def test_create_collection_with_own_permission_only_as_drafts(builder: Builder) 
     for page in data["pages"]:
         address = PAGES + page["slug"]
         assert client.get(address).status_code == 404
-        assert client.get(address, headers=writer).json()["fields"] == page["fields"]
+        fields = client.get(address, headers=writer).json()["fields"]
+        assert test_page_builder.without_generated_ids(fields) == page["fields"]
         assert client.get(address + "/versions/1", headers=admin).status_code == 200
     assert client.post(BATCH, json=data, headers=writer).status_code == 409
 

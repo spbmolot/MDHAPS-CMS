@@ -27,3 +27,27 @@ Avec `leads:manage`, le personnel peut filtrer les demandes, télécharger les p
 | CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 Configurez `FORM_ADMIN_URL` et uniquement les canaux prévus sur le serveur. Redémarrez l’API et testez avec un destinataire de test autorisé. Vérifiez l’historique des envois avant toute nouvelle tentative. Si un CRM a accusé réception mais que sa réponse s’est perdue, rapprochez d’abord les identifiants de demande. Comparez vues, progression par champ et envois terminés dans les [analyses](analytics.md).
+
+## Catalogue et confirmation
+
+Chaque requête renvoie au plus 50 choix. La recherche porte sur le titre publié dans la langue du visiteur ou sur le slug. Remplacez `version` par la version du formulaire. Pour chercher une personne, utilisez `kind=specialist`. Transmettez `next_cursor` tel quel dans `cursor` et repartez du début si la recherche change.
+
+```http
+GET /api/public/forms/consultation/options?locale=fr&kind=service&version=1&q=maison
+```
+
+Envoyez `catalog_version=2` et les valeurs signées pour chaque prestation et spécialiste sélectionné. En cas de `409 offer_changed`, affichez les deux versions de `detail.option.offer`. Envoyez les deux signatures et `offers.<key>.confirmed=true` uniquement après accord. Sans comparaison, rechargez le formulaire. Si le délai passe de 12 à 16 semaines après l’envoi, la demande conserve 12 semaines.
+
+## Transmettre les conditions au CRM
+
+Par défaut, `v1` envoie les réponses sans pièces jointes. Pour `v2`, indiquez les clés exactes du formulaire. L’événement `lead.created` conserve `id`, `locale` et `form_version`. Seules les réponses autorisées figurent dans `values` et les noms, délais et versions acceptés dans `offers`. Une liste vide exclut les deux. Fichiers, signatures, anciennes conditions et notes internes sont exclus.
+
+```dotenv
+FORM_CRM_EVENT_VERSION=v2
+FORM_CRM_FIELDS=service,specialist,email
+FORM_CRM_IDEMPOTENT=false
+```
+
+Le destinataire HTTPS doit enregistrer la demande et sa clé unique `Idempotency-Key`, égale à `id`, dans la même transaction. En cas de répétition, il confirme le succès sans créer de ligne. Activez `FORM_CRM_IDEMPOTENT=true` uniquement après avoir testé la perte de réponse.
+
+Par défaut, une issue incertaine suspend la livraison en état `reconcile`. Cherchez dans le CRM l’identifiant de la fiche. Si la demande existe, confirmez la réception. Autorisez un nouvel envoi uniquement si son absence est certaine. En cas de doute, laissez la vérification en attente. Une modification de l’adresse ou des paramètres peut bloquer le renvoi.

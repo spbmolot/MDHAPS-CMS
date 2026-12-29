@@ -1,7 +1,7 @@
 """Site-local form builder, anonymous submissions and private lead inbox."""
 
 from collections import defaultdict
-from typing import Annotated
+from typing import Annotated, Any, Literal, cast
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -17,6 +17,11 @@ from app.db.core_models import Content
 from app.db.form_models import Form, Lead, LeadFile
 from app.db.session import get_session
 from app.schemas.forms import (
+    MAX_OFFER_TOKEN,
+    Attachment,
+    CatalogPage,
+    Channel,
+    Delivery,
     EditForm,
     EditLead,
     FieldFocus,
@@ -28,9 +33,11 @@ from app.schemas.forms import (
     Leads,
     LeadStatus,
     PublicForm,
+    ReconcileDelivery,
     View,
 )
 from app.security.auth import TokenData, require_permission
+from app.services import form_catalog
 from app.services import form_delivery as delivery
 from app.services import form_submissions as submissions
 from app.services.audit import record_audit, request_ip
@@ -46,7 +53,7 @@ Reader = Annotated[TokenData, Depends(require_permission("forms:manage", "leads:
 async def _forms(session: AsyncSession, forms: list[Form]) -> list[FormOut]:
     if not forms:
         return []
-    counts = defaultdict(dict)
+    counts: defaultdict[str, dict[LeadStatus, int]] = defaultdict(dict)
     for form_id, status, total in await session.execute(
         select(Lead.form_id, Lead.status, func.count())
         .where(Lead.form_id.in_([form.id for form in forms]))
@@ -80,7 +87,7 @@ async def _check_catalog(session: AsyncSession, data: FormInput) -> None:
     """Check prerequisites only when publishing. Content changes never rewrite a form."""
     if not data.published:
         return
-    required = [item for item in data.fields if item.required and item.type in submissions.TYPES]
+    required = [item for item in data.fields if item.required and item.type in form_catalog.TYPES]
     if not required:
         return
     types = await session.scalars(
@@ -107,7 +114,7 @@ async def catalog_impact(
         select(Content.content_type_id).where(
             Content.id == content_id,
             Content.status == "published",
-            Content.content_type_id.in_(submissions.TYPES),
+            Content.content_type_id.in_(form_catalog.TYPES),
         )
     )
     if not kind or await session.scalar(
@@ -129,8 +136,11 @@ async def catalog_impact(
 @router.get("/forms/options")
 async def catalog_options(
     session: Session, user: Builder, locale: Language = "ru"
-) -> dict[str, list[dict]]:
-    return await submissions.catalog_options(session, locale, submissions.TYPES)
+) -> dict[str, list[dict[str, Any]]]:
+    return {
+        kind: (await form_catalog.page(session, locale, kind)).options
+        for kind in ("service", "specialist")
+    }
 
 
 @router.get("/forms")
@@ -142,7 +152,7 @@ async def list_forms(session: Session, user: Reader) -> Forms:
         for form in forms
         if form.published
         for field in form.fields
-        if field["required"] and field["type"] in submissions.TYPES
+        if field["required"] and field["type"] in form_catalog.TYPES
     }
     missing = {
         kind
@@ -161,7 +171,7 @@ async def list_forms(session: Session, user: Reader) -> Forms:
             if form.published
             and any(field["type"] in missing and field["required"] for field in form.fields)
         ],
-        available_channels=delivery.configured_channels(),
+        available_channels=cast(list[Channel], delivery.configured_channels()),
     )
 
 
@@ -228,7 +238,9 @@ async def public_form(
     response: Response,
     session: Session,
     locale: Language = "ru",
-    offer: Annotated[str | None, Query(max_length=8192)] = None,
+    offer: Annotated[str | None, Query(max_length=MAX_OFFER_TOKEN)] = None,
+    service: Annotated[str | None, Query(max_length=255)] = None,
+    specialist: Annotated[str | None, Query(max_length=255)] = None,
     link_service: Annotated[str | None, Query(max_length=255)] = None,
 ) -> PublicForm:
     response.headers["Cache-Control"] = "no-store"
@@ -237,16 +249,41 @@ async def public_form(
     if link_service is not None:
         # Studio only needs to know whether the link is available. On a service
         # detail page include just that service’s signed offer, not the catalogue.
-        service = next((item for item in form.fields if item["type"] == "service"), None)
+        field = next((item for item in form.fields if item["type"] == "service"), None)
         result.fields = []
-        if link_service and service:
-            options = await submissions.catalog_options(
-                session, locale, {"service"}, form=form, service_slug=link_service
+        if link_service and field:
+            data = await form_catalog.page(
+                session, locale, "service", form=form, selected=link_service, exact=True
             )
-            result.fields = [{**service, "options": options["service"]}]
+            result.fields = [{**field, "options": data.options}]
     else:
-        result.fields = await submissions.fields_for(session, form, locale, previous=offer)
+        result.fields = await form_catalog.fields_for(
+            session, form, locale, previous=offer, service=service, specialist=specialist
+        )
     return result
+
+
+@router.get("/public/forms/{slug}/options")
+async def public_options(
+    slug: str,
+    response: Response,
+    session: Session,
+    kind: Literal["service", "specialist"],
+    version: Annotated[int, Query(ge=1, le=2_147_483_646)],
+    locale: Language = "ru",
+    q: Annotated[str, Query(max_length=100)] = "",
+    cursor: Annotated[str | None, Query(max_length=4096)] = None,
+    selected: Annotated[str | None, Query(max_length=255)] = None,
+) -> CatalogPage:
+    response.headers["Cache-Control"] = "no-store"
+    form = await _published(session, slug)
+    if form.version != version:
+        raise issue(409, "version_conflict")
+    if not any(f["type"] == kind for f in form.fields):
+        raise issue(404, "field_not_found")
+    return await form_catalog.page(
+        session, locale, kind, form=form, q=q, cursor=cursor, selected=selected
+    )
 
 
 def _tracked(request: Request) -> bool:
@@ -262,7 +299,7 @@ def _tracked(request: Request) -> bool:
 @router.post("/public/forms/{slug}/view")
 async def view(
     slug: str, data: View, request: Request, response: Response, session: Session
-) -> dict:
+) -> dict[str, str]:
     form = await _published(session, slug)
     response.headers["Cache-Control"] = "no-store"
     await submissions.throttle(session, request, form.id, submit=False)
@@ -309,14 +346,14 @@ async def record_focus(slug: str, request: Request, session: Session) -> Respons
 
 
 @router.post("/public/forms/{slug}/submit", status_code=201)
-async def submit(slug: str, request: Request, session: Session) -> dict:
+async def submit(slug: str, request: Request, session: Session) -> dict[str, bool]:
     form = await _published(session, slug)
     await submissions.throttle(session, request, form.id, submit=True)
     data, files = await submissions.multipart(request)
     if data.version != form.version:
         raise issue(409, "version_conflict")
     current = await submissions.consume(session, form.id, data)
-    fields = await submissions.fields_for(session, current, data.locale, submitting=True)
+    fields = await form_catalog.selected_fields(session, current, data)
     values, snapshot = await submissions.validate(current, fields, data, files)
     now = utc_now()
     lead = Lead(
@@ -368,16 +405,16 @@ async def _leads(session: AsyncSession, rows: list[Lead]) -> list[LeadOut]:
             form_title=lead.form_title,
             form_slug=lead.form_slug,
             form_version=lead.form_version,
-            locale=lead.locale,
-            status=lead.status,
+            locale=cast(Language, lead.locale),
+            status=cast(LeadStatus, lead.status),
             note=lead.note,
             history=lead.history,
             created_at=lead.created_at,
             consent_at=lead.consent_at,
             values=lead.values,
             fields=lead.fields,
-            files=files[lead.id],
-            deliveries=jobs.get(lead.id, []),
+            files=[Attachment.model_validate(item) for item in files[lead.id]],
+            deliveries=[Delivery.model_validate(job) for job in jobs.get(lead.id, [])],
         )
         for lead in rows
     ]
@@ -489,8 +526,29 @@ async def download(
     )
 
 
+@router.post("/leads/{lead_id}/reconcile")
+async def reconcile(
+    lead_id: str, data: ReconcileDelivery, request: Request, session: Session, user: Operator
+) -> dict[str, bool]:
+    lead = await _lead(session, lead_id, lock=True)
+    if lead.status == "spam":
+        raise issue(409, "spam")
+    if not await delivery.reconcile(session, lead_id, data.decision, data.attempts):
+        raise issue(409, "delivery_conflict")
+    record_audit(
+        session,
+        user,
+        "lead.reconcile",
+        "lead",
+        lead_id,
+        {"decision": data.decision, "attempts": data.attempts},
+        ip=request_ip(request),
+    )
+    return {"ok": True}
+
+
 @router.post("/leads/{lead_id}/retry")
-async def retry(lead_id: str, request: Request, session: Session, user: Operator) -> dict:
+async def retry(lead_id: str, request: Request, session: Session, user: Operator) -> dict[str, int]:
     lead = await _lead(session, lead_id, lock=True)
     if lead.status == "spam":
         raise issue(409, "spam")

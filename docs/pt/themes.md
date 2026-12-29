@@ -70,3 +70,36 @@ Confira `/services/house` e `/specialists/vera`, mude para árabe e teste o form
 4. Faça backup do site. Implante primeiro o novo renderizador em uma porta livre, confira os recursos e altere juntos a configuração e o roteamento do proxy. Guarde a compilação anterior e a configuração para reversão. Uma publicação recusada pode indicar que o renderizador implantado não aceita um bloco solicitado.
 
 Os dois temas usam os idiomas ativos entre os dez disponíveis. Confira a URL sem prefixo para o idioma principal. Se faltar uma tradução, verifique o original e `canonical`. Inclua em `hreflang` apenas versões publicadas disponíveis. Defina o endereço público em `NEXT_PUBLIC_SITE_URL`. Compare os títulos e links antes de publicar e depois de retirar a tradução.
+
+## Primeiro site com o gerador
+
+Na raiz do repositório escolha uma agência `agency`, uma revista `journal` ou um catálogo com pedidos de informação `catalog`. Use uma pasta nova. Adicione `--javascript` para JavaScript ou `--no-tailwind` para CSS puro.
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+Abra `/ru/services` na porta 3000. Sem API, os exemplos são locais e o envio de pedidos fica desativado. Pare o servidor. Use um CMS de teste vazio com Redis e sem revisão obrigatória. No terminal, defina `MDHAPS_API_URL` com o sufixo `/api` e um token temporário de administrador em `MDHAPS_TOKEN`. Use HTTPS fora da máquina local.
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+O primeiro comando verifica `theme.json`, permissões e conflitos sem gravar. O segundo cria modelos, traduções e formulário e publica exemplos. Guarde `.mdhaps-starter.json` fora do Git para retomar ou limpar. Remova o token. Mantenha o endereço da API e configure a origem pública em `MDHAPS_SITE_URL`.
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+As páginas são geradas sob demanda. Salve as configurações, limpe `THEME_REVALIDATE_URL`, aponte `THEME_RUNTIME_URL` para `/api/theme-runtime` da nova versão e reinicie a API antes de ativar. Para limitar por IP, encaminhe `/api/public/forms/` diretamente à API por um proxy confiável.
+
+Publique um serviço em um endereço novo. Para a revista verifique `/ru/articles` e para o catálogo `/ru/products`. Teste a troca de idioma no celular, o título, `canonical`, a resposta 404 e o recebimento de um pedido. Coloque o manifesto em `themes/my-site/` no servidor da API, ative o tema e direcione o tráfego ao processo testado. Ao atualizar, aumente a versão do manifesto e repita o teste antes da troca.
+
+Para limpar o mesmo site de teste, restaure o token temporariamente e execute `pnpm cms:remove`. Examine os itens ignorados. Conteúdos alterados ou referenciados, modelos, idiomas, formulário e pedidos são mantidos. Prepare sua própria página inicial antes de remover os exemplos.

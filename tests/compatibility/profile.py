@@ -47,24 +47,37 @@ def verify_schema(env, phase, expected):
         SELECT version_num, EXISTS (
             SELECT FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'content'
             AND indexname = 'ix_content_editor_order'
-        ), to_regprocedure('public.mdhaps_translation_fields(jsonb)') IS NOT NULL
+        ), to_regprocedure('public.mdhaps_translation_fields(jsonb)') IS NOT NULL,
+           to_regprocedure('public.mdhaps_same_translation(jsonb,jsonb)') IS NOT NULL,
+           to_regprocedure('public.mdhaps_translation_parts(jsonb,jsonb,boolean)') IS NOT NULL,
+           to_regclass('public.wordpress_jobs') IS NOT NULL,
+           to_regclass('public.editorial_policy') IS NOT NULL, EXISTS (
+                SELECT FROM information_schema.columns
+                WHERE table_schema='public' AND table_name='editor_discussions' AND column_name='block_id'
+           )
         FROM public.alembic_version
     """
     result = subprocess.check_output(
         ["psql", "-XAt", "-v", "ON_ERROR_STOP=1", "-d", env["PGDATABASE"], "-c", sql],
         env=env, text=True,
     ).strip()
-    revision, _, flags = result.partition("|")
-    indexed, _, projection = flags.partition("|")
-    if revision != expected or indexed not in ("t", "f") or projection not in ("t", "f"):
+    revision, *flags = result.split("|")
+    if revision != expected or len(flags) != 7 or any(value not in ("t", "f") for value in flags):
         raise RuntimeError(f"{phase}: expected PostgreSQL revision {expected}, got {result!r}")
-    if revision in ("025", "026", "027", "028"):
+    indexed, projection, comparison, parts, jobs, policy, anchors = flags
+    if revision in ("025", "026", "027", "028", "029", "030", "031"):
         if (indexed == "t") != (revision != "025"):
             raise RuntimeError(f"{phase}: incorrect editor order index for revision {revision}")
-        if (projection == "t") != (revision in ("027", "028")):
+        if (projection == "t") != (revision in ("027", "028", "029", "030", "031")):
             raise RuntimeError(f"{phase}: incorrect translation function for revision {revision}")
+        if policy != anchors or (policy == "t") != (revision == "031"):
+            raise RuntimeError(f"{phase}: incorrect editorial schema for revision {revision}")
+        if (jobs == "t") != (revision in ("030", "031")):
+            raise RuntimeError(f"{phase}: incorrect WordPress job table for revision {revision}")
+        if comparison != parts or (comparison == "t") != (revision in ("029", "030", "031")):
+            raise RuntimeError(f"{phase}: incorrect block comparison functions for revision {revision}")
     print(f"PostgreSQL {phase} revision {revision}, editor order index {indexed}, "
-          f"translation function {projection}", flush=True)
+          f"translation function {projection}, block comparison {comparison}", flush=True)
 
 
 @contextmanager
@@ -193,7 +206,7 @@ def exercise(args, work, stack):
         run(sys.executable, "app/db/init_db.py", *cmd, cwd=site / "core/api", env=env)
 
     def receipt(seed=False):
-        if before != "028":
+        if before not in ("028", "029", "030", "031"):
             return
         sql = (
             "INSERT INTO imported_sources (source_key, fingerprint, content_id, created_at) "

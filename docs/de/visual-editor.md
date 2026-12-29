@@ -50,3 +50,9 @@ Mit `settings:manage` können Sie die Gestaltung eines Pakets in der Vorschau te
 Nutzen Sie beim Bearbeiten Rückgängig und Wiederholen. Speichern Sie häufig verwendete Abschnitte in der Bibliothek und fügen Sie eine Kopie auf einer anderen Seite ein. Prüfen Sie darin Links, Übersetzungen und Alternativtexte. Für bereits gespeicherte Änderungen nutzen Sie den [Versionsverlauf](content.md). Prüfen Sie vor dem Vorlagenwechsel die Theme-Kompatibilität.
 
 In Studio laden Editor und Website veröffentlichte Leistungen über `POST /api/public/studio/services` mit bis zu 100 Slugs je Anfrage. Der Katalog liefert die lokalisierte Dauer. Fehlt eine Leistung, prüfen Sie Slug und Veröffentlichungsstatus.
+
+## Abschnitte verknüpft halten
+
+Beim Verschieben bleibt die ID erhalten. Eine Kopie und alle darin kopierten Blöcke erhalten neue IDs. Die Reihenfolge darf in der Übersetzung abweichen. Studio übernimmt die Gestaltung verknüpfter Abschnitte aus dem Original. Default erlaubt eigene Einstellungen. Wählen Sie für unabhängige Abschnitte die Option nur für diese Sprache.
+
+Falls zwei Zitate nicht eindeutig zugeordnet werden können, vergleichen Sie sie im Übersetzungseditor mit dem Original und wählen Sie das jeweilige Gegenstück. Fehlen dem Original IDs, speichern Sie es zuerst mit Bearbeitungsrechten oder bitten Sie die Administration, ältere Seiten vorzubereiten. Prüfen Sie vor der Veröffentlichung die Mobilansicht und die Rückgängig-Funktion.

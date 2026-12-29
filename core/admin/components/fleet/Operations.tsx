@@ -29,7 +29,8 @@ import {
   labelClass,
 } from '@/components/ui';
 import { labels } from './labels';
-import { displayTime, sitePath, type Archive, type Client, type Site } from './types';
+import { canRun, displayTime, sitePath, type Archive, type Client, type Site } from './types';
+import { RecoveryCheck } from './Recovery';
 import { request, type FleetState } from './useFleet';
 
 export type PanelProps = { state: FleetState; site: Site };
@@ -38,7 +39,7 @@ export function Domains({ state, site }: PanelProps) {
   const { locale, t } = useI18n();
   const l = labels[locale];
   const [hostname, setHostname] = useState(site.domain || '');
-  const disabled = !!(state.locked || site.busy || !site.provisioned);
+  const disabled = !!state.locked || !canRun(site, 'domain');
   const changed = hostname.trim() !== (site.domain || '');
   return (
     <div className="space-y-6">
@@ -97,7 +98,7 @@ export function Domains({ state, site }: PanelProps) {
         <button
           data-testid="fleet-action-certificate"
           className={btnSecondary}
-          disabled={disabled || !site.domain || changed}
+          disabled={!!state.locked || !canRun(site, 'certificate') || !site.domain || changed}
           onClick={() => state.run(site, 'certificate')}
         >
           <ShieldCheck size={16} aria-hidden />
@@ -155,7 +156,7 @@ export function Backups({ state, site }: PanelProps) {
           type="button"
           data-testid="fleet-action-backup"
           className={btnPrimary}
-          disabled={!!state.locked || !!site.busy || !site.provisioned}
+          disabled={!!state.locked || !canRun(site, 'backup')}
           onClick={() => state.run(site, 'backup')}
         >
           {state.locked === 'backup' ? (
@@ -167,6 +168,7 @@ export function Backups({ state, site }: PanelProps) {
         </button>
       </div>
       <p className={helpTextClass}>{l.backupHint}</p>
+      <RecoveryCheck state={state} site={site} />
       {list === null ? (
         <div className={alertError}>
           {t('operations.loadError')}{' '}
@@ -229,7 +231,7 @@ export function Updates({ state, site }: PanelProps) {
               className={btnSecondary}
               type="button"
               data-testid={'fleet-action-' + key}
-              disabled={!!state.locked || !!site.busy || !site.provisioned}
+              disabled={!!state.locked || !canRun(site, key)}
               onClick={() => {
                 if (
                   window.confirm(

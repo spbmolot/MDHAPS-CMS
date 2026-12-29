@@ -1,6 +1,8 @@
 export function fieldText(value: unknown) {
   if (value == null) return '';
-  return typeof value === 'string' ? value : JSON.stringify(value);
+  return typeof value === 'string'
+    ? value
+    : JSON.stringify(value, (key, item) => (key === '_block_id' ? undefined : item));
 }
 
 export function plainText(value: string) {

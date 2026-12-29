@@ -1,12 +1,13 @@
 """Installed themes, deployed runtime and release checks shared with the scheduler."""
 import json
 import os
+import re
 import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urljoin
 
 import httpx
@@ -20,6 +21,7 @@ from app.core.logging import get_logger
 from app.db.core_models import Content
 from app.db.models.translation import ContentTranslation
 from app.services.content_types import CONTAINER_BLOCKS, MAX_CONTAINER_DEPTH
+from app.services.extension_contract import check_manifest
 
 logger = get_logger(__name__)
 
@@ -127,10 +129,40 @@ def scan_themes(settings: Settings) -> dict[str, dict[str, Any]]:
     return found
 
 
-def get_active_manifest(settings: Settings) -> tuple[str, Optional[dict[str, Any]]]:
+def get_active_manifest(settings: Settings) -> tuple[str, dict[str, Any] | None]:
     """Active theme dir name and its manifest (None if not found on disk)."""
     active = load_theme_settings(settings)["active"]
-    return active, scan_themes(settings).get(active)
+    manifest = scan_themes(settings).get(active)
+    if manifest is not None:
+        check_manifest("theme", manifest)
+    return active, manifest
+
+
+# Theme authors opt into preview for types that actually implement it. Tokens
+# must never be handed to another origin, arbitrary query, or admin endpoint.
+_PREVIEW_PATH = re.compile(
+    r"(?:/\[locale\])?(?:/[a-zA-Z0-9_-]+)*/\[slug\](?:\?lang=\[locale\])?"
+)
+
+
+def preview_routes(manifest: dict[str, Any] | None) -> dict[str, str]:
+    raw = (manifest or {}).get("previewRoutes")
+    if not isinstance(raw, dict):
+        return {}
+    result = {}
+    for kind, path in raw.items():
+        if (
+            isinstance(kind, str)
+            and re.fullmatch(r"[a-z][a-z0-9_-]{0,99}", kind)
+            and isinstance(path, str)
+            and len(path) <= 256
+            and _PREVIEW_PATH.fullmatch(path)
+            and path.count("[locale]") <= 1
+            and path.removeprefix("/[locale]").split("/")[1].lower()
+            not in {"admin", "api", "_next", "uploads"}
+        ):
+            result[kind] = path
+    return result
 
 
 def check_page_slug(theme: str, reserved: list[str], slug: str) -> None:

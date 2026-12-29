@@ -24,3 +24,36 @@ La première réponse de statut `202` indique la progression. Interrogez à inte
 Après le premier rapport, chaque processus API consulte le journal transactionnel toutes les cinq secondes. Modifier la configuration des langues, le domaine, le thème, le schéma, les formulaires ou les médias, ou traiter de très gros lots peut déclencher une analyse complète. Le cache propre à chaque processus se reconstruit après redémarrage. L’audit examine le contenu enregistré. Vérifiez séparément les codes HTTP réels, les URL canoniques et les liens externes.
 
 Sur le jeu synthétique de 100 000 fiches en dix langues, une analyse complète a pris 234 secondes. Avec interrogation active, une modification est apparue dans le rapport en 457 à 548 ms. Le dernier test à 32 rédacteurs a traité 1 152 requêtes sans erreur, avec un p95 global de 2 932 ms. Utilisez `tests/load/large_catalog.py` et `tests/load/editor_scale.py` uniquement sur une base locale jetable préfixée par `mdhaps_scale_`. Ces mesures ne garantissent pas la latence en production.
+
+## Reproduire les essais de la version 1.9
+
+Utilisez une copie distincte sans fichiers `.env`. Prévoyez Python 3.12, Node.js 24, pnpm, Docker pour Redis et PostgreSQL avec `initdb`, `pg_ctl` et `createdb` dans le chemin de recherche. Libérez les ports 65389–65393. Lancez les commandes à la racine sans privilèges élevés. Choisissez un nouveau nom de dossier de sortie.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@mdhaps/theme-default
+python -m pip install -r tests/load/requirements.txt
+python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_gate.py measurements/full.json
+```
+
+Le site temporaire contient 100 000 contenus et 820 000 versions en dix langues. On simule d’abord 32 rédacteurs puis 64. Chaque groupe effectue trois essais de 30 minutes avec lecture du site, envoi de formulaires et audit SEO en arrière-plan. Utilisez `--profile quick` pour le diagnostic. Le p95 global de l’ancien test ci-dessus ne se compare pas directement aux valeurs par opération.
+
+À 32 rédacteurs, chaque essai exige un p95 de 1 s maximum pour les listes, 1,5 s pour l’enregistrement et 3 s pour la publication. À 64, mesurez les délais et la croissance de la file. Dans les deux cas, il faut moins de 0,1 % d’erreurs, toutes les modifications et demandes confirmées, un rapport SEO à jour et une file vide après traitement.
+
+## Processus distinct pour la file
+
+Par défaut, l’API traite les tâches de recherche et de cache du thème. Pour les isoler, lancez d’abord depuis `core/api` la commande `python -m scripts.sync_worker` avec `SYNC_EXTERNAL_WORKER=true`, la même base et les mêmes canaux configurés. Activez ensuite cette option sur chaque instance de l’API et redémarrez-les. L’audit SEO reste dans l’API. Pour revenir en arrière, désactivez l’option et redémarrez l’API avant d’arrêter le processus distinct.
+
+Le banc d’essai arrête le processus de cache pendant 30 secondes à mi-parcours. Mesurez l’âge de la tâche la plus ancienne et le délai entre le redémarrage et la fin des tâches accumulées. La recherche et les statistiques sont désactivées. Convenez du délai de reprise (RTO) et de la perte de données acceptable (RPO) avant chaque pilote.
+
+## Résultats des essais de la version 1.9
+
+Le serveur Windows Server 2022 disposait de 36 processeurs logiques et de 63,8 Gio de mémoire. Les essais utilisaient PostgreSQL 17.6, Redis 7, Node.js 24.24.0, deux processus API pour les rédacteurs et un pour la lecture et le SEO. Le tableau indique le p95 le plus élevé par opération sur trois essais, le pic de la file et le délai de reprise maximal.
+
+| Rédacteurs | Liste, ms | Enregistrement, ms | Publication, ms | Formulaire, ms | HTML, ms | File | Reprise, s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | 190,52 | 147,61 | 172,23 | 981,48 | 5209,05 | 219 | 9,375 |
+| 64 | 280,32 | 239,98 | 248,72 | 1047,34 | 5532,20 | 444 | 13,149 |
+
+Aucune erreur sur 236 280 opérations. Les 97 233 modifications et les 1 081 demandes ont été vérifiées sans perte ni doublon. Un seul client a chargé le HTML en série sans les ressources du navigateur. La sélection des articles voisins et similaires reste à optimiser. Ces mesures ne déterminent pas la capacité maximale.

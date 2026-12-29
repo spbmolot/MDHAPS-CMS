@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -20,13 +20,16 @@ from app.schemas.fleet import (
     Dashboard,
     Members,
     NewSite,
+    Revision,
+    Rollout,
+    RolloutRequest,
     Run,
     Site,
     SiteId,
 )
 from app.security.auth import TokenData, require_human_user
 from app.security.permissions import FLEET_CLIENT
-from app.services import fleet
+from app.services import fleet, fleet_rollouts
 from app.services.audit import record_audit, request_ip
 
 router = APIRouter()
@@ -44,7 +47,7 @@ def storage(settings: Settings = Depends(get_settings)) -> Path:
     return settings.fleet_dir
 
 
-def _clients():
+def _clients() -> Select[tuple[str, str, str]]:
     return (
         select(User.id, User.email, User.username)
         .join(Role, User.role_id == Role.id)
@@ -208,3 +211,56 @@ async def action(
 ) -> Site:
     await session.commit()
     return await run_in_threadpool(fleet.run, root, site_id, user.user_id, data)
+
+
+@router.post("/sites/{site_id}/reconcile")
+def acknowledge_submissions(
+    site_id: SiteId,
+    data: Revision,
+    user: TokenData = Depends(manager),
+    root: Path = Depends(storage),
+) -> Site:
+    return fleet.reconcile(root, site_id, user.user_id, data.revision)
+
+
+@router.get("/rollouts")
+def rollouts(
+    user: TokenData = Depends(manager),
+    root: Path = Depends(storage),
+) -> list[Rollout]:
+    return fleet_rollouts.recent(root)
+
+
+@router.post("/rollouts", status_code=202)
+def begin_rollout(
+    data: RolloutRequest,
+    background: BackgroundTasks,
+    user: TokenData = Depends(manager),
+    root: Path = Depends(storage),
+) -> Rollout:
+    plan = fleet_rollouts.create(root, data.site_ids, user.user_id)
+    background.add_task(fleet_rollouts.run, root, plan.id, plan.revision)
+    return plan
+
+
+@router.post("/rollouts/{rollout_id}/advance", status_code=202)
+def continue_rollout(
+    rollout_id: str,
+    data: Revision,
+    background: BackgroundTasks,
+    user: TokenData = Depends(manager),
+    root: Path = Depends(storage),
+) -> Rollout:
+    plan = fleet_rollouts.decide(root, rollout_id, user.user_id, data.revision, False)
+    background.add_task(fleet_rollouts.run, root, plan.id, plan.revision)
+    return plan
+
+
+@router.post("/rollouts/{rollout_id}/cancel")
+def stop_rollout(
+    rollout_id: str,
+    data: Revision,
+    user: TokenData = Depends(manager),
+    root: Path = Depends(storage),
+) -> Rollout:
+    return fleet_rollouts.decide(root, rollout_id, user.user_id, data.revision, True)

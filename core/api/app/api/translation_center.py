@@ -21,8 +21,7 @@ from app.services.translation_state import (
     repeated_weeks,
     shared_schema,
     translation_cells,
-    translation_fields,
-    version_differences,
+    translation_changes,
     with_translations,
 )
 
@@ -65,9 +64,12 @@ class Matrix(BaseModel):
     items: list[Source]
 
 
+ChangeKind = Literal["added", "removed", "changed"]
+
+
 class Change(BaseModel):
     path: str
-    kind: Literal["added", "removed", "changed"]
+    kind: ChangeKind
     before: Any
     after: Any
     translated: Any
@@ -81,22 +83,12 @@ class Comparison(BaseModel):
     truncated: bool
 
 
-def _translated_value(value: Any, path: list[str | int]) -> Any:
-    for part in path:
-        if isinstance(value, dict) and isinstance(part, str):
-            value = value.get(part)
-        elif isinstance(value, list) and isinstance(part, int) and part < len(value):
-            value = value[part]
-        else:
-            return None
-    return value
-
-
 def _changes(
-    before: dict, after: dict, translated: dict, shared: tuple[str, ...]
+    before: dict[str, Any], after: dict[str, Any], translated: dict[str, Any] | None,
+    shared: tuple[str, ...],
 ) -> Iterator[Change]:
-    """Use version history's positional list comparison and the form's dot paths."""
-    kinds = {"add": "added", "remove": "removed", "replace": "changed"}
+    """Use the translated section's own path, including reordered containers."""
+    kinds: dict[str, ChangeKind] = {"add": "added", "remove": "removed", "replace": "changed"}
     affected = set()
     for path, text in repeated_weeks(before, after, translated, shared):
         affected.add(path)
@@ -107,9 +99,7 @@ def _changes(
             after=after.get("minimum_weeks"),
             translated=text,
         )
-    for diff in version_differences(
-        translation_fields(before, shared), translation_fields(after, shared), []
-    ):
+    for diff in translation_changes(before, after, translated, shared):
         path = ".".join(map(str, diff["path"]))
         if path in affected:
             continue
@@ -118,7 +108,7 @@ def _changes(
             kind=kinds[diff["kind"]],
             before=diff.get("old"),
             after=diff.get("new"),
-            translated=_translated_value(translated, diff["path"]),
+            translated=diff["translated"],
         )
 
 

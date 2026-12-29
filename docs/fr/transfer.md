@@ -1,8 +1,8 @@
 # Importations et bac à sable
 
-[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
+[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
 
-Sauvegardez le site et exécutez les migrations jusqu’à `028` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
+Sauvegardez le site et exécutez les migrations jusqu’à `031` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
 
 ## Qui peut transférer des contenus
 
@@ -35,6 +35,24 @@ Vérifiez ensuite la source détectée. Choisissez une limite de 1 à 1 000 arti
 Dans l’assistant WordPress, `wp_type` sélectionne les articles (`posts`), les pages (`pages`) ou les deux (`both` par défaut). Dans ce dernier cas, ils alternent dans la limite globale. Pour chaque type, comparez dans `wp_counts` (`total`, `included`, `skipped`, `remaining`) le total déclaré et les nombres d’éléments inclus, ignorés et restants. Pour la suite, choisissez un type ou exportez par période en ligne de commande. Omettez cette option pour les flux.
 
 L’assistant utilise HTTPS public sur le port 443, vérifie les adresses, exclut les réseaux internes, les connexions authentifiées et les redirections et respecte `robots.txt`. L’analyse autorise une requête par seconde et par hôte, jusqu’à 240 requêtes en cinq minutes. Réduisez la sélection en cas de dépassement. Si le site interdit les téléchargements, demandez un export au propriétaire.
+
+## Transférer un grand site WordPress par lots
+
+Dans les imports, choisissez le transfert WordPress par lots. Vérifiez vos droits sur l’installation exacte, chemin compris. Choisissez les articles, les pages ou les deux. Les images nécessitent `media:write:own`. Lancez d’abord l’inventaire. L’assistant lit jusqu’à 100 000 éléments publics par lots de 1 à 50 sans créer de brouillons.
+
+Vérifiez la liste et confirmez séparément la création des brouillons. Les images rejoignent alors la médiathèque. Les fichiers peuvent avoir une adresse publique avant la publication. Le système enregistre les modifications et la position de lecture de chaque lot ensemble. Vous pouvez fermer l’onglet.
+
+Chaque validation autorise 240 requêtes, y compris les contrôles des droits et des règles du site. Validez à nouveau la même adresse après 15 minutes ou à épuisement du quota. Un nouveau code remplace la session précédente. Après une coupure ou un redémarrage, ouvrez la tâche et reprenez à partir du dernier lot enregistré. Si la liste source a changé, relancez la comparaison.
+
+Avant le lancement, comparez la source, le dernier import et le brouillon actuel. Les corrections de la rédaction sont conservées. Examinez les conflits, les éléments disparus et les fichiers indisponibles. L’annulation conserve les fichiers et distingue les brouillons intacts de ceux qui ont été modifiés. La publication et le changement de domaine nécessitent deux validations distinctes.
+
+Téléchargez le journal des contenus, liens et images `report.csv`, la table des adresses `redirects.csv` et le bilan des lots `summary.json`. Cherchez les boucles, les chaînes et les destinations manquantes. La table signale les risques d’erreur 404. Pour contrôler les réponses HTTP après publication, enregistrez la table sous le nom indiqué, remplacez l’adresse d’exemple par celle de votre site et exécutez la commande suivante depuis `core/api`.
+
+```bash
+python -m scripts.wp_redirects --origin https://www.example.org --input redirects.csv --output result.csv --offset 0 --limit 100
+```
+
+La commande vérifie jusqu’à 500 lignes par exécution à raison d’une requête par seconde au maximum, sans suivre les redirections. Modifiez `--offset` et choisissez un nouveau fichier de sortie pour la suite. Annuler la migration `030` supprime le journal et les points de reprise. Faites d’abord une sauvegarde.
 
 ## Copies temporaires
 

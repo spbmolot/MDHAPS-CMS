@@ -3,7 +3,7 @@
 import json
 import re
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -134,15 +134,18 @@ class FieldFocus(Input):
     field: Key
 
 
-OfferToken = Annotated[str, Field(min_length=1, max_length=8192)]
+MAX_OFFER_TOKEN = 8192
+OfferToken = Annotated[str, Field(min_length=1, max_length=MAX_OFFER_TOKEN)]
 
 
 class SelectedOffer(Input):
     current: OfferToken
     previous: OfferToken | None = None
+    confirmed: StrictBool = False
 
 
 class Submission(View):
+    catalog_version: Literal[1, 2] = 1
     offers: dict[Key, SelectedOffer] = Field(default_factory=dict, max_length=30)
     token: str = Field(min_length=1, max_length=120)
     consent: StrictBool
@@ -165,7 +168,7 @@ class PublicForm(BaseModel):
     title: dict[str, str]
     description: dict[str, str]
     submit_label: dict[str, str]
-    fields: list[dict]
+    fields: list[dict[str, Any]]
 
 
 class FormOut(PublicForm):
@@ -193,9 +196,20 @@ class Attachment(BaseModel):
     size: int
 
 
+class ReconcileDelivery(Input):
+    decision: Literal["received", "resend"]
+    attempts: Version
+
+
+class CatalogPage(BaseModel):
+    options: list[dict[str, Any]] = Field(max_length=50)
+    has_more: bool
+    next_cursor: str | None
+
+
 class Delivery(BaseModel):
     channel: Channel
-    status: Literal["pending", "sent", "failed"]
+    status: Literal["pending", "sent", "failed", "reconcile"]
     attempts: int
 
 
@@ -209,11 +223,11 @@ class LeadOut(BaseModel):
     locale: Language
     status: LeadStatus
     note: str
-    history: list[dict]
+    history: list[dict[str, Any]]
     created_at: UTCDateTime
     consent_at: UTCDateTime
     values: dict[str, str]
-    fields: list[dict]
+    fields: list[dict[str, Any]]
     files: list[Attachment]
     deliveries: list[Delivery]
 

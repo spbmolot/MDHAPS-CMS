@@ -215,6 +215,8 @@ function matches(field: FieldDefinition, value: unknown): boolean {
         const type = field.block_types?.find((item) => item.name === block.type);
         return (
           !!type &&
+          (block._block_id === undefined ||
+            (typeof block._block_id === 'string' && /^[0-9a-f]{32}$/.test(block._block_id))) &&
           (block._design === undefined || isBlockDesign(block._design)) &&
           matchesObject(type.children, block, true)
         );
@@ -239,7 +241,8 @@ function matchesObject(fields: FieldDefinition[], value: unknown, block = false)
     isObject(value) &&
     Object.keys(value).every(
       (key) =>
-        (block && (key === 'type' || key === '_design')) || fields.some((f) => f.name === key)
+        (block && (key === 'type' || key === '_design' || key === '_block_id')) ||
+        fields.some((f) => f.name === key)
     ) &&
     fields.every((field) => matches(field, value[field.name]))
   );

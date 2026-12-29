@@ -8,6 +8,7 @@ import { useAccess } from '@/lib/access';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { announceTranslationChange } from '@/lib/translationUpdates';
 import type { FieldDefinition } from '@/lib/contentTypes';
+import { linkedDraft } from '@/lib/blockIdentity';
 import {
   applyTranslation,
   clearFieldErrors,
@@ -244,7 +245,7 @@ export default function TranslationManager({
   originalFields,
   onTranslationSaved,
 }: TranslationManagerProps) {
-  const fields = allFields.filter((field) => !field.shared);
+  const fields = useMemo(() => allFields.filter((field) => !field.shared), [allFields]);
   const { t, locale } = useI18n();
   const labels = diffLabels[locale];
   const { can, canVisit } = useAccess();
@@ -326,7 +327,7 @@ export default function TranslationManager({
     setEditingLocale(translation.locale_code);
     // Empty top-level objects use the original language. Treat them like absent
     // overrides so required children don't block editing another field.
-    const draft = structuredClone(translation.fields);
+    const draft = linkedDraft(fields, source.fields, translation.fields);
     for (const field of fields) {
       const value = draft[field.name];
       if (field.type === 'object' && isObject(value) && !Object.keys(value).length) {
@@ -512,10 +513,14 @@ export default function TranslationManager({
     () => (editingLocale ? originalText(fields, source.fields) : []),
     [editingLocale, fields, source.fields]
   );
-  const fieldLabels = useMemo(
-    () => new Map(reference.map(({ path, label }) => [path, label])),
-    [reference]
-  );
+  const fieldLabels = useMemo(() => {
+    // Diff paths follow the saved translation, which can order blocks differently.
+    const labels = new Map(reference.map(({ path, label }) => [path, label]));
+    if (base) {
+      for (const { path, label } of originalText(fields, base.fields)) labels.set(path, label);
+    }
+    return labels;
+  }, [base, fields, reference]);
 
   return (
     <div className={cardClass + ' scroll-mt-24'} ref={panel} tabIndex={-1}>
@@ -645,7 +650,9 @@ export default function TranslationManager({
                   }}
                 >
                   <ContentFields
+                    key={editingLocale}
                     page={contentType === 'page'}
+                    original={source.fields}
                     language={editingLocale || undefined}
                     fields={fields}
                     values={editingFields}

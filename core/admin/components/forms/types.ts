@@ -65,7 +65,11 @@ export type Lead = {
   values: Record<string, string>;
   fields: (Field & { offer?: Offer })[];
   files: { id: string; key: string; name: string; size: number }[];
-  deliveries: { channel: Channel; status: 'pending' | 'sent' | 'failed'; attempts: number }[];
+  deliveries: {
+    channel: Channel;
+    status: 'pending' | 'sent' | 'failed' | 'reconcile';
+    attempts: number;
+  }[];
   history: { at: string; actor_id: string | null; status: Status; note: string }[];
 };
 export type InboxData = { items: Lead[]; total: number };

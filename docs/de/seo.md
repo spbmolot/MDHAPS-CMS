@@ -24,3 +24,36 @@ Die erste Antwort mit Status `202` enthält den Fortschritt. Fragen Sie in zuneh
 Nach dem ersten Bericht prüft jeder API-Prozess alle fünf Sekunden das Transaktionsjournal. Änderungen an Sprachkonfiguration, Domain, Theme, Schema, Formularen oder Medien und sehr große Stapel können eine Vollprüfung auslösen. Der prozesslokale Cache wird nach Neustart neu aufgebaut. Die Prüfung untersucht gespeicherte Inhalte. Prüfen Sie tatsächliche HTTP-Statuscodes, kanonische URLs und externe Links separat.
 
 Beim synthetischen Datensatz mit 100.000 Einträgen und zehn Sprachen dauerte eine Vollprüfung 234 Sekunden. Bei aktiver Abfrage erschien eine Änderung nach 457–548 ms im Bericht. Der letzte Lauf mit 32 Redaktionsmitgliedern verarbeitete 1.152 Anfragen fehlerfrei. Der Gesamtwert für p95 lag bei 2.932 ms. Nutzen Sie `tests/load/large_catalog.py` und `tests/load/editor_scale.py` nur mit einer entbehrlichen lokalen Testdatenbank mit Präfix `mdhaps_scale_`. Die Messwerte garantieren keine Produktionslatenz.
+
+## Den Test für 1.9 wiederholen
+
+Verwenden Sie eine eigene Arbeitskopie ohne `.env`-Dateien. Sie brauchen Python 3.12, Node.js 24, pnpm, Docker für Redis und PostgreSQL mit `initdb`, `pg_ctl` und `createdb` im Suchpfad. Halten Sie die Ports 65389–65393 frei. Führen Sie die Befehle im Stammverzeichnis ohne Root-Rechte aus. Wählen Sie einen neuen Namen für das Ausgabeverzeichnis.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm turbo run build --filter=@mdhaps/theme-default
+python -m pip install -r tests/load/requirements.txt
+python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_gate.py measurements/full.json
+```
+
+Die temporäre Umgebung enthält 100.000 Inhalte mit 820.000 Sprachfassungen in zehn Sprachen. Zuerst arbeiten 32, dann 64 Redakteure. Jede Gruppe absolviert drei Durchläufe zu je 30 Minuten mit Seitenaufrufen, Formularen und SEO-Prüfungen im Hintergrund. `--profile quick` dient der Diagnose. Das frühere gemeinsame p95 oben lässt sich nicht direkt mit den Einzelwerten vergleichen.
+
+Bei 32 Redakteuren gilt in jedem Lauf ein p95 von höchstens 1 s für Listen, 1,5 s fürs Speichern und 3 s fürs Veröffentlichen. Bei 64 messen wir Latenz und Warteschlangenwachstum. Beide Gruppen erfordern weniger als 0,1 % Fehler, alle bestätigten Änderungen und Anfragen, einen aktuellen SEO-Bericht und eine leere Warteschlange am Ende.
+
+## Eigener Prozess für die Warteschlange
+
+Die API verarbeitet standardmäßig Such- und Theme-Cache-Aufträge. Zum Auslagern starten Sie zunächst in `core/api` den Befehl `python -m scripts.sync_worker` mit `SYNC_EXTERNAL_WORKER=true`, derselben Datenbank und den konfigurierten Kanälen. Aktivieren Sie danach das Flag auf allen API-Instanzen und starten Sie diese neu. SEO bleibt in der API. Für die Rückkehr deaktivieren Sie das Flag, starten die API neu und stoppen dann den separaten Prozess.
+
+Der Test hält den Cache-Prozess in der Mitte jedes Laufs 30 Sekunden an. Messen Sie das Alter des ältesten Auftrags und die Zeit vom Neustart bis zur Erledigung des Rückstands. Suche und Analyse sind deaktiviert. Vereinbaren Sie vor jedem Pilotprojekt die Wiederherstellungszeit (RTO) und den zulässigen Datenverlust (RPO).
+
+## Ergebnis des Tests für 1.9
+
+Der Rechner mit Windows Server 2022 hatte 36 logische CPUs und 63,8 GiB RAM. Im Einsatz waren PostgreSQL 17.6, Redis 7, Node.js 24.24.0, zwei API-Prozesse für Redakteure und einer für Lesezugriffe und SEO. Die Tabelle zeigt je Vorgang den höchsten p95 aus drei Läufen, die längste Warteschlange und die längste Erholungszeit.
+
+| Redakteure | Liste, ms | Speichern, ms | Veröffentlichen, ms | Formular, ms | HTML, ms | Warteschlange | Erholung, s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | 190,52 | 147,61 | 172,23 | 981,48 | 5209,05 | 219 | 9,375 |
+| 64 | 280,32 | 239,98 | 248,72 | 1047,34 | 5532,20 | 444 | 13,149 |
+
+Bei 236.280 Vorgängen traten keine Fehler auf. 97.233 Änderungen und 1.081 Anfragen wurden ohne Verluste und Duplikate geprüft. Ein einzelner Client lud HTML nacheinander ohne weitere Browserressourcen. Die Auswahl benachbarter und verwandter Beiträge muss optimiert werden. Die maximale Kapazität ist damit nicht bestimmt.

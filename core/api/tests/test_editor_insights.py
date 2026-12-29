@@ -53,6 +53,7 @@ def traffic(monkeypatch):
             {
                 "slug": "big",
                 "version": 3,
+                "locale": "en",
                 "opens": 15,
                 "started": 14,
                 "submits": 12,
@@ -62,6 +63,7 @@ def traffic(monkeypatch):
             {
                 "slug": "contact",
                 "version": 2,
+                "locale": "ru",
                 "opens": 6,
                 "started": 6,
                 "submits": 2,
@@ -136,6 +138,48 @@ def test_compares_complete_days_and_only_recommends_published_material(api, traf
     )
     data["funnel"][1]["fields"][0]["stops"] = 1
     assert client.get(INSIGHTS, headers=headers).json()["recommendations"] == []
+
+
+def test_only_complete_locales_support_form_recommendations(api, traffic):
+    client, headers = api
+    _, data = traffic
+    contact = data["funnel"][1]
+    contact.update(incomplete=True, unmatched=2)
+    data["form_warnings"] = ["unmatched"]
+    data["funnel"].append(
+        {
+            **contact,
+            "locale": "ja",
+            "fields": [{"field": "name", "stops": 3}],
+            "incomplete": False,
+            "unmatched": 0,
+        }
+    )
+    report = client.get(WEEKLY, headers=headers).json()
+    assert report["form_warnings"] == ["unmatched"]
+    actions = {a["kind"]: a["index"] for a in report["recommendations"]}
+    assert "sources" not in actions
+    assert report["funnel"][actions["funnel"]]["locale"] == "ja"
+    assert report["archived"] and report["can_forms"]
+
+
+def test_legacy_snapshot_stays_immutable_and_has_no_form_advice():
+    class Reader:
+        def can(self, permission):
+            return True
+
+    snapshot = {
+        "enabled": True,
+        "funnel": [{"slug": "join", "opens": 15}],
+        "sources": [{"path": "/join"}],
+        "gaps": [{"query": "missing"}],
+        "recommendations": [{"kind": kind, "index": 0} for kind in ("sources", "funnel", "gaps")],
+    }
+    report = insights.for_editor(snapshot, Reader())
+    assert report["form_warnings"] == ["legacy"] and report["funnel"][0]["incomplete"]
+    assert report["recommendations"] == [{"kind": "gaps", "index": 0}]
+    assert len(snapshot["recommendations"]) == 3
+    assert "form_warnings" not in snapshot and "incomplete" not in snapshot["funnel"][0]
 
 
 def test_weekly_worker_freezes_once_and_filters_each_reader(api, traffic, monkeypatch):
@@ -259,6 +303,8 @@ def test_real_snapshot_contains_no_attempt_ids(clickhouse, monkeypatch):  # noqa
         result = client.get(WEEKLY, headers=headers)
         assert result.status_code == 200, result.text
         assert result.json()["sources"] == [{"path": "/about", "opens": 1, "submits": 1}]
+        assert result.json()["form_warnings"] == ["unknown_locale"]
+        assert result.json()["funnel"][0]["incomplete"]
         assert result.json()["gaps"][0]["query"] == "legacy query"
         assert result.json()["archived"] and "private" not in result.text
     finally:

@@ -11,7 +11,7 @@
 Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it and skip the first two commands.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Upgrading to MDHAPS 1.3.1
+## Upgrading to MDHAPS 1.9.0
 
-Upgrading from `1.3.0` to `1.3.1` keeps database revision `028`. Take a backup, then update the API, admin panel and active theme together. Review older translations before publishing in bulk.
+Upgrading from `1.3.1` to `1.9.0` requires migration `031`. Update the API, admin and active theme together. PostgreSQL changes how it compares translations. The migration leaves existing pages untouched. See [translation checks](translations.md).
 
 Before updating an existing site, [back it up and test restoration](recovery.md). [Update the server](production.md) with the API, admin panel and active theme from the same release. Upgrading from `1.0.1` to `1.2.0` moves the database from revision `027` to `028`. The new table records which drafts came from each source. Downgrading the schema removes this history but keeps the drafts and uploaded files.
 

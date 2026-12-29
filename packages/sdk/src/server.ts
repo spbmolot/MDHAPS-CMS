@@ -121,7 +121,7 @@ export async function getContentPreview<TFields extends object = Record<string, 
   draftToken: string,
   config: ServerConfig
 ): Promise<Content<TFields> | null> {
-  const params = new URLSearchParams({ draft_token: draftToken });
+  const params = new URLSearchParams({ draft_token: draftToken, require_preview: 'true' });
   try {
     return await fetchAPI<Content<TFields>>(
       `content/${encodeURIComponent(contentType)}/${encodeURIComponent(slug)}?${params.toString()}`,

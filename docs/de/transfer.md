@@ -1,8 +1,8 @@
 # Import und Testumgebung
 
-[MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
+[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
 
-Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `028` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
+Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `031` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
 
 ## Wer Inhalte übertragen darf
 
@@ -35,6 +35,24 @@ Prüfen Sie nach der Bestätigung die erkannte Quelle. Wählen Sie ein Limit von
 Im WordPress-Assistenten wählt `wp_type` Beiträge (`posts`), Seiten (`pages`) oder beides (`both`, Standard). Bei beiden Typen wechseln sich die Einträge bis zur gemeinsamen Grenze ab. Vergleichen Sie in `wp_counts` (`total`, `included`, `skipped`, `remaining`) je Typ Gesamtzahl, übernommene, übersprungene und verbleibende Einträge. Wählen Sie für den Rest einen Typ oder exportieren Sie Zeiträume über die Befehlszeile. Lassen Sie den Parameter bei Feeds weg.
 
 Der Assistent nutzt öffentliches HTTPS auf Port 443, prüft Adressen, sperrt interne Netze, Anmeldungen und Weiterleitungen und beachtet `robots.txt`. Pro Host ist eine Anfrage pro Sekunde erlaubt, insgesamt bis zu 240 Anfragen in fünf Minuten. Verkleinern Sie bei Überschreitung die Auswahl. Untersagt die Website Downloads, bitten Sie den Betreiber um einen Export.
+
+## Große WordPress-Websites in Etappen übertragen
+
+Wählen Sie im Import die Übertragung von WordPress in Etappen. Bestätigen Sie den Zugriff auf die genaue Installation einschließlich des Pfades. Wählen Sie Beiträge, Seiten oder beides. Für Bilder benötigen Sie `media:write:own`. Erstellen Sie zuerst die Bestandsliste. Der Assistent liest bis zu 100.000 öffentliche Einträge in Gruppen von 1 bis 50 ein, ohne Entwürfe anzulegen.
+
+Prüfen Sie die Liste und bestätigen Sie das Anlegen der Entwürfe ausdrücklich. Erst jetzt gelangen Bilder in die Mediathek. Hochgeladene Dateien können schon vor der Veröffentlichung öffentlich erreichbar sein. Änderungen und Leseposition werden je Gruppe gemeinsam gespeichert. Sie können den Tab schließen.
+
+Pro Bestätigung sind 240 Anfragen einschließlich der Zugriffsprüfung und der Website-Regeln möglich. Bestätigen Sie nach 15 Minuten oder bei ausgeschöpftem Kontingent dieselbe Adresse erneut. Eine neue Anforderung ersetzt die vorige Sitzung. Öffnen Sie nach einem Verbindungsabbruch oder Neustart den Auftrag und setzen Sie ihn ab der letzten gespeicherten Gruppe fort. Bei geänderter Quellliste starten Sie einen neuen Vergleich.
+
+Vergleichen Sie vor dem Start die Quelle, den letzten Import und den aktuellen Entwurf. Redaktionelle Änderungen bleiben erhalten. Prüfen Sie Konflikte, fehlende Einträge und nicht verfügbare Dateien. Beim Abbruch bleiben Dateien erhalten und unveränderte Entwürfe werden von bearbeiteten unterschieden. Veröffentlichung und Domainwechsel müssen getrennt freigegeben werden.
+
+Laden Sie das Protokoll für Inhalte, Links und Bilder `report.csv`, die Adresszuordnung `redirects.csv` und die Zusammenfassung `summary.json` herunter. Prüfen Sie Schleifen, Ketten und fehlende Ziele. Die Zuordnung weist auf mögliche 404-Fehler hin. Speichern Sie die Datei unter dem angegebenen Namen, ersetzen Sie die Beispieladresse durch Ihre eigene und führen Sie nach der Veröffentlichung den folgenden Befehl in `core/api` aus, um die HTTP-Antworten zu prüfen.
+
+```bash
+python -m scripts.wp_redirects --origin https://www.example.org --input redirects.csv --output result.csv --offset 0 --limit 100
+```
+
+Der Befehl prüft bis zu 500 Zeilen je Aufruf mit höchstens einer Anfrage pro Sekunde und folgt keinen Weiterleitungen. Ändern Sie für den nächsten Teil `--offset` und den Namen der Ausgabedatei. Beim Zurückrollen der Migration `030` gehen Protokoll und Lesepositionen verloren. Erstellen Sie vorher eine Sicherung.
 
 ## Temporäre Kopien
 

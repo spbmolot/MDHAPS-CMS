@@ -239,7 +239,7 @@ export async function Catalog({
           locale={language}
           cards={cards}
           services={services}
-          key={i}
+          key={block._block_id ?? i}
           block={block}
           preview={!!token}
           primary={heroes.targets.find((target) => target.block === block)?.visible ?? []}

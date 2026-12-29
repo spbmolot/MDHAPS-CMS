@@ -11,7 +11,7 @@
 Utilisez Node.js 24.24.0, pnpm 8.15.0, Python 3.12 et Docker avec Compose pour Redis. Sous Windows, ouvrez PowerShell dans un chemin dont la lettre de lecteur est en majuscule. Si vous disposez d’une archive des sources, extrayez-la et sautez les deux premières commandes.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Passer à MDHAPS 1.3.1
+## Passer à MDHAPS 1.9.0
 
-Le passage de `1.3.0` à `1.3.1` conserve la révision `028` de la base. Faites une sauvegarde et mettez à jour ensemble l’API, l’administration et le thème actif. Vérifiez les anciennes traductions avant toute publication en masse.
+Le passage de `1.3.1` à `1.9.0` nécessite la migration `031`. Mettez à jour ensemble l’API, l’administration et le thème actif. La comparaison des traductions change sous PostgreSQL. La migration laisse les pages existantes intactes. Voir [Vérification des traductions](translations.md).
 
 Avant de mettre à jour un site existant, [sauvegardez-le et testez la restauration](recovery.md). Lors de la [mise à jour du serveur](production.md), utilisez l’API, l’interface d’administration et le thème actif de la même version. Le passage de `1.0.1` à `1.2.0` fait passer la base de la révision `027` à `028`. Une nouvelle table relie les brouillons à leurs sources. Le retour au schéma précédent supprime ces liens, mais conserve les brouillons et les fichiers téléversés.
 

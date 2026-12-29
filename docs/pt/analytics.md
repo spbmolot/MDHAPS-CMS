@@ -34,18 +34,26 @@ A conta precisa de permissões para criar o banco de dados e as tabelas, alterar
 
 O resumo inclui hoje. As recomendações comparam dias UTC completos com o período anterior de igual duração. Abra uma sugestão e examine os dados que a fundamentam antes de alterar o conteúdo. O servidor aplica regras sem consultar um modelo de linguagem. Exibe no máximo uma recomendação por seção e nunca publica alterações automaticamente.
 
-| Indicador | O que conferir |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Pelo menos dois envios atribuídos a um caminho interno conhecido | Identifique a última página antes da abertura do formulário. Compare taxa e volume de envios. Confira as vendas separadamente. |
-| Queda de pelo menos 25% a partir de 10 ou mais visualizações | Confira disponibilidade, mudanças de URL, sazonalidade e cobertura da coleta nos dois períodos. |
-| Pelo menos três buscas sem resultados | Confira o idioma e a integridade do índice. Considere incluir no conteúdo os termos do leitor. |
-| Pelo menos cinco visualizações de uma versão em um idioma que exige atenção | Abra a [central de traduções](translations.md) e procure textos ausentes ou alterados. |
-| Pelo menos dez visualizações e 90 dias sem alterações | Confira datas, preços, contatos e links do artigo. |
-| O mesmo campo foi o último em pelo menos três tentativas incompletas | Confira o rótulo, a obrigatoriedade e a entrada no celular. O último campo em foco não explica o abandono. |
+| Indicador                                                                   | O que conferir                                                                                                                 |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Pelo menos dois envios atribuídos a um caminho interno conhecido            | Identifique a última página antes da abertura do formulário. Compare taxa e volume de envios. Confira as vendas separadamente. |
+| Queda de pelo menos 25% a partir de 10 ou mais visualizações                | Confira disponibilidade, mudanças de URL, sazonalidade e cobertura da coleta nos dois períodos.                                |
+| Pelo menos três buscas sem resultados                                       | Confira o idioma e a integridade do índice. Considere incluir no conteúdo os termos do leitor.                                 |
+| Pelo menos cinco visualizações de uma versão em um idioma que exige atenção | Abra a [central de traduções](translations.md) e procure textos ausentes ou alterados.                                         |
+| Pelo menos dez visualizações e 90 dias sem alterações                       | Confira datas, preços, contatos e links do artigo.                                                                             |
+| O mesmo campo foi o último em pelo menos três tentativas incompletas        | Confira o rótulo, a obrigatoriedade e a entrada no celular. O último campo em foco não explica o abandono.                     |
 
 A emissão de um token conta como abertura do formulário. O primeiro campo em foco ou o envio marca o início. Cada tentativa tem uma janela de 30 minutos. Envios excluídos ou marcados como spam depois permanecem nas estatísticas de eventos. Os números podem diferir da caixa de entrada atual.
 
 As recomendações de conteúdo exigem `content:read`. As traduções também exigem `translations:read` e `versions:read`. O construtor requer `forms:manage`. A correspondência com o catálogo cobre até 500 caminhos populares e 500 pares de caminho e idioma. Para URLs personalizadas, confira as regras em `core/api/app/services/insights.py`.
+
+## Leitura do relatório de formulários
+
+Compare aberturas, inícios de preenchimento, envios e abandonos por formulário, versão e idioma. Uma abertura sem envio após 30 minutos conta como abandono, mesmo que o visitante não tenha selecionado nenhum campo. A data de abertura em UTC determina o período do relatório. Repetir um evento não aumenta os contadores.
+
+O relatório mostra até 30 combinações em ordem de aberturas. Ele sinaliza listas reduzidas, ausência de eventos, idiomas desconhecidos e arquivos antigos que agrupam idiomas. As tentativas sem registro de abertura são contadas separadamente. Um traço substitui a taxa de conversão dos grupos com tentativas em andamento ou dados incompletos. Avalie a conversão com solicitações de visitantes reais.
+
+Uma recomendação semanal abre a tradução correspondente ou o formulário atual no idioma do visitante. O editor seleciona o campo se ele ainda existir e avisa quando a versão mudou. Grupos incompletos não geram recomendações sobre campos.
 
 ## Relatório semanal e API
 

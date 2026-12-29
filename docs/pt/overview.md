@@ -11,7 +11,7 @@ O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com 
 Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Se tiver um pacote de código-fonte, extraia-o e pule os dois primeiros comandos.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Atualizar para o MDHAPS 1.3.1
+## Atualizar para o MDHAPS 1.9.0
 
-A atualização de `1.3.0` para `1.3.1` mantém a revisão `028` do banco. Faça uma cópia de segurança e atualize a API, o painel e o tema ativo em conjunto. Revise traduções antigas antes de publicar em lote.
+A atualização de `1.3.1` para `1.9.0` requer a migração `031`. Atualize a API, o painel e o tema ativo em conjunto. A comparação das traduções muda no PostgreSQL. A migração mantém as páginas existentes intactas. Consulte o [guia de traduções](translations.md).
 
 Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). Ao [atualizar o servidor](production.md), use a API, o painel de administração e o tema ativo da mesma versão. Na atualização de `1.0.1` para `1.2.0`, o banco de dados passa da revisão `027` para a `028`. Uma nova tabela vincula os rascunhos às respectivas fontes. A reversão do esquema remove esses vínculos, mas mantém os rascunhos e os arquivos enviados.
 

@@ -30,8 +30,9 @@ from app.security.auth import (
     require_permission,
 )
 from app.services.audit import record_audit, request_ip
+from app.services.editorial_policy import check_direct_release
 from app.services.events import emit_content_event, emit_webhook_events
-from app.services.publication import validate_fields_or_422
+from app.services.publication import prepare_fields_for_write
 from app.services.search_indexer import content_types_in_use
 from app.services.sync_jobs import deliver_background, enqueue
 from app.services.themes import check_page_release
@@ -586,11 +587,6 @@ async def get_translation(
     the same visibility, but only within this translation endpoint.
     """
     drafts_visible = can_see_drafts(current_user)
-    preview_visible = bool(
-        draft_token and content_preview_token_allows(draft_token, content_type, slug, settings)
-    )
-    drafts_visible = drafts_visible or preview_visible
-
     # Find content
     result = await session.execute(
         select(Content).where(
@@ -599,6 +595,9 @@ async def get_translation(
         )
     )
     content = result.scalar_one_or_none()
+    drafts_visible = drafts_visible or bool(
+        content and draft_token and content_preview_token_allows(draft_token, content, settings)
+    )
 
     if not content or (not drafts_visible and content.status != "published"):
         raise HTTPException(
@@ -706,8 +705,9 @@ async def create_translation(
         raise translation_conflict()
 
     definition = await content_type_definition(session, settings, content_type)
-    fields = validate_fields_or_422(definition, data.fields, translation=True)
+    fields = prepare_fields_for_write(definition, data.fields, source=content.fields)
     if data.status == "published":
+        await check_direct_release(session)
         await check_page_release(session, content_type, fields, slug=content.slug)
     # Calculate progress
     progress = translation_progress(
@@ -805,7 +805,9 @@ async def update_translation(
     definition = await content_type_definition(session, settings, content_type)
     if data.fields is not None or data.status in ("review", "published"):
         fields = data.fields if data.fields is not None else translation.fields
-        translation.fields = validate_fields_or_422(definition, fields, translation=True)
+        translation.fields = prepare_fields_for_write(
+            definition, fields, source=content.fields, previous=translation.fields
+        )
         if translation.source_version and translation.source_version != content.version and not (
             data.confirm_numbers and data.expected_source_version == content.version
         ):
@@ -831,6 +833,7 @@ async def update_translation(
     if data.status is not None:
         translation.status = data.status
     if translation.status == "published":
+        await check_direct_release(session)
         await check_page_release(session, content_type, translation.fields, slug=content.slug)
 
     translation.progress = translation_progress(

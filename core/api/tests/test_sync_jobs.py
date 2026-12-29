@@ -269,3 +269,46 @@ def test_monitoring_requires_permissions_and_exposes_no_job_payload(api, monkeyp
     assert data["jobs"]["search"]["pending"] == 1
     assert "payload" not in str(data)
     assert data["scheduler_lag_seconds"] == 0
+
+
+def test_external_worker_keeps_job_until_consumer_runs(api, monkeypatch):
+    client, headers = api
+    configure_theme(monkeypatch)
+    monkeypatch.setattr(get_settings(), "sync_external_worker", True)
+    monkeypatch.setattr(get_settings(), "search_enabled", False)
+    calls = []
+
+    async def accepted(self, url, **kwargs):
+        calls.append(url)
+        return httpx.Response(200)
+
+    monkeypatch.setattr(httpx.AsyncClient, "put", accepted)
+    response = client.post(
+        "/api/content/post", headers=headers,
+        json={"slug": "worker-test", "fields": {"title": "Worker", "body": "Body"}},
+    )
+    assert response.status_code == 201
+    assert not calls and len(asyncio.run(queue())) == 1
+    assert asyncio.run(sync_jobs.process_due("theme")) == 1
+    assert calls and not asyncio.run(queue())
+
+
+def test_external_worker_requires_explicit_configuration(monkeypatch):
+    from scripts.sync_worker import run
+
+    monkeypatch.setattr(get_settings(), "sync_external_worker", False)
+    with pytest.raises(SystemExit, match="SYNC_EXTERNAL_WORKER"):
+        asyncio.run(run())
+
+
+def test_worker_standalone_registers_all_relationships():
+    """API tests import additional models that can hide a broken worker entry point."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    subprocess.run(
+        [sys.executable, "-c",
+         "import scripts.sync_worker; from sqlalchemy.orm import configure_mappers; configure_mappers()"],
+        cwd=Path(__file__).resolve().parents[1], check=True, timeout=60,
+    )

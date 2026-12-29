@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. 重启、同步并启用，发布前用草稿测试。若配置的必需检查无法执行，保存可能返回 `503`。检查服务日志、已批准版本、共享密钥与解释器。回滚时一起恢复原插件目录和批准列表，再重启并同步。
+
+## 主题和扩展的兼容性
+
+部署前将完整清单发送至 `POST /api/themes/check-compatibility` 或 `POST /api/plugins/check-compatibility`。响应中包含版本和功能。收到 `409 extension_incompatible` 时请修正要求或选择兼容版本。下面分别是主题和插件的要求示例。
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+使用稳定版本 `x.y.z`。可用运算符为 `=`、`>`、`>=`、`<`、`<=`、`^` 和 `~`。用空格分隔的条件必须同时满足。仅声明对应类型列表中实际需要的功能。
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+目前仍支持不含 `requires` 的旧清单和旧字段 `mdhapsVersion`、`requires.mdhaps`。升级时将约束移至 `requires.cms`，补充测试过的版本范围，提高插件版本并更新 `approved.json`。上线前在测试站验证同步和草稿保存。

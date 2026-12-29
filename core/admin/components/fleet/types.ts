@@ -5,6 +5,8 @@ export type Operation =
   | 'provision'
   | 'check'
   | 'backup'
+  | 'probe'
+  | 'restore_check'
   | 'update_cms'
   | 'update_theme'
   | 'update_plugins'
@@ -12,7 +14,36 @@ export type Operation =
   | 'certificate';
 export type Client = { id: string; email: string; username: string };
 export type Archive = { name: string; created_at: string; size: number };
+export type Recovery = {
+  checked_at: string;
+  duration_ms: number;
+  rpo_seconds: number;
+  checks: string[];
+  mode: 'isolated' | 'external';
+};
+export type Rollout = {
+  id: string;
+  revision: number;
+  status: 'running' | 'waiting' | 'restart' | 'failed' | 'reconcile' | 'completed' | 'cancelled';
+  created_at: string;
+  updated_at: string;
+  wave: number;
+  sites: {
+    id: string;
+    state: 'pending' | 'running' | 'updated' | 'restart' | 'failed' | 'reconcile';
+    before: string | null;
+    after: string | null;
+    error: string | null;
+  }[];
+};
 export type Site = {
+  database: 'sqlite' | 'postgresql' | 'unknown';
+  operations: Operation[];
+  probe_status: 'unknown' | 'ready' | 'failed' | 'stale';
+  probed_at: string | null;
+  recovery: Recovery | null;
+  reconciliation_required: boolean;
+  reconciliation_revision: number;
   id: string;
   name: string;
   template: SiteTemplate;
@@ -64,9 +95,19 @@ export function displayTime(time: string | null, locale: string) {
   return new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+// If capabilities are missing or outdated, request a fresh site check first.
+export function canRun(site: Site, action: Operation) {
+  if (site.busy || !site.provisioned) return false;
+  if (action.startsWith('update_') && site.reconciliation_required) return false;
+  return site.operations?.includes(action) || (action === 'check' && !site.operations?.length);
+}
+
 export function needsAttention(site: Site) {
   return (
     site.status !== 'ready' ||
+    site.reconciliation_required ||
+    site.probe_status === 'failed' ||
+    site.probe_status === 'stale' ||
     site.restart_required ||
     ['expired', 'pending', 'error'].includes(site.certificate_status) ||
     !!(

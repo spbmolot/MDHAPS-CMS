@@ -1,4 +1,4 @@
-import { missingChoices, type Definition, type Locale } from './schema';
+import { missingChoices, type Definition, type Locale, type Prefill } from './schema';
 
 const validSlug = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
@@ -18,11 +18,15 @@ function endpoint(slug: string) {
 export async function readForm(
   slug: string,
   locale: Locale,
-  { offer, linkService }: { offer?: string | string[]; linkService?: string } = {}
+  { offer, linkService, service, specialist }: Prefill & { linkService?: string } = {}
 ): Promise<Definition | null> {
   if (!validSlug.test(slug)) return null;
   const params = new URLSearchParams({ locale });
   if (linkService !== undefined) params.set('link_service', linkService);
+  for (const [key, slug] of Object.entries({ service, specialist })) {
+    if (typeof slug === 'string' && slug && !slug.includes('\0') && Array.from(slug).length <= 255)
+      params.set(key, slug);
+  }
   if (typeof offer === 'string' && /^[a-zA-Z0-9_.-]{1,8192}$/.test(offer))
     params.set('offer', offer);
   const response = await fetch(endpoint(slug) + '?' + params, {
@@ -38,6 +42,44 @@ export async function readForm(
     form.canContact = !!contact && !contact.fields.some(missingChoices);
   }
   return form;
+}
+
+// Both themes expose the same anonymous catalogue, including in standalone mode.
+// Build the query explicitly. Calls must never forward browser credentials.
+export async function getOptions(
+  request: Request,
+  { slug, action }: { slug: string; action: string }
+) {
+  if (!validSlug.test(slug) || action !== 'options') return new Response(null, { status: 404 });
+  const source = new URL(request.url).searchParams;
+  const params = new URLSearchParams();
+  for (const [key, limit] of Object.entries({
+    locale: 2,
+    kind: 10,
+    version: 10,
+    q: 100,
+    cursor: 4096,
+    selected: 255,
+  })) {
+    const value = source.get(key);
+    if (value === null) continue;
+    if (Array.from(value).length > limit) return new Response(null, { status: 422 });
+    params.set(key, value);
+  }
+  try {
+    const response = await fetch(endpoint(slug) + '/options?' + params, {
+      cache: 'no-store',
+      redirect: 'error',
+      credentials: 'omit',
+      signal: AbortSignal.timeout(8000),
+    });
+    return new Response(response.body, {
+      status: response.status,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+  } catch {
+    return new Response(null, { status: 502 });
+  }
 }
 
 // In production the reverse proxy forwards /api to the CMS directly.

@@ -70,3 +70,36 @@ python ../../examples/studio/translations.py --url http://127.0.0.1:8021 --apply
 4. サイトをバックアップします。空きポートに新レンダラーをデプロイして機能を確認し、設定とプロキシ経路を同時に切り替えます。切り戻し用に旧ビルドと設定を残します。公開拒否の原因は、要求されたページブロックに稼働中のレンダラーが未対応である場合があります。
 
 両テーマは組み込みの 10 言語のうち、サイトで有効な言語を使います。既定言語の接頭辞なしの URL を確認します。翻訳がない場合は原文と `canonical` を確認してください。`hreflang` には閲覧できる公開済みの版だけを含めます。`NEXT_PUBLIC_SITE_URL` に公開先の URL を設定し、翻訳の公開前と公開停止後のタイトルとリンクを比較します。
+
+## ジェネレーターで最初のサイトを作る
+
+リポジトリのルートでサービス会社 `agency`、雑誌 `journal`、問い合わせ付きカタログ `catalog` のいずれかを選びます。新しいディレクトリを指定します。JavaScript には `--javascript`、通常の CSS には `--no-tailwind` を追加します。
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+ポート 3000 の `/ru/services` を開きます。API 未設定時はローカルの見本を表示し、問い合わせは送信できません。サーバーを停止し、Redis を使い承認を必須としない空のテスト環境を用意します。端末で末尾が `/api` の `MDHAPS_API_URL` と一時的な管理者トークン `MDHAPS_TOKEN` を設定します。別のマシンへの接続には HTTPS を使います。
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+最初のコマンドは書き込みを行わずに `theme.json` と権限、競合を確認します。次のコマンドはモデル、翻訳、フォームを作成して見本を公開します。再開と削除のため `.mdhaps-starter.json` を Git の外で保存します。トークンを解除し、API の設定を残して公開オリジンを `MDHAPS_SITE_URL` に指定します。
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+ページはリクエストごとに生成されます。旧設定を保存し、`THEME_REVALIDATE_URL` を空にして、`THEME_RUNTIME_URL` を新しいビルドの `/api/theme-runtime` に設定します。有効化の前に API を再起動します。IP ごとの制限には信頼済みプロキシを介して `/api/public/forms/` を直接 API に転送します。
+
+新しい URL でサービスを公開します。雑誌は `/ru/articles`、カタログは `/ru/products` を開きます。スマートフォンでの言語切替、タイトルと `canonical`、404 応答、問い合わせの受信を確認します。API サーバーの `themes/my-site/` にマニフェストを置き、テーマを有効にして検証済みのプロセスに転送します。更新時はマニフェストのバージョンを上げ、切替前に再確認します。
+
+同じテストサイトで見本を削除する際は一時的にトークンを設定し、`pnpm cms:remove` を実行します。スキップした項目を確認します。編集済みまたは参照されている記事、モデル、言語、フォーム、問い合わせは残ります。先に独自のホームページを用意してください。

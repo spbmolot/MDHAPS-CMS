@@ -70,3 +70,36 @@ Prüfen Sie `/services/house` und `/specialists/vera`, wechseln Sie auf Arabisch
 4. Sichern Sie die Website. Stellen Sie den neuen Renderer zuerst auf einem freien Port bereit, prüfen Sie seine Funktionen und stellen Sie dann Einstellungen und Proxy-Routing gemeinsam um. Bewahren Sie alten Build und Konfiguration für die Rückkehr auf. Eine abgelehnte Veröffentlichung kann bedeuten, dass der bereitgestellte Renderer einen gewünschten Seitenblock nicht unterstützt.
 
 Beide Themes berücksichtigen die aktiven Sprachen aus den zehn integrierten Sprachen. Prüfen Sie die URL ohne Präfix für die Hauptsprache. Fehlt eine Übersetzung, prüfen Sie Original und `canonical`. In `hreflang` gehören nur verfügbare veröffentlichte Fassungen. Setzen Sie `NEXT_PUBLIC_SITE_URL` auf die öffentliche Adresse. Vergleichen Sie Titel und Links vor der Veröffentlichung und nach dem Zurückziehen der Übersetzung.
+
+## Erste Website mit dem Generator
+
+Wählen Sie im Stammverzeichnis eine Agentur `agency`, eine Zeitschrift `journal` oder einen Katalog mit Anfragen `catalog`. Nutzen Sie ein neues Verzeichnis. Ergänzen Sie `--javascript` für JavaScript oder `--no-tailwind` für reines CSS.
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+Öffnen Sie `/ru/services` auf Port 3000. Ohne API sind nur lokale Beispiele verfügbar und Anfragen deaktiviert. Stoppen Sie den Server. Verwenden Sie ein leeres Testsystem mit Redis ohne Freigabepflicht. Setzen Sie im Terminal `MDHAPS_API_URL` mit der Endung `/api` und vorübergehend das Administratortoken `MDHAPS_TOKEN`. Nutzen Sie außerhalb des lokalen Rechners HTTPS.
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+Der erste Befehl prüft `theme.json`, Rechte und Konflikte ohne Schreibzugriff. Der zweite erstellt Modelle, Übersetzungen und Formular und veröffentlicht Beispiele. Bewahren Sie `.mdhaps-starter.json` zur Fortsetzung oder Bereinigung außerhalb von Git auf. Entfernen Sie das Token. Behalten Sie die API-Adresse und setzen Sie `MDHAPS_SITE_URL` auf die öffentliche Basisadresse.
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+Seiten werden bei jedem Aufruf erzeugt. Sichern Sie die Einstellungen, leeren Sie `THEME_REVALIDATE_URL`, setzen Sie `THEME_RUNTIME_URL` auf `/api/theme-runtime` der neuen Version und starten Sie die API vor der Aktivierung neu. Leiten Sie `/api/public/forms/` für IP-Limits direkt über einen vertrauenswürdigen Proxy an die API.
+
+Veröffentlichen Sie eine Leistung unter einer neuen Adresse. Prüfen Sie beim Magazin `/ru/articles` und beim Katalog `/ru/products`. Testen Sie Sprachwechsel auf dem Smartphone, Titel, `canonical`, die 404-Antwort und den Eingang einer Anfrage. Legen Sie das Manifest auf dem API-Server unter `themes/my-site/` ab, aktivieren Sie das Theme und leiten Sie Anfragen zum getesteten Prozess. Erhöhen Sie beim Update die Manifestversion und prüfen Sie erneut vor dem Wechsel.
+
+Setzen Sie zur Bereinigung derselben Testseite das Token kurz erneut und starten Sie `pnpm cms:remove`. Prüfen Sie übersprungene Einträge. Geänderte und referenzierte Inhalte, Modelle, Sprachen, Formular und Anfragen bleiben erhalten. Bereiten Sie vorher Ihre eigene Startseite vor.

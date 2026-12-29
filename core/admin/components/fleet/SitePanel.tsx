@@ -30,7 +30,9 @@ import {
   cardTitleClass,
 } from '@/components/ui';
 import { labels } from './labels';
-import { displayTime, publicLink, type Site } from './types';
+import { operationName, failureMessage } from './rolloutMessages';
+import { Availability, Reconcile } from './Recovery';
+import { canRun, displayTime, publicLink, type Site } from './types';
 import { TemplateArt } from './Forms';
 import { Access, Backups, Domains, Updates, type PanelProps } from './Operations';
 
@@ -165,7 +167,7 @@ function Overview({ state, site, onTab }: PanelProps & { onTab: (tab: Tab) => vo
             data-testid={site.provisioned ? 'fleet-action-check' : 'fleet-action-provision'}
             className={btnSecondary}
             type="button"
-            disabled={!!state.locked || !!site.busy}
+            disabled={!!state.locked || !!site.busy || (site.provisioned && !canRun(site, 'check'))}
             onClick={() => state.run(site, site.provisioned ? 'check' : 'provision')}
           >
             <RefreshCw size={15} className={state.locked ? 'animate-spin' : ''} aria-hidden />
@@ -207,6 +209,7 @@ function Overview({ state, site, onTab }: PanelProps & { onTab: (tab: Tab) => vo
           action={go('updates')}
         />
       </div>
+      {manage && site.provisioned && <Availability state={state} site={site} />}
       {manage && !!site.history?.length && (
         <section>
           <h3 className={cardTitleClass + ' flex items-center gap-2'}>
@@ -215,9 +218,7 @@ function Overview({ state, site, onTab }: PanelProps & { onTab: (tab: Tab) => vo
           </h3>
           <ul className="mt-2 max-h-56 divide-y divide-border overflow-auto">
             {site.history.map((entry, i) => {
-              const text = Object.hasOwn(l, entry.action)
-                ? l[entry.action as keyof typeof l]
-                : entry.action;
+              const text = operationName(locale, entry.action);
               const Icon = entry.ok ? CircleCheck : CircleX;
               return (
                 <li
@@ -230,7 +231,14 @@ function Overview({ state, site, onTab }: PanelProps & { onTab: (tab: Tab) => vo
                       className={entry.ok ? 'shrink-0 text-success' : 'shrink-0 text-danger'}
                       size={15}
                     />
-                    {text}
+                    <span>
+                      {text}
+                      {!entry.ok && entry.message && (
+                        <span className="block text-xs text-danger">
+                          {failureMessage(locale, entry.message)}
+                        </span>
+                      )}
+                    </span>
                     {entry.action === 'check' &&
                       entry.message &&
                       Object.hasOwn(healthTone, entry.message) && (
@@ -269,6 +277,8 @@ export default function SitePanel({ site, state }: PanelProps) {
     <section
       className={cardClass + ' min-w-0 overflow-hidden'}
       data-testid="fleet-details"
+      id="fleet-details"
+      tabIndex={-1}
       data-site={site.id}
     >
       <header className="flex flex-wrap items-center justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
@@ -341,6 +351,7 @@ export default function SitePanel({ site, state }: PanelProps) {
         </nav>
       )}
       <div className="space-y-4 p-5 sm:p-6">
+        {manage && site.reconciliation_required && <Reconcile site={site} state={state} />}
         {manage && site.restart_required && (
           <p role="status" className={alertWarning + ' flex items-start gap-2'}>
             <CalendarClock className="shrink-0" size={17} aria-hidden />

@@ -153,11 +153,12 @@ def test_reuse_translate_and_publish_nested_blocks(
     assert client.post("/api/sections", headers=headers, json=section).status_code == 201
     assert client.get("/api/sections", headers=headers).json()[0]["block"] == block
     assert client.put(url, headers=headers, json={"fields": data}).is_success
-    assert client.get(url).json()["fields"]["blocks"] == [block]
+    stored = {"blocks": client.get(url).json()["fields"]["blocks"]}
+    assert test_page_builder.without_generated_ids(stored) == data
     translated = {"locale_code": "ru", "status": "published", "fields": data}
     tr = "/api/i18n/content/page/open-studio/translations"
     response = client.post(tr, headers=headers, json=translated)
-    assert response.status_code == 201 and response.json()["fields"] == data
+    assert response.status_code == 201 and response.json()["fields"] == stored
     bad = container(container(container(QUOTE)))
     assert (
         client.post("/api/sections", headers=headers, json={**section, "block": bad}).status_code
@@ -168,5 +169,5 @@ def test_reuse_translate_and_publish_nested_blocks(
         client.put(tr + "/ru", headers=headers, json={"fields": {"blocks": [bad]}}).status_code
         == 422
     )
-    assert client.get(url).json()["fields"]["blocks"] == [block]
-    assert client.get(tr + "/ru").json()["fields"] == data
+    assert client.get(url).json()["fields"]["blocks"] == stored["blocks"]
+    assert client.get(tr + "/ru").json()["fields"] == stored

@@ -20,7 +20,9 @@ from app.db.models.editorial import EditorialRevision as Revision
 from app.db.repositories.content import ContentRepository
 from app.db.session import get_session
 from app.security.auth import TokenData, bearer_token, require_human_user
+from app.services import discussion_anchors
 from app.services.audit import record_audit
+from app.services.block_identity import block_paths
 from app.services.editor_search import title_match
 from app.services.publication import ContentUpdate
 
@@ -416,7 +418,7 @@ async def _anchors(session, c, revision_id, locale):
     if locale:
         part = revision and revision.data.get("translations", {}).get(locale)
         if not part:
-            return revision, []
+            return revision, [], [], {}
         fields = part["fields"]
     definition = await content.content_type_definition(session, get_settings(), c.content_type_id)
     schema = definition["fields"]
@@ -424,7 +426,7 @@ async def _anchors(session, c, revision_id, locale):
         # Keep in sync with the working copy's translatableTypes.
         kinds = {"text", "textarea", "richtext", "object", "array", "blocks"}
         schema = [field for field in schema if field["type"] in kinds]
-    return revision, list(_targets(schema, fields))
+    return revision, list(_targets(schema, fields)), schema, block_paths(schema, fields)
 
 
 def _can_resolve(user, thread):
@@ -441,7 +443,7 @@ async def discussions(
     page: int = Query(1, ge=1, le=1_000_000),
 ) -> dict:
     c = await _material(session, user, content_id)
-    row, targets = await _anchors(session, c, revision, locale)
+    row, targets, schema, blocks = await _anchors(session, c, revision, locale)
     threads = list(
         await session.scalars(
             select(Discussion)
@@ -451,6 +453,16 @@ async def discussions(
             .offset((page - 1) * 20)
             .limit(21)
         )
+    )
+    current_paths = await discussion_anchors.resolve(
+        session,
+        c.id,
+        schema,
+        blocks,
+        targets,
+        threads[:20],
+        row.id if row else None,
+        row.base_version if row else c.version,
     )
     ids = {who for thread in threads for who in (thread.author, thread.resolved_by) if who}
     ids.update(reply.author for thread in threads for reply in thread.replies)
@@ -480,6 +492,7 @@ async def discussions(
                 "revision_id": thread.revision_id,
                 "revision_number": thread.revision_number,
                 "path": thread.path,
+                "current_path": current_paths.get(thread.id),
                 "block_type": thread.block_type,
                 "resolved_at": normalize_datetime_to_utc(thread.resolved_at),
                 "resolved_by": names.get(thread.resolved_by),
@@ -496,12 +509,15 @@ async def start_discussion(
     content_id: str, data: NewDiscussion, session: Session, user: Member
 ) -> dict:
     c = await _material(session, user, content_id)
-    row, targets = await _anchors(session, c, data.revision_id, data.locale)
+    row, targets, _, blocks = await _anchors(session, c, data.revision_id, data.locale)
     editorial.ensure((row.base_version if row else c.version) == data.source_version)
     target = next((x for x in targets if x["path"] == data.path), None)
     if not target:
         raise HTTPException(422, "Field unavailable on this snapshot")
+    block_id, suffix = discussion_anchors.anchor(blocks, data.path, target["block_type"])
     thread = Discussion(
+        block_id=block_id,
+        block_suffix=suffix,
         content_id=c.id,
         source_version=data.source_version,
         revision_id=row.id if row else None,

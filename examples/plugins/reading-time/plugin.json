@@ -5,6 +5,12 @@
   "version": "1.0.0",
   "description": "Estimate reading time for posts and optionally enforce a word limit.",
   "author": "MDHAPS",
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python", "settings"]
+  },
   "settings": {
     "type": "object",
     "properties": {

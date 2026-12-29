@@ -49,6 +49,7 @@ export interface PageFields {
  */
 export interface PageBlocksBlockHero {
   type: "hero";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -65,6 +66,7 @@ export interface PageBlocksBlockHero {
  */
 export interface PageBlocksBlockServiceGrid {
   type: "service_grid";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -81,6 +83,7 @@ export interface PageBlocksBlockServiceGrid {
  */
 export interface PageBlocksBlockStats {
   type: "stats";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -111,6 +114,7 @@ export interface PageBlocksBlockStatsItemsItem {
  */
 export interface PageBlocksBlockFaq {
   type: "faq";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -141,6 +145,7 @@ export interface PageBlocksBlockFaqItemsItem {
  */
 export interface PageBlocksBlockQuote {
   type: "quote";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Автор
@@ -157,6 +162,7 @@ export interface PageBlocksBlockQuote {
  */
 export interface PageBlocksBlockSteps {
   type: "steps";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -187,6 +193,7 @@ export interface PageBlocksBlockStepsItemsItem {
  */
 export interface PageBlocksBlockPricing {
   type: "pricing";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -221,6 +228,7 @@ export interface PageBlocksBlockPricingItemsItem {
  */
 export interface PageBlocksBlockContainer {
   type: "container";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Секции
@@ -233,6 +241,7 @@ export interface PageBlocksBlockContainer {
  */
 export interface PageBlocksBlockContainerBlocksBlockStats {
   type: "stats";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -263,6 +272,7 @@ export interface PageBlocksBlockContainerBlocksBlockStatsItemsItem {
  */
 export interface PageBlocksBlockContainerBlocksBlockFaq {
   type: "faq";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -293,6 +303,7 @@ export interface PageBlocksBlockContainerBlocksBlockFaqItemsItem {
  */
 export interface PageBlocksBlockContainerBlocksBlockQuote {
   type: "quote";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Автор
@@ -309,6 +320,7 @@ export interface PageBlocksBlockContainerBlocksBlockQuote {
  */
 export interface PageBlocksBlockContainerBlocksBlockSteps {
   type: "steps";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -339,6 +351,7 @@ export interface PageBlocksBlockContainerBlocksBlockStepsItemsItem {
  */
 export interface PageBlocksBlockContainerBlocksBlockPricing {
   type: "pricing";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -373,6 +386,7 @@ export interface PageBlocksBlockContainerBlocksBlockPricingItemsItem {
  */
 export interface PageBlocksBlockContainerBlocksBlockContainer {
   type: "container";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Секции
@@ -385,6 +399,7 @@ export interface PageBlocksBlockContainerBlocksBlockContainer {
  */
 export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStats {
   type: "stats";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -415,6 +430,7 @@ export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStatsIte
  */
 export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaq {
   type: "faq";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -445,6 +461,7 @@ export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockFaqItems
  */
 export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockQuote {
   type: "quote";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Автор
@@ -461,6 +478,7 @@ export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockQuote {
  */
 export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockSteps {
   type: "steps";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок
@@ -491,6 +509,7 @@ export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockStepsIte
  */
 export interface PageBlocksBlockContainerBlocksBlockContainerBlocksBlockPricing {
   type: "pricing";
+  _block_id?: string;
   _design?: MDHAPSBlockDesign;
   /**
    * Заголовок

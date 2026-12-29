@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import command
 from app.db.init_db import _alembic_config, _create_legacy_tables, create_tables, init_database
 
-HEAD = "028"
+HEAD = "031"
 
 
 def version(path) -> str:
@@ -96,6 +96,9 @@ def test_database_from_before_migrations_is_stamped_and_upgraded(db):
     asyncio.run(create_tables(url))
 
     assert version(path) == HEAD
+    assert {"owner", "cursor", "generation"} <= columns(path, "wordpress_jobs")
+    assert {"wp_id", "baseline"} <= columns(path, "wordpress_records")
+    assert {"page", "counts"} <= columns(path, "wordpress_batches")
     assert {"accent_color", "theme", "locale"} <= columns(path, "users")
     assert {"manifest", "is_available", "load_error"} <= columns(path, "plugins")
     with sqlite3.connect(path) as conn:
@@ -152,3 +155,24 @@ def test_profile_accent_upgrade_and_downgrade_preserve_existing_accounts(db):
         assert conn.execute("SELECT password_hash, role_id FROM users WHERE id='u'").fetchone() == (
             "existing", "r"
         )
+
+
+def test_editorial_policy_opt_in_and_discussion_upgrade(db):
+    path, url = db
+    config = _alembic_config(url)
+    command.upgrade(config, "030")
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            "INSERT INTO editor_discussions "
+            "(id, content_id, locale, source_version, path, block_type, author, body, lock) "
+            "VALUES ('d','p','',1,'blocks.0','hero','u','original',1)"
+        )
+    for _ in range(2):
+        command.upgrade(config, HEAD)
+        with sqlite3.connect(path) as conn:
+            assert conn.execute("SELECT * FROM editorial_policy").fetchall() == [(1, 0, 1)]
+            assert conn.execute(
+                "SELECT path, body, block_id, block_suffix FROM editor_discussions"
+            ).fetchone() == ("blocks.0", "original", None, None)
+        command.downgrade(config, "030")
+        assert "block_id" not in columns(path, "editor_discussions")

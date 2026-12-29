@@ -1,0 +1,68 @@
+name: Isolated installation rehearsal
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - '.github/workflows/installation-rehearsal.yml'
+      - 'tests/compatibility/*installation*.py'
+      - 'install.js'
+      - 'deploy/installers/**'
+      - 'examples/studio/**'
+
+permissions:
+  contents: read
+
+jobs:
+  installation:
+    name: Local installer, restart, update, rollback and Studio (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: pnpm
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: core/api/requirements.txt
+      - name: Prepare test harness and browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install httpx==0.26.0
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Hosted Windows runners cannot run the Linux Redis container.
+            python -m pip install fakeredis==2.26.1 redis==5.0.1
+          fi
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm exec playwright install --with-deps chromium
+          python -m unittest discover -s tests/compatibility -p 'test_installation.py'
+      - name: Install both releases outside the checkout and verify their data
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            args+=(--tcp-fixture)
+          fi
+          python tests/compatibility/installation.py --output installation-report.json "${args[@]}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: installation-${{ runner.os }}
+          path: installation-report.json
+          retention-days: 30
+          if-no-files-found: error
+

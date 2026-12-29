@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAccess } from '@/lib/access';
 import { apiFetch } from '@/lib/api';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { useI18n } from '@/lib/i18n';
 import { labels } from './labels';
-import { sitePath, type Fleet, type Operation, type Site } from './types';
+import { failureMessage } from './rolloutMessages';
+import { canRun, sitePath, type Fleet, type Operation, type Site } from './types';
 
 class FleetError extends Error {
   constructor(
@@ -45,7 +47,10 @@ type Notice = { error: boolean; text: string };
 export function useFleet() {
   const { locale } = useI18n();
   const l = labels[locale];
-  const [data, setData] = useState<Fleet>();
+  const manage = !!useAccess().account.fleet?.manage;
+  const [snapshot, setData] = useState<Fleet>();
+  // A permission change must hide previous operator data before refreshing it.
+  const data = snapshot?.manage && !manage ? undefined : snapshot;
   const [failed, setFailed] = useState(false);
   const [locked, setLocked] = useState('');
   const [notice, setNotice] = useState<Notice>();
@@ -63,8 +68,8 @@ export function useFleet() {
           signal
         );
         if (current === version.current && !signal?.aborted) {
-          setData(result);
-          setFailed(false);
+          setData(result.manage && !manage ? undefined : result);
+          setFailed(result.manage && !manage);
         }
       } catch {
         if (current === version.current && !signal?.aborted) {
@@ -74,7 +79,7 @@ export function useFleet() {
         }
       }
     },
-    [l]
+    [l, manage]
   );
 
   useEffect(() => {
@@ -114,12 +119,11 @@ export function useFleet() {
     } catch (err) {
       await refresh();
       const code = err instanceof FleetError && err.code;
-      const text =
-        code === 'site_exists' || code === 'domain_in_use' || code === 'site_busy'
-          ? l[code]
-          : err instanceof Error
-            ? err.message
-            : l.failed;
+      const text = code
+        ? failureMessage(locale, code)
+        : err instanceof Error
+          ? err.message
+          : l.failed;
       setNotice({ error: true, text });
       return undefined;
     } finally {
@@ -140,7 +144,7 @@ export function useFleet() {
       'all',
       async () => {
         if (!data) return false;
-        const items = data.sites.filter((x) => x.provisioned && !x.busy);
+        const items = data.sites.filter((x) => canRun(x, 'check'));
         let errors = 0;
         // Do not start an unbounded number of concurrent checks on one host.
         const workers = Array.from({ length: Math.min(3, items.length) }, async () => {

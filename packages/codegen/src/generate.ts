@@ -86,7 +86,7 @@ const inlineObject: NestedDeclaration = (_suffix, fields, block) => {
   const members = fields.map(
     (f) => `${propertyKey(f.name)}${f.required ? '' : '?'}: ${fieldTsType(f)}`
   );
-  if (block) members.unshift(`type: ${escapeStringLiteral(block.name)}`);
+  if (block) members.unshift(`type: ${escapeStringLiteral(block.name)}`, '_block_id?: string');
   return `{ ${members.join('; ')} }`;
 };
 
@@ -198,7 +198,7 @@ export function generateDts(types: ContentTypeResponse[], options: GenerateOptio
     }
     if (discriminator !== undefined) {
       hasBlocks = true;
-      declaration += `  type: ${escapeStringLiteral(discriminator)};\n  _design?: MDHAPSBlockDesign;\n`;
+      declaration += `  type: ${escapeStringLiteral(discriminator)};\n  _block_id?: string;\n  _design?: MDHAPSBlockDesign;\n`;
     }
     for (const field of fields) {
       declaration += renderField(field, (suffix, nestedFields, block) => {

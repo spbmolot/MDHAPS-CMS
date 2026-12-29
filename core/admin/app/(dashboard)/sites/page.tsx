@@ -29,9 +29,10 @@ import {
   pageTitleClass,
 } from '@/components/ui';
 import { labels } from '@/components/fleet/labels';
-import { needsAttention, type Site } from '@/components/fleet/types';
+import { canRun, needsAttention, type Site } from '@/components/fleet/types';
 import { useFleet } from '@/components/fleet/useFleet';
 import SitePanel, { Health } from '@/components/fleet/SitePanel';
+import { Rollouts } from '@/components/fleet/Rollouts';
 import { BrandDialog, NewSite } from '@/components/fleet/Forms';
 
 const filters = [
@@ -77,7 +78,7 @@ export default function SitesPage() {
     );
   const { sites, brand } = data;
   const manage = account.fleet.manage && data.manage;
-  const canCheck = sites.some((site) => site.provisioned && !site.busy);
+  const canCheck = sites.some((site) => canRun(site, 'check'));
   const q = search.toLocaleLowerCase(locale).trim();
   const test = filters.find(([key]) => key === filter)![2];
   const matching = sites.filter(
@@ -236,6 +237,17 @@ export default function SitesPage() {
           </button>
         </div>
       )}
+      {manage && sites.length > 0 && (
+        <Rollouts
+          state={state}
+          sites={sites}
+          onSite={(id) => {
+            reset();
+            choose(id);
+            requestAnimationFrame(() => document.getElementById('fleet-details')?.focus());
+          }}
+        />
+      )}
       {!sites.length ? (
         <div className={cardClass + ' flex flex-col items-center gap-3 px-5 py-16 text-center'}>
           <span className="grid size-14 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -310,6 +322,12 @@ export default function SitesPage() {
                     <Health site={site} />
                     <span className="text-xs text-muted">
                       {site.template === 'studio' ? l.studio : l.journal}
+                      {manage && site.cms_version && (
+                        <>
+                          {' '}
+                          · <bdi>{site.cms_version}</bdi>
+                        </>
+                      )}
                     </span>
                   </span>
                 </button>

@@ -27,6 +27,7 @@ from app.security.auth import (
     require_permission,
 )
 from app.services.audit import record_audit, request_ip
+from app.services.editorial_policy import check_direct_release
 from app.services.events import emit_content_event
 from app.services.localization import overlay_translation_fields
 from app.services.plugins import Caller, run_before_hook
@@ -34,10 +35,10 @@ from app.services.publication import (
     ContentCreate,
     ContentUpdate,
     cancel_consumed_manual_schedule,
+    prepare_fields_for_write,
     release_schedule,
     requires_publisher,
     requires_release,
-    validate_fields_or_422,
 )
 from app.services.search_indexer import content_to_dict
 from app.services.studio import localized_fields
@@ -222,7 +223,7 @@ def create_content_preview_token(
     content_type: str,
     slug: str,
     settings: Settings,
-    *, revision: str | None = None,
+    *, content_id: str, revision: str | None = None,
 ) -> tuple[str, datetime]:
     """Create a short-lived token that may read exactly this draft."""
     now = datetime.now(UTC)
@@ -231,6 +232,7 @@ def create_content_preview_token(
         "type": content_type,
         "slug": slug,
         "typ": "content_preview",
+        "content_id": content_id,
         "revision": revision,
         "iat": now,
         "exp": expires_at,
@@ -250,6 +252,7 @@ def _preview_claims(
             token,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
+            options={"require": ["content_id", "iat", "exp"]},
         )
     except jwt.PyJWTError:
         return None
@@ -262,13 +265,20 @@ def _preview_claims(
     return None
 
 
-def content_preview_token_allows(token: str, content_type: str, slug: str, settings: Settings) -> bool:
-    return _preview_claims(token, content_type, slug, settings) is not None
+def content_preview_token_allows(
+    token: str, content: Content, settings: Settings, *, allow_revision: bool = True
+) -> bool:
+    claims = _preview_claims(token, content.content_type_id, content.slug, settings)
+    return bool(
+        claims
+        and claims.get("content_id") == content.id
+        and (allow_revision or not claims.get("revision"))
+    )
 
 
 async def preview_revision(session, token, content, settings):
     claims = token and _preview_claims(token, content.content_type_id, content.slug, settings)
-    if not claims or not claims.get("revision"):
+    if not claims or claims.get("content_id") != content.id or not claims.get("revision"):
         return None
     from app.db.models.editorial import EditorialRevision
     row = await session.get(EditorialRevision, claims["revision"])
@@ -359,7 +369,7 @@ async def create_preview_token(
             detail=f"Content not found: {content_type}/{slug}",
         )
 
-    token, expires_at = create_content_preview_token(content_type, slug, settings)
+    token, expires_at = create_content_preview_token(content_type, slug, settings, content_id=content.id)
     return ContentPreviewTokenResponse(preview_token=token, expires_at=expires_at)
 
 
@@ -369,6 +379,7 @@ async def get_content_by_slug(
     slug: str,
     draft_token: str | None = Query(None),
     studio_locale: str | None = Query(None, pattern="^[a-z]{2}$"),
+    require_preview: bool = Query(False),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
     current_user: TokenData | None = Depends(get_current_user_optional),
@@ -386,22 +397,19 @@ async def get_content_by_slug(
             detail=f"Content not found: {content_type}/{slug}",
         )
 
-    revision = await preview_revision(session, draft_token, content, settings)
-    if revision:
-        return ContentDetailResponse.model_validate(
-            content_to_response(content).model_copy(update={
-                "fields": revision.data["fields"], "meta": revision.data["meta"], "status": "draft",
-            }), from_attributes=True,
+    preview = bool(draft_token and content_preview_token_allows(draft_token, content, settings))
+    if not preview and (require_preview or (not can_see_drafts(current_user) and content.status != "published")):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Content not found: {content_type}/{slug}",
         )
-    # A valid preview token grants read access to this one draft.
-    if not can_see_drafts(current_user) and content.status != "published":
-        if not draft_token or not content_preview_token_allows(draft_token, content_type, slug, settings):
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Content not found: {content_type}/{slug}",
-            )
 
+    revision = await preview_revision(session, draft_token, content, settings) if preview else None
     response = ContentDetailResponse.model_validate(content_to_response(content), from_attributes=True)
+    if revision:
+        response.fields = revision.data["fields"]
+        response.meta = revision.data["meta"]
+        response.status = "draft"
     if content.status == "published" and not draft_token:
         # Fetch only language codes. Never load the body of every translation
         # just to render the alternate URLs for a single page.
@@ -415,22 +423,28 @@ async def get_content_by_slug(
             )
             .order_by(Locale.code)
         ))
-    if content_type == "service" and studio_locale and not draft_token:
+    if content_type == "service" and studio_locale:
         translated = None
-        if studio_locale in response.published_locales:
+        if preview or studio_locale in response.published_locales:
+            # A revision can include a pending translation. For missing parts it
+            # must use only the public fallback, never an unrelated draft.
             row = (await session.execute(
-                select(ContentTranslation.fields, ContentTranslation.meta)
-                .join(Locale, Locale.id == ContentTranslation.locale_id)
-                .where(
-                    ContentTranslation.content_id == content.id,
-                    ContentTranslation.status == "published",
-                    Locale.is_active,
-                    Locale.code == studio_locale,
+                select(Locale.id, ContentTranslation.fields, ContentTranslation.meta)
+                .outerjoin(
+                    ContentTranslation,
+                    (ContentTranslation.locale_id == Locale.id)
+                    & (ContentTranslation.content_id == content.id)
+                    & ((ContentTranslation.status == "published") | (preview and not revision)),
                 )
+                .where(Locale.is_active, Locale.code == studio_locale)
             )).one_or_none()
             if row:
-                translated, response.meta = row
-        response.fields = localized_fields(content_type, content.fields, translated, studio_locale)
+                part = revision.data["translations"].get(studio_locale) if revision else None
+                if part and part["locale_id"] == row[0]:
+                    translated, response.meta = part["fields"], part["meta"]
+                elif row[1] is not None:
+                    translated, response.meta = row[1], row[2]
+        response.fields = localized_fields(content_type, response.fields, translated, studio_locale)
     return response
 
 
@@ -526,12 +540,14 @@ async def create_content(
         )
 
     publish_at, unpublish_at = release_schedule(data.status, data.publish_at, data.unpublish_at)
+    if requires_release(data.status, publish_at):
+        await check_direct_release(session)
 
     fields, meta = await plugins_before_save(
         session, Caller(current_user, token),
         content_type=effective_type, slug=data.slug, status_=data.status, fields=data.fields, meta=data.meta,
     )
-    fields = validate_fields_or_422(type_definition, fields)
+    fields = prepare_fields_for_write(type_definition, fields)
 
     if requires_release(data.status, publish_at):
         await check_page_release(session, effective_type, fields, slug=data.slug)
@@ -632,6 +648,9 @@ async def update_content(
         next_status, next_publish_at, next_unpublish_at
     )
 
+    if requires_release(next_status, next_publish_at):
+        await check_direct_release(session)
+
     merged_fields = dict(content.fields or {})
     if data.fields is not None:
         merged_fields.update(data.fields)
@@ -645,7 +664,7 @@ async def update_content(
         meta=data.meta if data.meta is not None else content.meta,
         previous=content,
     )
-    fields = validate_fields_or_422(type_definition, fields)
+    fields = prepare_fields_for_write(type_definition, fields, previous=content.fields)
 
     if requires_release(next_status, next_publish_at):
         await check_page_release(session, content_type, fields, content.id, slug=data.slug or content.slug)
@@ -758,6 +777,7 @@ async def publish_content(
         )
 
     check_version(content, expected_version)
+    await check_direct_release(session)
     before_audit = audit_content_snapshot(content)
     type_definition = await content_type_definition(session, settings, content_type)
     fields, content.meta = await plugins_before_save(
@@ -765,7 +785,7 @@ async def publish_content(
         content_type=content_type, slug=content.slug, status_="published",
         fields=content.fields, meta=content.meta, previous=content,
     )
-    content.fields = validate_fields_or_422(type_definition, fields)
+    content.fields = prepare_fields_for_write(type_definition, fields, previous=content.fields)
     await check_page_release(session, content_type, content.fields, content.id, slug=content.slug)
     content.status = "published"
     content.published_at = utc_now()
@@ -828,7 +848,7 @@ async def unpublish_content(
     # A plugin that rewrites its fields must still return a valid layout.
     if fields != content.fields:
         definition = await content_type_definition(session, settings, content_type)
-        content.fields = validate_fields_or_422(definition, fields)
+        content.fields = prepare_fields_for_write(definition, fields, previous=content.fields)
     content.meta = meta
     content.status = "draft"
     content.published_at = None

@@ -248,7 +248,9 @@ def test_failed_provision_can_retry_updates_backups_and_errors(agency, monkeypat
         "check",
         "certificate",
         "update_cms",
+        "check",
         "update_plugins",
+        "check",
         "update_theme",
         "backup",
     ]:
@@ -256,6 +258,9 @@ def test_failed_provision_can_retry_updates_backups_and_errors(agency, monkeypat
         assert res.status_code == 200, res.text
         assert attempts[0] not in res.text
         assert res.json()["restart_required"] == action.startswith("update_")
+        if action.startswith("update_"):
+            repeat = client.post(url, headers=admin, json={"action": action})
+            assert repeat.status_code == 409 and "restart_required" in repeat.text
     assert len(attempts) == 2 and attempts[0] == attempts[1]
     assert res.json()["backups"] == 1
     assert client.get(SITES + "/cedar/backups", headers=admin).json() == [ARCHIVE]

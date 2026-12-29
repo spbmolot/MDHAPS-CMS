@@ -1,5 +1,6 @@
 """Tests for health check endpoints"""
 
+import asyncio
 import time
 
 import fakeredis
@@ -195,3 +196,21 @@ async def test_probe_meilisearch_unreachable_is_fast_and_false(monkeypatch):
     started = time.monotonic()
     assert await health.probe_meilisearch(get_settings()) is False
     assert time.monotonic() - started < health.CHECK_TIMEOUT_SECONDS + 1
+
+
+async def test_meilisearch_probe_has_one_deadline(monkeypatch):
+    """A responding but stalled server must not hold up the health endpoint."""
+    cancelled = asyncio.Event()
+
+    async def stalled(self, url):
+        try:
+            await asyncio.sleep(30)
+        except asyncio.CancelledError:
+            cancelled.set()
+            raise
+
+    monkeypatch.setattr(get_settings(), "meilisearch_url", "http://localhost:7700")
+    monkeypatch.setattr(health, "CHECK_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(health.httpx.AsyncClient, "get", stalled)
+    assert await asyncio.wait_for(health.probe_meilisearch(get_settings()), timeout=5) is False
+    assert cancelled.is_set()

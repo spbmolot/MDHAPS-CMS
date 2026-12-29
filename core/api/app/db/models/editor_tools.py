@@ -20,6 +20,8 @@ class Discussion(Base, UUIDMixin, TimestampMixin):
     revision_number: Mapped[int | None]
     path: Mapped[str] = mapped_column(String(512))
     block_type: Mapped[str | None] = mapped_column(String(100))
+    block_id: Mapped[str | None] = mapped_column(String(32))
+    block_suffix: Mapped[str | None] = mapped_column(String(512))
     author: Mapped[str]
     body: Mapped[str] = mapped_column(Text)
     resolved_by: Mapped[str | None]

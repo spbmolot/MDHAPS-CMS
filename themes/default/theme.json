@@ -6,7 +6,14 @@
   "license": "MIT",
   "screenshot": "screenshot.png",
   "requires": {
-    "mdhaps": ">=1.0.0"
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "pageBlocks", "forms", "previewRoutes", "menus"]
+  },
+  "previewRoutes": {
+    "post": "/[locale]/blog/[slug]",
+    "page": "/[locale]/[slug]"
   },
   "reservedSlugs": ["about", "blog", "search", "admin", "api", "uploads"],
   "locales": ["en", "ru", "zh", "es", "fr", "de", "pt", "ja", "ar", "hi"],

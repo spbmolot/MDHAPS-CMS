@@ -118,9 +118,12 @@ async def probe_meilisearch(settings: Settings) -> bool:
         return False
     url = f"{settings.meilisearch_url.rstrip('/')}/health"
     try:
-        async with httpx.AsyncClient(timeout=CHECK_TIMEOUT_SECONDS) as client:
-            response = await client.get(url)
-            return response.status_code == 200
+        # HTTPX timeouts are per I/O operation. Bound the whole probe as well,
+        # including client setup and a server that sends data very slowly.
+        async with asyncio.timeout(CHECK_TIMEOUT_SECONDS):
+            async with httpx.AsyncClient(timeout=CHECK_TIMEOUT_SECONDS) as client:
+                response = await client.get(url)
+                return response.status_code == 200
     except Exception as e:
         logger.warning("Health check: meilisearch probe failed", error=str(e))
         return False

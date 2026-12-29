@@ -34,18 +34,26 @@ Le compte doit pouvoir créer la base et les tables, modifier le schéma, écrir
 
 La vue d’ensemble inclut aujourd’hui. Les recommandations comparent des jours UTC complets à la période précédente de même durée. Ouvrez une suggestion et vérifiez les lignes correspondantes avant de modifier le contenu. Le serveur applique des règles sans appeler de modèle de langage. Il affiche au plus une recommandation par section et ne publie jamais automatiquement les modifications.
 
-| Signal | Vérification |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Au moins deux envois attribués à un chemin interne connu | Repérer la dernière page avant l’ouverture du formulaire. Comparer le taux et le volume des envois. Vérifier les ventes séparément. |
-| Baisse des vues d’au moins 25 % à partir de 10 vues ou plus | Vérifier disponibilité, changements d’URL, saisonnalité et couverture de la collecte sur les deux périodes. |
-| Au moins trois recherches sans résultat | Vérifier la langue et l’état de l’index. Envisager d’intégrer les termes du lecteur au contenu. |
-| Au moins cinq vues d’une version linguistique à revoir | Rechercher les textes manquants ou modifiés dans le [centre de traduction](translations.md). |
-| Au moins dix vues et 90 jours sans modification | Vérifier dates, prix, coordonnées et liens de l’article. |
-| Même dernier champ lors d’au moins trois tentatives inachevées | Vérifier le libellé, le caractère obligatoire et la saisie mobile. Le dernier champ actif n’explique pas le départ. |
+| Signal                                                         | Vérification                                                                                                                        |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Au moins deux envois attribués à un chemin interne connu       | Repérer la dernière page avant l’ouverture du formulaire. Comparer le taux et le volume des envois. Vérifier les ventes séparément. |
+| Baisse des vues d’au moins 25 % à partir de 10 vues ou plus    | Vérifier disponibilité, changements d’URL, saisonnalité et couverture de la collecte sur les deux périodes.                         |
+| Au moins trois recherches sans résultat                        | Vérifier la langue et l’état de l’index. Envisager d’intégrer les termes du lecteur au contenu.                                     |
+| Au moins cinq vues d’une version linguistique à revoir         | Rechercher les textes manquants ou modifiés dans le [centre de traduction](translations.md).                                        |
+| Au moins dix vues et 90 jours sans modification                | Vérifier dates, prix, coordonnées et liens de l’article.                                                                            |
+| Même dernier champ lors d’au moins trois tentatives inachevées | Vérifier le libellé, le caractère obligatoire et la saisie mobile. Le dernier champ actif n’explique pas le départ.                 |
 
 Émettre un jeton compte comme une ouverture de formulaire. Le premier champ activé ou l’envoi marque le début. Chaque tentative dispose de 30 minutes. Les demandes ensuite supprimées ou classées comme indésirables restent dans les statistiques. Les chiffres peuvent différer de la boîte de réception actuelle.
 
 Les recommandations de contenu nécessitent `content:read`. Les traductions exigent aussi `translations:read` et `versions:read`. Ouvrir le concepteur nécessite `forms:manage`. La correspondance avec le catalogue couvre jusqu’à 500 chemins populaires et 500 couples chemin-langue. Pour des URL personnalisées, vérifiez les règles dans `core/api/app/services/insights.py`.
+
+## Lire le rapport des formulaires
+
+Comparez les ouvertures, les débuts de saisie, les envois et les abandons par formulaire, version et langue. Après 30 minutes, une ouverture sans envoi compte comme un abandon, même si le visiteur n’a sélectionné aucun champ. La date d’ouverture en UTC détermine la période du rapport. La répétition d’un événement ne gonfle pas les compteurs.
+
+Le rapport présente jusqu’à 30 combinaisons classées par nombre d’ouvertures. Il signale une liste tronquée, l’absence d’événements, les langues inconnues et les anciennes archives regroupant plusieurs langues. Les tentatives sans ouverture enregistrée sont comptées séparément. Un tiret remplace le taux de conversion des groupes dont les tentatives sont en cours ou les données incomplètes. Évaluez la conversion à partir des demandes de visiteurs réels.
+
+Une recommandation du rapport hebdomadaire ouvre la traduction concernée ou le formulaire actuel dans la langue du visiteur. L’éditeur sélectionne le champ s’il existe encore et signale un changement de version. Les groupes incomplets ne génèrent aucune recommandation sur les champs.
 
 ## Rapport hebdomadaire et API
 

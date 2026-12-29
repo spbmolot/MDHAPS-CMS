@@ -7,7 +7,7 @@ stored in <config_dir>/theme-settings.json. GET /api/settings/theme is
 public: the theme site itself reads it to render the header/footer.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
@@ -18,6 +18,7 @@ from app.core.revalidation import revalidate_all
 from app.db.session import get_session
 from app.schemas.site_profile import GlobalStyles, LinkItem, ThemeSettingsUpdate
 from app.security.auth import TokenData, require_permission
+from app.services.extension_contract import check_manifest
 from app.services.themes import (
     BlockSupport,
     block_support,
@@ -25,11 +26,31 @@ from app.services.themes import (
     edit_theme_settings,
     get_active_manifest,
     load_theme_settings,
+    preview_routes,
     scan_themes,
     verify_runtime,
 )
 
 router = APIRouter()
+
+
+@router.post("/themes/check-compatibility")
+async def check_theme_compatibility(
+    manifest: dict[str, Any],
+    current_user: TokenData = Depends(require_permission("content:read")),
+) -> dict[str, Any]:
+    """Check a candidate theme.json without reading files or changing site data."""
+    return check_manifest("theme", manifest)
+
+
+@router.get("/themes/preview-routes")
+async def theme_preview_routes(
+    settings: Settings = Depends(get_settings),
+    current_user: TokenData = Depends(require_permission("content:preview")),
+) -> dict[str, str]:
+    """Local path templates declared by the active theme for content previews."""
+    _, manifest = get_active_manifest(settings)
+    return preview_routes(manifest)
 
 
 @router.get("/themes/blocks")
@@ -62,8 +83,8 @@ class ActiveThemeUpdate(BaseModel):
 
 class ThemeSettingsResponse(BaseModel):
     theme: str
-    siteName: Optional[str]
-    footerText: Optional[str]
+    siteName: str | None
+    footerText: str | None
     socialLinks: list[LinkItem]
     menus: dict[str, list[LinkItem]]
     globalStyles: GlobalStyles
@@ -92,7 +113,7 @@ def public_styles(stored: dict[str, Any]) -> GlobalStyles:
 # ---------------------------------------------------------------------------
 
 
-def manifest_defaults(manifest: Optional[dict[str, Any]]) -> dict[str, Any]:
+def manifest_defaults(manifest: dict[str, Any] | None) -> dict[str, Any]:
     """Extract the default settings declared in theme.json, if any."""
     if not manifest:
         return {}
@@ -171,6 +192,7 @@ async def set_active_theme(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Theme not found: {data.name}",
         )
+    check_manifest("theme", manifest)
     support = block_support(data.name, manifest)
     await check_site(session, support)
     await verify_runtime(settings, support)

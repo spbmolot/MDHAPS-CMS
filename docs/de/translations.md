@@ -25,10 +25,23 @@ Wenn `minimum_weeks` von 12 auf 16 steigt, passt Studio die Beschriftung automat
 
 Die Matrix zählt Sprachzellen. Eine Ergebnisseite enthält unterschiedliche Originale. Bei paralleler Bearbeitung öffnen Sie die neueste Übersetzung erneut und gleichen Unterschiede vor dem Speichern ab. Der Server unterscheidet anhand von Revisionskennung und Version zwischen Ersetzung und Bearbeitung einer Übersetzung. Die erste Anfrage nach einem Neustart erstellt einen Statusindex im Arbeitsspeicher.
 
-PostgreSQL benötigt für den Vergleich übersetzbarer Felder die Migration `027`. Führen Sie alle ausstehenden Migrationen bis einschließlich `028` aus. Die Matrix überspringt Blockstile in `_design` und Felder der obersten Ebene mit `shared: true`. Der Versionsverlauf enthält alle Änderungen. Steht eine alte Zahl noch in der Übersetzung, korrigieren Sie sie oder bestätigen Sie die Abweichung. Senden Sie in der API `confirm_numbers` mit dem aktuellen Wert von `expected_source_version`.
+Führen Sie für den Übersetzungsvergleich in PostgreSQL alle ausstehenden Migrationen bis einschließlich `031` aus. Die Matrix überspringt Blockstile in `_design` und Felder der obersten Ebene mit `shared: true`. Der Versionsverlauf enthält alle Änderungen. Steht eine alte Zahl noch in der Übersetzung, korrigieren Sie sie oder bestätigen Sie die Abweichung. Senden Sie in der API `confirm_numbers` mit dem aktuellen Wert von `expected_source_version`.
 
 Die Prozentangabe erfasst ausgefüllte übersetzbare Textfelder einschließlich verschachtelter Felder. Gemeinsame Felder und Medien zählen nicht. Leere Zeichenfolgen und unveränderte Kopien im Entwurf zählen ebenfalls nicht. Identischer Wortlaut lässt sich bei der Veröffentlichung bestätigen. Felder dürfen fehlen, übermittelte Werte müssen dem Feldtyp entsprechen. Prüfen Sie bei Abweichungen ältere Daten.
 
 Führen Sie in `core/api` zur reinen Prüfung `python -m scripts.translation_quality` aus. Nach einer Sicherung berechnet `python -m scripts.translation_quality --apply` die gespeicherten Prozentwerte neu. Die Texte bleiben erhalten.
 
 Die Prüfung sucht nach Ziffern neben dem Wort für Wochen. Prüfen Sie ausgeschriebene Zeitangaben von Hand. Bezieht sich die alte Zahl auf eine andere Leistung, bestätigen Sie die Abweichung nach der Prüfung.
+
+## Bestehende Seiten prüfen
+
+Führen Sie den ersten Befehl in `core/api` aus. Er schreibt keine Daten. Prüfen Sie Bericht und Sicherung. Pausieren Sie die Bearbeitung während des zweiten Befehls. Er ergänzt IDs in aktuellen Einträgen und bei eindeutigen Zuordnungen in Übersetzungen. Texte und Verlauf bleiben erhalten.
+
+```sh
+python -m scripts.block_identity
+python -m scripts.block_identity --apply
+```
+
+Prüfen Sie `unresolved` im Editor. Korrigieren Sie Einträge unter `invalid`. Wiederholen Sie die Prüfung bei `conflicts`. Unter `examples` stehen die ersten 50 Fälle. Ein erneuter Lauf erhält die vergebenen IDs.
+
+Falls zwei Zitate nicht eindeutig zugeordnet werden können, vergleichen Sie sie im Übersetzungseditor mit dem Original und wählen Sie das jeweilige Gegenstück. Fehlen dem Original IDs, speichern Sie es zuerst mit Bearbeitungsrechten oder bitten Sie die Administration, ältere Seiten vorzubereiten. Prüfen Sie vor der Veröffentlichung die Mobilansicht und die Rückgängig-Funktion.

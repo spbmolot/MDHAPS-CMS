@@ -155,5 +155,5 @@ Si la instalación sigue Git directamente, elimina la variable `MDHAPS_SOURCE_DI
 Para la API independiente, cree la imagen desde la raíz del proyecto. El ejemplo usa Python 3.12. Monte volúmenes persistentes para datos, configuración, archivos subidos y copias. Pase los datos de conexión y ambas claves secretas por variables de entorno. El servicio de ejemplo para Linux ejecuta `core/api/start.sh` con `ENVIRONMENT=production`. Tras reiniciar compruebe `GET /api/health/ready`. Si la base no responde, se espera HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```

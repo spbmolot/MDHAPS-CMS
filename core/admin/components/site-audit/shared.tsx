@@ -14,6 +14,7 @@ import {
 } from '@/components/ui';
 import { labels } from './labels';
 import type { Scan } from './report';
+import type { Effects } from './deletion';
 
 export type Entry = {
   id: string;
@@ -23,9 +24,15 @@ export type Entry = {
   status: 'published' | 'draft';
 };
 export type Ref = { locale: string; path: string; kind: 'link' | 'relation'; revision: boolean };
-export type Neighbor = Entry & { references: Ref[]; count: number };
+export type Neighbor = Entry & {
+  references: Ref[];
+  count: number;
+  locales?: string[];
+  working_copy?: boolean;
+};
 export type Impact = {
   root: Entry;
+  deletion?: Effects;
   affected: (Neighbor & { via: string; via_title: string; depth: number })[];
   outgoing: Neighbor[];
   affected_total?: number;

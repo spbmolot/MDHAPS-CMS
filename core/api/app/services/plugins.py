@@ -27,6 +27,7 @@ from app.core.logging import get_logger
 from app.db.models.plugin import Plugin
 from app.security.auth import TokenData
 from app.services.content_types import ContentTypeUpdate
+from app.services.extension_contract import check_manifest, incompatible
 
 logger = get_logger(__name__)
 
@@ -210,7 +211,7 @@ def _admin_action_ui_error(ui: Any) -> str | None:
                 if kind == "checkbox":
                     fits = isinstance(default, bool)
                 elif kind == "number":
-                    fits = isinstance(default, (int, float)) and not isinstance(default, bool)
+                    fits = isinstance(default, int | float) and not isinstance(default, bool)
                 else:
                     fits = isinstance(default, str)
                 if not fits:
@@ -363,7 +364,13 @@ def _manifest_error(info: dict[str, Any]) -> str | None:
 
 async def sync_registry(session: AsyncSession, host: PluginHost) -> list[Plugin]:
     """Add plugins the host reports, refresh known ones, mark vanished ones unavailable."""
-    reported = {info["slug"]: info for info in await host.list_plugins()}
+    # Reject the entire batch before updating, disabling or adding any plugin.
+    candidates = await host.list_plugins()
+    for info in candidates:
+        if info.get("errorCode") == "extension_incompatible":
+            raise incompatible("The plugin host rejected an incompatible plugin")
+        check_manifest("plugin", info)
+    reported = {info["slug"]: info for info in candidates}
     existing = {p.slug: p for p in (await session.execute(select(Plugin))).scalars()}
 
     for slug, info in reported.items():
@@ -380,6 +387,7 @@ async def sync_registry(session: AsyncSession, host: PluginHost) -> list[Plugin]
         plugin.settings_schema = info.get("settings")
         plugin.hooks = info.get("hooks") or []
         plugin.manifest = {
+            **{key: info[key] for key in ("requires", "mdhapsVersion") if key in info},
             "routes": info.get("routes") or [],
             "contentTypes": info.get("contentTypes") or [],
             "fields": info.get("fields") or {},
@@ -472,7 +480,7 @@ def match_route(routes: list[dict], method: str, path: str) -> dict | None:
             continue
         segments = [s for s in route["path"].split("/") if s]
         if len(segments) == len(parts) and all(
-            s.startswith(":") or s == p for s, p in zip(segments, parts)
+            s.startswith(":") or s == p for s, p in zip(segments, parts, strict=False)
         ):
             return route
     return None
@@ -536,7 +544,7 @@ def validate_settings(schema: dict | None, values: dict[str, Any]) -> list[str]:
             continue
         if "enum" in prop and value not in prop["enum"]:
             errors.append(f"{key}: must be one of {prop['enum']}")
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if isinstance(value, int | float) and not isinstance(value, bool):
             if "minimum" in prop and value < prop["minimum"]:
                 errors.append(f"{key}: must be >= {prop['minimum']}")
             if "maximum" in prop and value > prop["maximum"]:

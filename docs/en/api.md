@@ -83,3 +83,5 @@ def valid(body: bytes, secret: str, signature: str) -> bool:
 ```
 
 3. Deduplicate by subscription and `X-Webhook-Event-ID`, persist the event before returning a `2xx` response and process slow operations asynchronously. Check delivery attempts under `GET /api/webhooks/{webhook_id}/deliveries`. Keep retries safe if the same event arrives twice.
+
+A section in a `blocks` field can carry a `_block_id` of 32 lowercase hexadecimal characters. Preserve it on edits, moves, export and import. Pass the same ID for a linked translation. Assign unique IDs to new copies. IDs must not repeat within a record or an individual translation.

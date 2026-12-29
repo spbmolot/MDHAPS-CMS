@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from app.schemas.site_profile import SiteSettings, ThemeSettingsUpdate
+from app.services.block_identity import resume_fields
 from app.services.content_types import stored_fields, validate_type_definition
 from app.services.publication import (
     ContentCreate,
@@ -135,6 +136,7 @@ def _plan_entries(
         expected = entry.model_copy(
             update={"fields": fields, "publish_at": publish_at, "unpublish_at": unpublish_at}
         )
+        saved["fields"] = resume_fields(schemas[kind], fields, saved["fields"])
         if saved["version"] != 1 or not _same_json(
             ContentCreate.model_validate(saved).model_dump(mode="json"),
             expected.model_dump(mode="json"),

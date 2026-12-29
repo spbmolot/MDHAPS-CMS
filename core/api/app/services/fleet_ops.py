@@ -15,6 +15,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from contextlib import ExitStack, closing
 from datetime import UTC, datetime
 from pathlib import Path
@@ -22,7 +23,13 @@ from pathlib import Path
 import httpx
 from cryptography import x509
 from cryptography.exceptions import UnsupportedAlgorithm
-from dotenv import dotenv_values
+from fastapi import HTTPException
+
+from app.services import fleet_storage
+from app.services.extension_contract import validate_requirements
+from app.services.fleet_storage import FleetError as FleetError
+from app.services.fleet_storage import Prepared as Prepared
+from app.services.fleet_storage import _safe as _safe
 
 SOURCE = Path(__file__).resolve().parents[4]
 TEMPLATES = ("default", "studio")
@@ -60,16 +67,6 @@ CODE_TYPES = {
     ".d.ts",
     ".gitattributes",
 }
-
-
-class FleetError(Exception):
-    """Only the short operation code is safe for public responses."""
-
-
-def _safe(path: Path) -> Path:
-    if path.is_symlink() or path.resolve() != path:
-        raise FleetError("invalid_site")
-    return path
 
 
 def _path(root: Path, slug: str) -> Path:
@@ -233,7 +230,6 @@ def _run(script: Path, path: Path, *args: str, payload: dict | None = None):
 
 def _credentials(root: Path, slug: str) -> Path:
     private = _safe(root / "private")
-    private.mkdir(mode=0o700, exist_ok=True)
     return _safe(private / f"{slug}.json")
 
 
@@ -264,6 +260,41 @@ def _site_env(path: Path, ports: dict[str, int]) -> str:
     )
 
 
+def _check_extensions(path: Path, template: str, component: str, files: dict[str, Path]) -> None:
+    """Use the target site's resulting packages, never the controller's versions."""
+    def version(key: str) -> str:
+        # A missing package cannot satisfy a declared version requirement.
+        source = files.get(key) if component in ("all", "cms") else _safe(path / key)
+        if source is not None and source.is_file():
+            package = _read(source)
+            value = package.get("version") if isinstance(package, dict) else None
+            if isinstance(value, str):
+                return value
+        return ""
+
+    cms = version("package.json")
+    api = cms
+    if component != "all" and (path / "core/api/.env").is_file():
+        api = fleet_storage._settings(path).get("API_VERSION") or cms
+    base = {"cms": cms, "api": api}
+    try:
+        if component != "plugins":
+            versions = {**base, "sdk": version("packages/sdk/package.json")}
+            key = f"themes/{template}/theme.json"
+            theme = path / key if component == "cms" else files[key]
+            validate_requirements("theme", _read(theme), versions)
+        if component != "theme":
+            versions = {**base, "pluginApi": version("packages/plugin-api/package.json")}
+            for slug in PLUGIN_NAMES:
+                key = f"plugins/{slug}/plugin.json"
+                if component == "cms" and not _safe(path / key).is_file():
+                    continue  # Older sites may have no plugins.
+                plugin = path / key if component == "cms" else files[key]
+                validate_requirements("plugin", _read(plugin), versions)
+    except HTTPException as exc:
+        raise FleetError("extension_incompatible") from exc
+
+
 def _create(root: Path, path: Path, name: str, template: str, provision_id: str | None):
     private = _credentials(root, path.name)
     # A retry may finish only the same, previously authorised creation. Never
@@ -280,6 +311,9 @@ def _create(root: Path, path: Path, name: str, template: str, provision_id: str 
         not provision_id or _read(private).get("provision_id") != provision_id
     ):
         raise FleetError("invalid_site")
+    files = _release("all", template)
+    _check_extensions(path, template, "all", files)
+    private.parent.mkdir(mode=0o700, exist_ok=True)
     path.parent.mkdir(mode=0o700, exist_ok=True)
     ports = _ports(root)
     account = {"email": "admin@example.com", "password": secrets.token_urlsafe(28)}
@@ -289,7 +323,6 @@ def _create(root: Path, path: Path, name: str, template: str, provision_id: str 
         stage = Path(work) / "site"
         for folder in ("data", "config", "content/uploads", "backups", "tls"):
             (stage / folder).mkdir(mode=0o700, parents=True)
-        files = _release("all", template)
         for key, src in files.items():
             dst = stage / key
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -338,37 +371,84 @@ def backups(root: Path, site_id: str) -> list[dict]:
     return rows
 
 
-def _backup(path: Path, label: str):
-    for name in (
-        "data/site.db",
-        "core/api/.env",
-        "backups",
-        "config",
-        "content/uploads",
-        "plugins",
-    ):
-        _safe(path / name)
-    settings = dotenv_values(path / "core/api/.env", interpolate=False)
-    if settings.get("DATABASE_URL") != "sqlite+aiosqlite:///../../data/site.db" or any(
-        key in settings
-        for key in (
-            "CONFIG_DIR",
-            "UPLOADS_DIR",
-            "BACKUPS_DIR",
-            "MDHAPS_OFFSITE_DIR",
-            "MDHAPS_BACKUP_KEY_FILE",
+def database(root: Path, site_id: str) -> str:
+    """Only expose supported and isolated storage types."""
+    try:
+        storage = fleet_storage.inspect(_path(root.resolve(), site_id))
+        if storage.kind == "postgresql" and not all(
+            shutil.which(tool) for tool in ("pg_dump", "pg_restore")
+        ):
+            return "unknown"
+        return storage.kind
+    except (FleetError, OSError, ValueError):
+        return "unknown"
+
+
+def _backup(path: Path, label: str) -> Prepared:
+    storage = fleet_storage.inspect(path)
+    installation = fleet_storage.installation(path)
+    submissions = fleet_storage.submissions(storage)
+    folder = path / "backups"
+    pattern = f"mdhaps-*-{label}.tar.gz"
+    previous = set(folder.glob(pattern))
+    tool = SOURCE / "core/api/scripts/backup.py"
+    try:
+        _run(tool, path, "--site-dir", str(path), "create", "--label", label)
+    except (OSError, subprocess.SubprocessError):
+        raise FleetError("backup_failed") from None
+    # Isolate this invocation from backups with older names and clock skew.
+    created = set(folder.glob(pattern)) - previous
+    if len(created) != 1:
+        raise FleetError("backup_invalid")
+    archive = created.pop()
+    try:
+        proof = Prepared(
+            archive, fleet_storage.digest(archive), storage.kind, submissions, installation
         )
-    ):
-        raise FleetError("invalid_site")
-    _run(
-        SOURCE / "core/api/scripts/backup.py",
-        path,
-        "--site-dir",
-        str(path),
-        "create",
-        "--label",
-        label,
-    )
+        with tempfile.TemporaryDirectory(dir=folder) as temp:
+            archived_env = Path(temp) / "api.env"
+            _run(
+                tool,
+                path,
+                "--site-dir",
+                str(path),
+                "verify",
+                str(archive),
+                "--match-release",
+                "--extract-env",
+                str(archived_env),
+            )
+            if fleet_storage.digest(archived_env) != fleet_storage.digest(path / "core/api/.env"):
+                raise FleetError("backup_invalid")
+    except (OSError, subprocess.SubprocessError):
+        raise FleetError("backup_invalid") from None
+    fleet_storage.check_files(storage, proof)
+    return proof
+
+
+def prepare(root: Path, site: dict) -> Prepared:
+    """Create one verified local backup. Caller holds the Fleet site lock."""
+    path = _path(root.resolve(), site["id"])
+    try:
+        info = _read(path / "instance.json")
+        if info["id"] != path.name or info["template"] != site["template"]:
+            raise FleetError("invalid_site")
+        proof = _backup(path, "before-update")
+        if not isinstance(proof, Prepared):
+            raise FleetError("backup_invalid")
+        verify(root, site, proof)
+        return proof
+    except (OSError, KeyError, ValueError):
+        raise FleetError("backup_failed") from None
+
+
+def verify(root: Path, site: dict, prepared: Prepared) -> None:
+    """Fail closed if anything changed during the off-host recovery drill."""
+    try:
+        path = _path(root.resolve(), site["id"])
+        fleet_storage.submissions(fleet_storage.inspect(path), prepared)
+    except (OSError, KeyError, ValueError):
+        raise FleetError("site_changed") from None
 
 
 def _automatic() -> bool:
@@ -441,7 +521,7 @@ def _domain(path: Path, domain: str | None, ports: dict[str, int]):
     )
 
 
-def _health(ports: dict) -> str:
+def _health(ports: dict) -> str | tuple[str, str | None]:
     # Do not follow redirects and never make a request to the entered domain.
     with httpx.Client(trust_env=False, timeout=2) as client:
         try:
@@ -449,7 +529,8 @@ def _health(ports: dict) -> str:
         except httpx.HTTPError:
             return "offline"
         try:
-            if not result.is_success or result.json().get("status") != "ready":
+            payload = result.json()
+            if not result.is_success or payload.get("status") != "ready":
                 return "degraded"
             for key, route in (("theme", "/"), ("admin", "/login"), ("plugins", "/health")):
                 response = client.get(f"http://127.0.0.1:{ports[key]}{route}")
@@ -459,7 +540,12 @@ def _health(ports: dict) -> str:
                     return "degraded"
         except (httpx.HTTPError, ValueError, AttributeError):
             return "degraded"
-        return "ready"
+        version = payload.get("version")
+        if not isinstance(version, str) or not re.fullmatch(
+            r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][A-Za-z0-9.-]{1,40})?", version
+        ):
+            version = None
+        return "ready", version
 
 
 def _snapshot(root: Path, path: Path, info: dict, domain: str | None) -> dict:
@@ -468,9 +554,12 @@ def _snapshot(root: Path, path: Path, info: dict, domain: str | None) -> dict:
     certificate = _certificate(path, domain)
     theme = info["template"]
     public = certificate["status"] == "valid"
-    health = _health(ports)
+    result = _health(ports)
+    health, runtime_version = result if isinstance(result, tuple) else (result, None)
     return {
         "health": health,
+        "runtime_version": runtime_version,
+        "database": database(root, path.name),
         "url": f"https://{domain}" if public else _local(path.name, ports["theme"]),
         "admin_url": f"https://{domain}/admin" if public else _local(path.name, ports["admin"]),
         "cms_version": _read(path / "package.json")["version"],
@@ -486,7 +575,14 @@ def _snapshot(root: Path, path: Path, info: dict, domain: str | None) -> dict:
     }
 
 
-def execute(root: Path, site: dict, action: str) -> dict:
+def execute(
+    root: Path,
+    site: dict,
+    action: str,
+    *,
+    prepared: Prepared | None = None,
+    release: dict[str, Path] | None = None,
+) -> dict:
     root = root.resolve()
     path = _path(root, site["id"])
     template = site["template"]
@@ -520,7 +616,15 @@ def execute(root: Path, site: dict, action: str) -> dict:
         elif action == "backup":
             _backup(path, "manual")
         elif action in ("update_cms", "update_theme", "update_plugins"):
-            _update(path, info, action.removeprefix("update_"))
+            component = action.removeprefix("update_")
+            if prepared is not None:
+                verify(root, site, prepared)
+            if release is None:
+                release = _release(component, template)
+            _check_extensions(path, template, component, release)
+            if prepared is None:
+                prepared = prepare(root, site)
+            _update(path, info, component, prepared, release)
         elif action != "check":
             raise FleetError("invalid_site")
         return _snapshot(root, path, info, domain)
@@ -590,7 +694,7 @@ def _check_theme_packages(path: Path, info: dict, files: dict[str, Path], compon
             raise FleetError("update_failed")
 
 
-def _migrate(path: Path, stage: Path, ports: dict):
+def _offline(path: Path, ports: dict) -> None:
     # Upgrade a private SQLite snapshot before switching anything. Schema
     # updates require a stopped installation, so no writes can be lost.
     with socket.socket() as sock:
@@ -599,6 +703,12 @@ def _migrate(path: Path, stage: Path, ports: dict):
     source = path / "data/site.db"
     if any(Path(str(source) + suffix).exists() for suffix in ("-wal", "-journal")):
         raise FleetError("update_failed")
+
+
+def _migrate(path: Path, stage: Path, ports: dict) -> str:
+    _offline(path, ports)
+    source = path / "data/site.db"
+    fingerprint = fleet_storage.digest(source)
     database = stage / "data/site.db"
     database.parent.mkdir(exist_ok=True)
     with closing(sqlite3.connect(source)) as original, closing(sqlite3.connect(database)) as copy:
@@ -609,17 +719,27 @@ def _migrate(path: Path, stage: Path, ports: dict):
         "--database-url",
         "sqlite+aiosqlite:///../../data/site.db",
     )
+    return fingerprint
 
 
-def _update(path: Path, info: dict, component: str):
+def _update(
+    path: Path,
+    info: dict,
+    component: str,
+    prepared: Prepared | None = None,
+    release: dict[str, Path] | None = None,
+):
     template = info["template"]
-    files = _release(component, template)
+    files = _release(component, template) if release is None else release
+    if not files:
+        raise FleetError("update_failed")
     previous = {k for k in info["managed"] if _belongs(k, component, template)}
     remove = previous - files.keys()
     for key in previous | files.keys():
         target = _safe(path / key)
         if (
-            not target.is_relative_to(path)
+            not _belongs(key, component, template)
+            or not target.is_relative_to(path)
             or ".." in Path(key).parts
             or key != target.relative_to(path).as_posix()
             or target.name.startswith(".env")
@@ -643,7 +763,8 @@ def _update(path: Path, info: dict, component: str):
     if component in ("cms", "theme"):
         _check_theme_packages(path, info, files, component)
 
-    _backup(path, "before-update")
+    if prepared is None:
+        prepared = _backup(path, "before-update")
     with tempfile.TemporaryDirectory(dir=path) as temp:
         staging, rollback = Path(temp) / "new", Path(temp) / "old"
         changed = set(remove)
@@ -658,33 +779,69 @@ def _update(path: Path, info: dict, component: str):
             if key in changed or migration:
                 (staging / key).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, staging / key)
+        fingerprint = None
         if migration:
-            _migrate(path, staging, info["ports"])
-            changed.add("data/site.db")
-        applied = []
-        try:
-            for key in sorted(changed):
-                target, old = path / key, rollback / key
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if target.exists():
-                    old.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(target, old)
-                if key in remove:
-                    target.unlink(missing_ok=True)
-                else:
-                    (staging / key).replace(target)
-                applied.append(key)
-            info.update(
-                managed=sorted((set(info["managed"]) - remove) | files.keys()),
-                theme_packages={**info.get("theme_packages", {}), **_theme_hashes(files)},
-                restart_required=True,
-                generation=secrets.token_hex(12),
-            )
-            _write(path / "instance.json", info)
-        except OSError:
-            for key in reversed(applied):
-                if (rollback / key).exists():
-                    (rollback / key).replace(path / key)
-                else:
-                    (path / key).unlink(missing_ok=True)
-            raise
+            if prepared.database != "sqlite":
+                # Updating a live PostgreSQL schema is an operator maintenance operation.
+                # Never call pg_restore on a client's database as automatic rollback.
+                raise FleetError("postgres_migration_required")
+            fingerprint = _migrate(path, staging, info["ports"])
+
+        def switch(release_file: Callable[[], None]) -> None:
+            applied = []
+            try:
+                # All reversible file changes precede any database switch. Automatic
+                # compensation only restores program files, never client submissions.
+                for key in sorted(changed):
+                    target, old = path / key, rollback / key
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if target.exists():
+                        old.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copy2(target, old)
+                    if key in remove:
+                        target.unlink(missing_ok=True)
+                    else:
+                        (staging / key).replace(target)
+                    applied.append(key)
+                updated = {
+                    **info,
+                    "managed": sorted((set(info["managed"]) - remove) | files.keys()),
+                    "theme_packages": {**info.get("theme_packages", {}), **_theme_hashes(files)},
+                    "restart_required": True,
+                    "generation": secrets.token_hex(12),
+                }
+                rollback.mkdir(exist_ok=True)
+                shutil.copy2(path / "instance.json", rollback / "instance.json")
+                _write(path / "instance.json", updated)
+                applied.append("instance.json")
+                if fingerprint is not None:
+                    _offline(path, info["ports"])
+                    database = path / "data/site.db"
+                    stamp = database.stat()
+                    if fleet_storage.digest(database) != fingerprint:
+                        raise FleetError("site_changed")
+                    if os.name == "nt":
+                        # Windows prohibits replacing an open sqlite3 handle. Verify
+                        # under the writer lock, then close it only for the rename.
+                        release_file()
+                    latest = database.stat()
+                    if (latest.st_ino, latest.st_size, latest.st_mtime_ns) != (
+                        stamp.st_ino,
+                        stamp.st_size,
+                        stamp.st_mtime_ns,
+                    ):
+                        raise FleetError("site_changed")
+                    (staging / "data/site.db").replace(database)
+                info.update(updated)
+            except Exception:
+                for key in reversed(applied):
+                    if (rollback / key).exists():
+                        (rollback / key).replace(path / key)
+                    else:
+                        (path / key).unlink(missing_ok=True)
+                raise
+
+        if prepared is not None:
+            fleet_storage.submissions(fleet_storage.inspect(path), prepared, switch)
+        else:
+            switch(lambda: None)

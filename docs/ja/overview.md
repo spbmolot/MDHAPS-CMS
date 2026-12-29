@@ -11,7 +11,7 @@
 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 と、Redis 用に Compose を備えた Docker を使います。Windows ではドライブ文字が大文字のパスで PowerShell を開きます。ソースアーカイブがある場合は展開し、最初の 2 コマンドを省きます。
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## MDHAPS 1.3.1 への更新
+## MDHAPS 1.9.0 への更新
 
-`1.3.0` から `1.3.1` に更新してもデータベースのリビジョンは `028` のままです。バックアップを作成し、API、管理画面、使用中のテーマをまとめて更新してください。一括公開の前に既存の翻訳を確認します。
+`1.3.1` から `1.9.0` への更新にはマイグレーション `031` が必要です。API、管理画面、使用中のテーマを一緒に更新してください。PostgreSQL で翻訳を比較する方法が変わります。マイグレーションで既存のページが書き換わることはありません。[翻訳の確認手順](translations.md)を参照してください。
 
 既存のサイトを更新する前に、[バックアップを作成し、復元を試してください](recovery.md)。[サーバーの更新](production.md)では、API、管理画面、使用中のテーマを同じリリースにそろえます。`1.0.1` から `1.2.0` に更新すると、データベースのリビジョンが `027` から `028` に変わります。新しいテーブルには、下書きとインポート元の対応関係が記録されます。以前のスキーマに戻すとこの対応関係は失われますが、下書きとアップロード済みのファイルは残ります。
 

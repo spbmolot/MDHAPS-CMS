@@ -12,6 +12,7 @@ import {
 } from '@mdhaps/plugin-api';
 
 import { ApprovalError, approvals, checkTree, SLUG } from './approvals';
+import { assertCompatible, CompatibilityError } from './compatibility';
 import { loadPythonPlugin } from './python';
 
 export const KNOWN_HOOKS: readonly string[] = [...BEFORE_HOOKS, ...AFTER_HOOKS];
@@ -39,6 +40,7 @@ export interface LoadedPlugin {
   routes: LoadedRoute[];
   /** Why the plugin cannot run; it is still listed so the admin can show it */
   error?: string;
+  errorCode?: 'extension_incompatible';
 }
 
 class ManifestError extends Error {}
@@ -335,6 +337,7 @@ export function parseManifest(data: unknown, folderName: string): PluginManifest
   if (!data || typeof data !== 'object' || Array.isArray(data))
     fail('plugin.json must be an object');
   const m = data as Record<string, unknown>;
+  assertCompatible(m);
 
   if (typeof m.slug !== 'string' || !SLUG.test(m.slug))
     fail('slug: lower case letters, digits and "-"');
@@ -532,6 +535,9 @@ async function loadPlugin(dir: string, approved?: PluginManifest): Promise<Loade
 
     return { slug, dir, manifest, hooks, routes };
   } catch (e) {
+    if (e instanceof CompatibilityError) {
+      return { slug, dir, manifest, hooks: {}, routes: [], error: e.message, errorCode: 'extension_incompatible' };
+    }
     const message = approved
       ? 'Approved plugin failed to load'
       : e instanceof ManifestError

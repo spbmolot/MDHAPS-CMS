@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowDown,
@@ -37,6 +37,9 @@ import {
   type BlockDesign,
 } from '../../../../packages/visual/design';
 import { layoutLabels } from './layoutLabels';
+import { copyListItem, newBlockId } from '@/lib/blockIdentity';
+import { blockLabels } from '../translation-center/BlockLabels';
+import { translatedBlocks } from '../../../../packages/visual/block-matching';
 import GlobalDesign, { type SaveState } from './GlobalDesign';
 import { useAccess } from '@/lib/access';
 import { readStyles, type GlobalStyles } from '../../../../packages/visual/global';
@@ -64,6 +67,7 @@ type Props = {
   field: FieldDefinition;
   fields: FieldDefinition[];
   values: FieldValues;
+  original?: FieldValues;
   language?: string;
   onApply: (changes: FieldValues) => void;
   onClose: () => void;
@@ -110,6 +114,7 @@ export default function VisualEditor({
   field: rootField,
   fields,
   values,
+  original,
   language,
   onApply,
   onClose,
@@ -149,6 +154,18 @@ export default function VisualEditor({
     siteName: '',
   });
   const full = field.maxItems != null && blocks.length >= field.maxItems;
+  // Project the same shared styles as the site, without saving that projection
+  // as a local override when the translator edits copy on the canvas.
+  const visible = useMemo(
+    () =>
+      original
+        ? (translatedBlocks(original.blocks, page.blocks, site.theme === 'studio') as FieldValues[])
+        : page.blocks,
+    [original, page.blocks, site.theme]
+  );
+  const visibleBlocks = blocksAt(visible, scope);
+  const visibleSelected = visibleBlocks[active];
+  const sharedDesign = site.theme === 'studio' && visibleSelected?._design !== selected?._design;
   const globalStyles = stylesDraft ?? site.saved ?? {};
   const manage = can('settings:manage') && !!site.saved;
   const pending =
@@ -334,7 +351,7 @@ export default function VisualEditor({
   }
   function wrap() {
     const list = blocks.slice();
-    list[active] = { type: 'container', blocks: [selected] };
+    list[active] = { type: 'container', _block_id: newBlockId(), blocks: [selected] };
     commit({ ...page, blocks: replaceAt(page.blocks, scope, list) }, active, g.wrap);
     open('design');
   }
@@ -343,7 +360,7 @@ export default function VisualEditor({
       return;
     const list = blocks.slice();
     const index = active + 1;
-    list.splice(index, 0, ...structuredClone(items));
+    list.splice(index, 0, ...items.map((item) => copyListItem(field, item)));
     commit(
       { ...page, blocks: replaceAt(page.blocks, scope, list) },
       index,
@@ -487,8 +504,8 @@ export default function VisualEditor({
               test={item.id}
               label={l[item.id]}
               marked={
-                isBlockDesign(selected?._design) &&
-                Object.keys(designLayer(selected._design, item.id)).length > 0
+                isBlockDesign(visibleSelected?._design) &&
+                Object.keys(designLayer(visibleSelected._design, item.id)).length > 0
               }
               action={() => {
                 setTypedWidth(undefined);
@@ -572,14 +589,21 @@ export default function VisualEditor({
           <div className={styles.page} data-testid="visual-page" style={{ width, zoom }}>
             <Canvas
               device={device.id}
-              blocks={page.blocks}
+              blocks={visible}
               globalStyles={globalStyles}
               scope={scope}
               onEnter={enter}
               onTransfer={relocate}
               active={active}
               onSelect={select}
-              onEdit={edit}
+              onEdit={(index, next, path, parent) => {
+                const previous = blocksAt(page.blocks, parent)[index];
+                if (!previous) return;
+                const changed = { ...next };
+                if ('_design' in previous) changed._design = previous._design;
+                else delete changed._design;
+                edit(index, changed, path, parent);
+              }}
               onMove={move}
               onPageEdit={(key, v) => {
                 if (
@@ -713,7 +737,7 @@ export default function VisualEditor({
                       test="duplicate"
                       icon={Copy}
                       label={t('builder.duplicate', { label: blockLabel })}
-                      action={() => insert([selected])}
+                      action={() => insert([visibleSelected])}
                       disabled={full}
                     />
                     <span className="flex-1" />
@@ -818,7 +842,10 @@ export default function VisualEditor({
                 ) : (
                   <p className="text-sm text-muted">{t('builder.unknown')}</p>
                 ))}
-              {panel === 'design' && selected && (
+              {panel === 'design' && selected && sharedDesign && (
+                <p className="text-sm text-muted">{blockLabels[locale].shared}</p>
+              )}
+              {panel === 'design' && selected && !sharedDesign && (
                 <Design
                   layout={selected.type === 'container'}
                   artwork={selected.type === 'hero' && (site.theme === 'studio' || !selected.image)}
@@ -835,7 +862,7 @@ export default function VisualEditor({
                   ].includes(String(selected.type))}
                   clipboard={styleClipboard}
                   onCopy={setStyleClipboard}
-                  value={selected._design}
+                  value={visibleSelected._design}
                   rtl={rtl}
                   update={(value, key) => {
                     const next = { ...selected };
@@ -897,7 +924,7 @@ export default function VisualEditor({
               )}
               {panel === 'layers' && (
                 <div className="space-y-2">
-                  {blocks.map((block, i) => (
+                  {visibleBlocks.map((block, i) => (
                     <div
                       key={i}
                       className={

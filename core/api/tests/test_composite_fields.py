@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.services.content_types import ContentTypeCreate, validate_content_fields
+from tests.test_page_builder import without_generated_ids
 
 
 def field(name, kind, **kwargs):
@@ -120,7 +121,8 @@ def test_layout_import_round_trip_defaults_partial_update_and_atomic_error(api):
     first, second = values["blocks"][1]["cards"]
     first["style"] = "light"
     del second["price"]
-    assert created.json()["fields"] == values
+    assert without_generated_ids(created.json()["fields"]) == values
+    values = created.json()["fields"]
 
     url = "/api/content/landing/test"
     for patch, path in (
@@ -170,7 +172,7 @@ def test_translation_accepts_partial_fields_but_checks_the_whole_supplied_block(
         "fields": {"blocks": [{"type": "grid", "cards": [{"title": "Карточка"}]}]},
     })
     assert valid.status_code == 201, valid.text
-    assert valid.json()["fields"] == {
+    assert without_generated_ids(valid.json()["fields"]) == {
         "blocks": [{"type": "grid", "cards": [{"title": "Карточка", "style": "light"}]}]
     }
     failed = client.put(url + "/ru", headers=admin, json={"fields": {"link": {"href": "/ru"}}})

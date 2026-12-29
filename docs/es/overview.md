@@ -11,7 +11,7 @@
 Usa Node.js 24.24.0, pnpm 8.15.0, Python 3.12 y Docker con Compose para Redis. En Windows abre PowerShell en una ruta con la letra de unidad en mayúscula. Si tienes un archivo de código fuente, descomprímelo y omite los dos primeros comandos.
 
 ```sh
-git clone --branch v1.3.1 https://github.com/spbmolot/MDHAPS-CMS.git
+git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
 cd MDHAPS-CMS
 node install.js --check
 node install.js
@@ -50,9 +50,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Actualizar a MDHAPS 1.3.1
+## Actualizar a MDHAPS 1.9.0
 
-Al pasar de `1.3.0` a `1.3.1`, la base de datos conserva la revisión `028`. Haga una copia de seguridad y actualice juntos la API, el panel y el tema activo. Revise las traducciones antiguas antes de publicar en bloque.
+El paso de `1.3.1` a `1.9.0` requiere la migración `031`. Actualiza la API, el panel de administración y el tema activo a la vez. Cambia la forma de comparar las traducciones en PostgreSQL. La migración deja intactas las páginas existentes. Consulta la [guía de traducciones](translations.md).
 
 Antes de actualizar un sitio, [haz una copia de seguridad y prueba la restauración](recovery.md). Al [actualizar el servidor](production.md), usa la API, el panel de administración y el tema activo de la misma versión. Al pasar de `1.0.1` a `1.2.0`, la base de datos cambia de la revisión `027` a la `028`. Una tabla nueva vincula los borradores con sus fuentes. Volver al esquema anterior elimina esos vínculos, pero conserva los borradores y los archivos subidos.
 

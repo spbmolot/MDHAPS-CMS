@@ -7,6 +7,7 @@ export * from './manifest'
 
 // Validator
 export * from './validator'
+export * from './runtime-manifest'
 
 // Utilities
 export * from './utils'

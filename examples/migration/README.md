@@ -4,9 +4,9 @@
 
 ## Пробный перенос
 
-Примеры рассчитаны на [MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.3.1/docs/ru/transfer.md). Убедитесь, что версии API и админки совпадают.
+Примеры рассчитаны на [MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.9.0/docs/ru/transfer.md). Убедитесь, что версии API и админки совпадают.
 
-1. На тестовой копии обновите схему до версии `028` через `python app/db/init_db.py` из `core/api`. Для первой проверки выберите тему Default и войдите с правом `content:write`. Заранее проверьте разрешение на перенос текста, изображений и обработку персональных данных.
+1. На тестовой копии обновите схему до версии `031` через `python app/db/init_db.py` из `core/api`. Для первой проверки выберите тему Default и войдите с правом `content:write`. Заранее проверьте разрешение на перенос текста, изображений и обработку персональных данных.
 2. Откройте раздел импорта в админке (`/transfer`). Подтвердите полномочия и загрузите [wordpress-rest.json](wordpress-rest.json). Убедитесь, что мастер распознал WordPress REST, проверьте текст, старые адреса и предлагаемые пути. На этом шаге сайт не меняется.
 3. Выберите материалы и подтвердите создание черновиков. Скачайте отчёт в CSV или JSON. Откройте тот же файл ещё раз. Мастер покажет ранее перенесённые материалы и их текущие адреса. При изменении текста источника запись остаётся на проверку, автоматической перезаписи нет.
 4. Проверьте ссылки и фото в черновиках. Публикацию и перенаправления со старых адресов настройте отдельно. Перенос не включает аккаунты, комментарии, связи переводов, плагины и оформление сайта.
@@ -30,9 +30,9 @@ python -m scripts.export_wordpress https://example.org/blog --output ../../../wp
 
 ## Trial import
 
-These examples use [MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.3.1/docs/en/transfer.md). Check that the API and admin panel versions match.
+These examples use [MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/tree/v1.9.0/docs/en/transfer.md). Check that the API and admin panel versions match.
 
-1. On a test copy, run `python app/db/init_db.py` from `core/api` to upgrade to revision `028`. Choose the Default theme and sign in with `content:write`. Verify that you have authority to transfer the text and pictures and to process any personal data.
+1. On a test copy, run `python app/db/init_db.py` from `core/api` to upgrade to revision `030`. Choose the Default theme and sign in with `content:write`. Verify that you have authority to transfer the text and pictures and to process any personal data.
 2. Open Import in the admin panel (`/transfer`). Confirm your rights and upload [wordpress-rest.json](wordpress-rest.json). Verify that the wizard detected WordPress REST. Inspect the text, original URLs and suggested paths. Preview makes no changes to the site.
 3. Select records, confirm draft creation and download the CSV or JSON report. Open the same file again. Previously imported entries should now display their current paths. A changed source is flagged for review and never overwrites the draft.
 4. Check links and images in the drafts. Publish and configure redirects separately. Accounts, comments, translation relationships, plugins and site design are outside the import.
@@ -134,3 +134,10 @@ Send the same file, the full plan and the selected batch of up to 50 records. In
 | `transfer_busy`, `transfer_limit` | Дождитесь окончания операции, проверьте Redis, уменьшите объём и частоту запросов. | Wait for the operation to finish, check Redis and reduce the size and rate of requests. |
 | `stage_missing`, `invalid_stage` | Проверьте аккаунт, идентификатор и состояние копии. Если срок истёк, начните заново. | Check the account, workspace ID and status. Start again after expiry. |
 | `invalid_media`, `too_large`, `too_many`, `invalid_export` | Сверьте формат, кодировку и ограничения в руководстве. При необходимости разделите выгрузку. | Check format, encoding and limits in the guide. Split the export as needed. |
+
+
+## WordPress по частям · WordPress in batches
+
+Для проверки большого переноса используйте [изолированный стенд](../../tests/load/wordpress.md). Понадобятся Docker и зависимости тестов API. Стенд сам создаёт временный WordPress. Для клиентского сайта используйте [инструкцию оператора](../../docs/ru/transfer.md). Сводку для владельца храните вне репозитория.
+
+Use the [isolated drill](../../tests/load/wordpress.md) to check a large transfer. You need Docker and the API test dependencies. The drill creates a temporary WordPress installation. For a client site, follow the [operator guide](../../docs/en/transfer.md). Keep the owner's summary outside the repository.

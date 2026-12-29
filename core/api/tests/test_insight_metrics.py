@@ -86,6 +86,7 @@ def test_page_losses_totals_demand_and_localized_misses(store):
         {"query": "цена услуг", "locale": "en", "searches": 1},
     ]
     assert data["sources"] == data["funnel"] == []
+    assert data["form_warnings"] == ["missing"]
 
 
 def test_only_count_opens_in_window_and_last_field_of_expired_unsent_forms(store):
@@ -122,10 +123,15 @@ def test_only_count_opens_in_window_and_last_field_of_expired_unsent_forms(store
         {"path": "/service", "opens": 1, "submits": 1},
         {"path": "/docs", "opens": 2, "submits": 0},
     ]
+    assert data["form_warnings"] == ["unmatched"]
     assert data["funnel"] == [
         {
             "slug": "contact",
             "version": 1,
+            "locale": "en",
+            "unmatched": 1,
+            "incomplete": True,
+            "abandoned": 3,
             "opens": 4,
             "started": 3,
             "submits": 1,
@@ -135,6 +141,10 @@ def test_only_count_opens_in_window_and_last_field_of_expired_unsent_forms(store
         {
             "slug": "contact",
             "version": 2,
+            "locale": "en",
+            "unmatched": 0,
+            "incomplete": False,
+            "abandoned": 0,
             "opens": 1,
             "started": 1,
             "submits": 1,
@@ -161,6 +171,8 @@ def test_active_attempt_does_not_count_as_abandoned(store):
     [row] = data["funnel"]
     assert row["pending"] == row["started"] == 1
     assert row["fields"] == []
+    assert row["abandoned"] == 0 and row["incomplete"]
+    assert data["form_warnings"] == ["pending"]
 
 
 def test_top_limits_do_not_hide_totals_or_declines(store):
@@ -183,4 +195,50 @@ def test_top_limits_do_not_hide_totals_or_declines(store):
     assert len(result["declines"]) == 15
     assert len(result["sources"]) == 20
     assert len(result["funnel"]) == 30
+    assert result["form_warnings"] == ["truncated"]
     assert result["funnel"][0]["version"] == 35
+
+
+def test_language_and_revision_never_share_an_attempt(store):
+    client, db = store
+    rows = []
+    languages = ["en", "ru", "de", "fr", "es", "pt", "ar", "hi", "zh", "ja"]
+    for locale in languages:
+        for version in (1, 2):
+            for number in range(3):
+                # Even a repeated identifier cannot join events across revisions or languages.
+                key = f"anonymous-{number}"
+                rows.append((START, key, "interest", version, locale, "open", "", ""))
+                if number:
+                    rows.append(
+                        (START + MINUTE, key, "interest", version, locale, "field", "name", "")
+                    )
+                if number == 1 and locale == "de" and version == 2:
+                    rows.append(
+                        (START + MINUTE, key, "interest", version, locale, "submit", "", "")
+                    )
+    client.insert(f"{db}.form_events", rows * 2, column_names=FORM_EVENT_COLUMNS)
+    data = metrics_sync(client, db, START.date(), END.date())
+    assert data["form_warnings"] == []
+    assert len(data["funnel"]) == 20
+    assert {row["locale"] for row in data["funnel"]} == set(languages)
+    for row in data["funnel"]:
+        assert row["opens"] == 3 and row["started"] == 2
+        sent = int(row["locale"] == "de" and row["version"] == 2)
+        assert row["submits"] == sent and row["abandoned"] == 3 - sent
+        assert row["fields"] == [{"field": "name", "stops": 2 - sent}]
+        assert not row["incomplete"]
+
+
+def test_only_unmatched_events_are_marked_as_incomplete(store):
+    client, db = store
+    client.insert(
+        f"{db}.form_events",
+        [(START + MINUTE, "missing", "contact", 1, "fr", "submit", "", "")],
+        column_names=FORM_EVENT_COLUMNS,
+    )
+    data = metrics_sync(client, db, START.date(), END.date())
+    assert data["form_warnings"] == ["unmatched"] and not data["sources"]
+    [row] = data["funnel"]
+    assert row["unmatched"] == 1 and row["incomplete"]
+    assert row["opens"] == row["abandoned"] == row["submits"] == 0

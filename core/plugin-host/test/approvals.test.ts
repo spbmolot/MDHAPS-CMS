@@ -3,8 +3,11 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { loadPlugins } from '../src/loader';
+import ranges from '../../../tests/compatibility/extension-ranges.json';
+import { satisfies } from '../src/compatibility';
+import { loadPlugins, parseManifest } from '../src/loader';
 import { PluginRunner } from '../src/runner';
+import { describe as describePlugin } from '../src/server';
 
 const version = '1.0.0';
 const allowed = { slug: 'allowed', version };
@@ -34,7 +37,63 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  rmSync(root, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+});
+
+describe('extension compatibility', () => {
+  it('shares version range semantics with the API', () => {
+    for (const [actual, requirement, expected] of ranges) {
+      expect(satisfies(String(actual), requirement)).toBe(expected);
+    }
+  });
+
+  it.each([
+    { requires: { cms: '>=2.0.0' } },
+    { requires: { api: '<1.0.0' } },
+    { requires: { pluginApi: '^2.0.0' } },
+    { requires: { capabilities: ['hooks', 'unsupported'] } },
+    { requires: { capabilities: 'hooks' } },
+    { requires: { sdk: '^1.0.0' } },
+    { requires: { constructor: '1.8.0' } as Record<string, unknown> },
+    { mdhapsVersion: '>=2.0.0' },
+    { requires: null },
+  ])('rejects incompatible or unknown declarations (%#)', (extra) => {
+    expect(() => parseManifest({ ...allowed, name: 'test', ...extra }, 'allowed')).toThrow();
+  });
+
+  it('forwards requirements to the API when reporting installed plugins', async () => {
+    const dir = plugin('allowed');
+    const requires = { cms: '^1.8.0', pluginApi: '^1.2.0', capabilities: ['hooks'] };
+    writeFileSync(
+      path.join(dir, 'plugin.json'),
+      JSON.stringify({ ...allowed, name: 'test', requires })
+    );
+    writeFileSync(file, JSON.stringify([allowed]));
+    const [loaded] = await loadPlugins(plugins);
+    expect(loaded.error).toBeUndefined();
+    expect(describePlugin(loaded).requires).toEqual(requires);
+  });
+
+  it('blocks all imports in production and reports incompatible plugins in development', async () => {
+    const marker = path.join(root, 'unexpected');
+    const source = 'require("node:fs").writeFileSync(' + JSON.stringify(marker) + ', "loaded")';
+    plugin('allowed', source);
+    const dir = plugin('other', source);
+    const other = { slug: 'other', version };
+    writeFileSync(
+      path.join(dir, 'plugin.json'),
+      JSON.stringify({ ...other, name: 'test', requires: { pluginApi: '>=9.0.0' } })
+    );
+    writeFileSync(file, JSON.stringify([allowed, other]));
+    await expect(loadPlugins(plugins)).rejects.toThrow('Incompatible requires.pluginApi');
+    expect(existsSync(marker)).toBe(false);
+
+    vi.stubEnv('NODE_ENV', 'development');
+    rmSync(path.join(plugins, 'allowed'), { recursive: true });
+    const [blocked] = await loadPlugins(plugins);
+    expect(describePlugin(blocked).errorCode).toBe('extension_incompatible');
+    expect(existsSync(marker)).toBe(false);
+  });
 });
 
 describe('production approval', () => {

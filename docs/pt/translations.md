@@ -25,10 +25,23 @@ Quando `minimum_weeks` passa de 12 para 16, o Studio atualiza o rótulo automati
 
 A matriz conta células de idioma. Cada página de resultados contém originais distintos. Em edições simultâneas, reabra a tradução mais recente e concilie as diferenças antes de salvar. O servidor usa a identidade e a versão da revisão para distinguir uma tradução substituída de uma edição. A primeira solicitação após reiniciar cria um índice de estados na memória.
 
-O PostgreSQL precisa da migração `027` para comparar os campos traduzíveis. Aplique todas as migrações pendentes até a `028`, inclusive. A matriz ignora os estilos de bloco em `_design` e os campos de primeiro nível com `shared: true`. O histórico mantém todas as alterações. Se a tradução ainda tiver um número antigo, corrija-o ou confirme a diferença. Na API, envie `confirm_numbers` com o valor atual de `expected_source_version`.
+Para comparar traduções no PostgreSQL, aplique todas as migrações pendentes até a `031`, inclusive. A matriz ignora os estilos de bloco em `_design` e os campos de primeiro nível com `shared: true`. O histórico mantém todas as alterações. Se a tradução ainda tiver um número antigo, corrija-o ou confirme a diferença. Na API, envie `confirm_numbers` com o valor atual de `expected_source_version`.
 
 O percentual mede o preenchimento dos campos de texto traduzíveis, inclusive os aninhados. Campos compartilhados e mídia ficam de fora. Textos vazios e cópias inalteradas do original em rascunhos não contam. É possível aprovar um texto idêntico ao publicar. Você pode omitir campos, mas os valores enviados devem corresponder ao tipo indicado. Revise dados antigos se houver divergências.
 
 Em `core/api`, execute `python -m scripts.translation_quality` para verificar sem gravar. Após fazer uma cópia, execute `python -m scripts.translation_quality --apply` para recalcular os percentuais salvos sem alterar o texto.
 
 A verificação procura algarismos junto à palavra que indica semanas. Confira manualmente os prazos escritos por extenso. Se o número anterior corresponder a outro serviço, confirme a diferença após a revisão.
+
+## Verificar páginas existentes
+
+Execute o primeiro comando a partir de `core/api`. Não grava dados. Verifique o relatório e a cópia de segurança. Suspenda a edição enquanto executa o segundo comando. Este acrescenta identificadores aos registos atuais e às correspondências inequívocas nas traduções. Os textos e o histórico são preservados.
+
+```sh
+python -m scripts.block_identity
+python -m scripts.block_identity --apply
+```
+
+Reveja `unresolved` no editor. Corrija os registos em `invalid`. Se houver `conflicts`, repita a verificação. Os primeiros 50 casos aparecem em `examples`. Uma nova execução mantém os identificadores atribuídos.
+
+Se duas citações não puderem ser associadas automaticamente, compare-as com o original no editor de traduções e indique a origem de cada uma. Se o original ainda não tiver identificadores, guarde-o com permissões de edição ou peça ao administrador que prepare as páginas antigas. Antes de publicar, verifique a vista móvel e a opção de anular.

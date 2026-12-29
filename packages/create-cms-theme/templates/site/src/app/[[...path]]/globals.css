@@ -1,0 +1,563 @@
+/* Edit the palette and typography here. CSS logical properties follow the page direction. */
+* {
+  box-sizing: border-box;
+}
+body,
+h1,
+h2,
+h3,
+p,
+fieldset {
+  margin: 0;
+}
+body {
+  font:
+    400 1rem/1.55 Arial,
+    Helvetica,
+    sans-serif;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+button,
+input,
+textarea,
+select {
+  color: inherit;
+  font: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button,
+fieldset {
+  border: 0;
+  padding: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
+}
+.site {
+  --paper: #f8f7ef;
+  --ink: #16382c;
+  --accent: #a34724;
+  --action: #16382c;
+  --wash: #eaece0;
+  --display: Georgia, 'Times New Roman', serif;
+  --weight: 400;
+  --rule: color-mix(in srgb, var(--ink) 27%, transparent);
+  --section: clamp(2.5rem, 5vw, 5rem);
+  --edge: max(5vw, (100vw - 1320px) / 2);
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100dvh;
+  padding-inline: var(--edge);
+  overflow-wrap: anywhere;
+}
+.journal {
+  --paper: #fffbf0;
+  --ink: #122441;
+  --accent: #b1321c;
+  --action: #b1321c;
+  --wash: #f2e7cf;
+  --weight: 700;
+}
+.catalog {
+  --paper: #fcfbf7;
+  --ink: #27231e;
+  --accent: #864223;
+  --action: #27231e;
+  --wash: #eeede5;
+  --display: Arial, Helvetica, sans-serif;
+  --weight: 600;
+}
+.skip {
+  position: absolute;
+  inset-inline-start: 1rem;
+  top: -12rem;
+  z-index: 2;
+  padding: 0.7rem;
+  background: var(--ink);
+  color: white;
+}
+.skip:focus {
+  top: 1rem;
+}
+header,
+footer,
+nav,
+.wordmark,
+.locale,
+.contact,
+.button,
+h2 a,
+.card h3 {
+  display: flex;
+  align-items: center;
+}
+header,
+footer {
+  justify-content: space-between;
+  gap: 2rem;
+  padding-block: 1.45rem;
+  flex-wrap: wrap;
+}
+header {
+  border-bottom: 1px solid var(--rule);
+}
+.wordmark {
+  gap: 0.45rem;
+  font-weight: 700;
+  letter-spacing: 0.055em;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.wordmark svg {
+  color: var(--accent);
+}
+.journal .wordmark {
+  font: italic 700 1.95rem/1 var(--display);
+  letter-spacing: -0.04em;
+}
+.journal header {
+  border-bottom: 3px double var(--ink);
+}
+.catalog .wordmark {
+  letter-spacing: -0.055em;
+  font-size: 1.75rem;
+}
+nav {
+  gap: clamp(1.1rem, 2.5vw, 2.75rem);
+  flex-wrap: wrap;
+  font-size: 0.95rem;
+}
+header nav {
+  margin-inline-start: auto;
+  justify-content: center;
+}
+header nav a {
+  padding-block: 0.35rem;
+}
+header nav a:hover,
+nav a[aria-current] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  text-decoration-color: var(--accent);
+}
+.locale {
+  position: relative;
+  gap: 0.4rem;
+  font-weight: 600;
+  font-size: 0.8rem;
+  min-height: 2.5rem;
+}
+.locale select {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #151515;
+  background: white;
+}
+.locale:focus-within {
+  outline: 2px solid;
+  outline-offset: 3px;
+}
+.arrow {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+:dir(rtl) .arrow {
+  scale: -1 1;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 45fr 55fr;
+  align-items: center;
+  gap: 4%;
+  padding-block: clamp(1.75rem, 3.1vw, 3.5rem) var(--section);
+}
+.hero-text {
+  padding-block: 1.3rem;
+  min-width: 0;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-weight: 600;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  color: var(--accent);
+}
+.hero .eyebrow::before {
+  content: '';
+  display: block;
+  width: 1.9rem;
+  height: 2px;
+  background: currentColor;
+}
+h1,
+h2,
+h3 {
+  font: var(--weight) 1rem/1.03 var(--display);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.9rem, 7vw, 6.9rem);
+  margin-block: 0.23em;
+}
+h2 {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+}
+h3 {
+  font-size: clamp(1.6rem, 2.3vw, 2.35rem);
+}
+.lede {
+  max-width: 33ch;
+  font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.price {
+  margin-block-start: 1.3rem;
+  font-weight: 600;
+  font-size: 1.22rem;
+}
+.button {
+  display: inline-flex;
+  justify-content: space-between;
+  background: var(--action);
+  color: white;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 1rem 1.5rem;
+  min-width: min(13rem, 100%);
+  gap: 1.6rem;
+  max-width: 100%;
+  transition: background 0.2s;
+}
+.button:hover {
+  background: var(--accent);
+}
+.hero .button {
+  margin-block-start: 2rem;
+}
+.art {
+  aspect-ratio: 1.28;
+  overflow: hidden;
+  width: 100%;
+}
+.art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.45s ease;
+}
+.agency .hero .art {
+  border-start-start-radius: clamp(4rem, 13vw, 15rem);
+}
+.journal .hero {
+  grid-template-columns: 1fr 1fr;
+}
+.journal .hero .art {
+  grid-area: 1 / 1;
+}
+.journal h1 {
+  font-size: clamp(2.8rem, 6.2vw, 6.1rem);
+  line-height: 0.97;
+}
+.journal .button:hover {
+  background: var(--ink);
+}
+.catalog .hero {
+  background: var(--wash);
+  padding-block: 0;
+  margin-block: 2.3rem var(--section);
+  overflow: hidden;
+  border-radius: 1.1rem;
+}
+.catalog .hero-text {
+  padding: clamp(1.25rem, 3vw, 3.5rem);
+  padding-inline-end: 0;
+}
+.catalog h1 {
+  font-size: clamp(2.75rem, 5.25vw, 5.2rem);
+  letter-spacing: -0.065em;
+}
+.catalog .hero .art {
+  height: 100%;
+  min-height: 100%;
+  aspect-ratio: auto;
+  position: relative;
+}
+.catalog .hero .art::before {
+  display: block;
+  content: '';
+  aspect-ratio: 1.28;
+}
+.catalog .hero .art svg {
+  position: absolute;
+  inset: 0;
+}
+.catalog .button {
+  border-radius: 3rem;
+}
+.catalog .card .art {
+  border-radius: 0.75rem;
+}
+.collection {
+  padding-block: 2.25rem var(--section);
+}
+.hero + .collection {
+  border-top: 1px solid var(--rule);
+}
+.collection h2,
+.collection h1 {
+  margin-block-end: 1.8rem;
+}
+.collection h2 a,
+.contact {
+  width: fit-content;
+  gap: 1rem;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4rem clamp(1rem, 2.2vw, 2rem);
+}
+.card-text {
+  padding-block-start: 1.35rem;
+}
+.card h3 {
+  justify-content: space-between;
+  gap: 0.3rem;
+  margin-block: 0.35em;
+}
+.card p {
+  margin-block-end: 0.5rem;
+}
+.card:hover .art svg {
+  transform: scale(1.035);
+}
+a:hover .arrow {
+  transform: translateX(4px);
+}
+.pagination {
+  justify-content: center;
+  margin-block-start: 3rem;
+}
+.pagination a {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.story {
+  padding-block: var(--section);
+  border-top: 1px solid var(--rule);
+}
+.story:has(.notes) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5%;
+}
+.body-copy {
+  font: var(--weight) clamp(1.55rem, 2.9vw, 2.7rem) / 1.24 var(--display);
+  letter-spacing: -0.028em;
+  max-width: 34ch;
+  white-space: pre-line;
+}
+.body-copy:only-child {
+  font:
+    1.25rem/1.65 Georgia,
+    serif;
+  letter-spacing: normal;
+  max-width: 65ch;
+  margin-inline: auto;
+}
+.notes section + section {
+  margin-top: 2rem;
+}
+.notes h2,
+form h2 {
+  font-size: clamp(1.7rem, 2.7vw, 2.4rem);
+  margin-block-end: 0.5rem;
+}
+.notes p,
+form p {
+  white-space: pre-line;
+  max-width: 60ch;
+}
+.inquiry {
+  margin-inline: calc(-1 * var(--edge));
+  background: var(--wash);
+  padding: var(--section) var(--edge);
+}
+form,
+.inquiry > p {
+  max-width: 42rem;
+  margin: auto;
+}
+fieldset {
+  min-width: 0;
+  display: grid;
+  gap: 1.2rem;
+  margin-block-start: 1.5rem;
+}
+form label {
+  font-weight: 600;
+}
+form label[hidden] {
+  display: none;
+}
+input:not([type='checkbox']),
+textarea {
+  margin-block-start: 0.45rem;
+  display: block;
+  width: 100%;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  border-radius: 0.3rem;
+  padding: 0.8rem;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+}
+.consent {
+  display: flex;
+  gap: 0.65rem;
+  font-weight: 400;
+}
+.consent input {
+  flex: none;
+  accent-color: var(--ink);
+  width: 1.2rem;
+  height: 1.2rem;
+}
+form .button {
+  justify-self: start;
+}
+form :disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+form [role='alert'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+footer {
+  border-top: 1px solid var(--rule);
+  padding-block: 2.5rem;
+}
+.contact {
+  font-weight: 600;
+}
+:lang(ar),
+:lang(hi),
+:lang(zh),
+:lang(ja) {
+  letter-spacing: normal;
+}
+:is(:lang(ar), :lang(hi), :lang(zh), :lang(ja)) :is(h1, h2, h3, .eyebrow, .body-copy) {
+  line-height: 1.3;
+  letter-spacing: normal;
+}
+@media (max-width: 1000px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .catalog .hero {
+    grid-template-columns: 50fr 50fr;
+  }
+  .catalog .hero .art svg {
+    height: auto;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+}
+@media (max-width: 780px) {
+  header {
+    gap: 0.6rem 1.5rem;
+    padding-block: 1rem;
+  }
+  header nav {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.2rem 1.2rem;
+    font-size: 0.9rem;
+  }
+  .hero,
+  .catalog .hero,
+  .journal .hero,
+  .story:has(.notes) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.8rem;
+  }
+  .hero-text {
+    padding: 0;
+  }
+  .hero .button {
+    margin-block-start: 1.4rem;
+  }
+  .hero h1,
+  .hero h1:lang(ru),
+  .collection h1 {
+    font-size: clamp(2.55rem, 10vw, 4.5rem);
+  }
+  .journal .hero .art {
+    grid-area: auto;
+  }
+  .catalog .hero-text {
+    padding: 1.5rem 1.5rem 0;
+  }
+  .catalog .hero .art svg {
+    height: 100%;
+    top: 0;
+    transform: none;
+  }
+  .catalog .hero {
+    margin-block-start: 1.25rem;
+  }
+  .eyebrow {
+    font-size: 0.72rem;
+  }
+  .lede {
+    font-size: 1.15rem;
+  }
+  .collection {
+    padding-block-start: 1.75rem;
+  }
+  .card-text {
+    padding-block-start: 1rem;
+  }
+  footer {
+    padding-block: 1.6rem;
+  }
+}
+@media (max-width: 560px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card h3 {
+    font-size: 1.85rem;
+  }
+  header nav {
+    column-gap: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .art svg,
+  .button,
+  .arrow {
+    transition: none;
+  }
+}

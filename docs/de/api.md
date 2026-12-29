@@ -83,3 +83,5 @@ def valid(body: bytes, secret: str, signature: str) -> bool:
 ```
 
 3. Erkennen Sie Duplikate anhand von Abonnement und `X-Webhook-Event-ID`. Speichern Sie das Ereignis dauerhaft vor der `2xx`-Antwort und verarbeiten Sie langsame Vorgänge asynchron. Prüfen Sie Zustellversuche unter `GET /api/webhooks/{webhook_id}/deliveries`. Stellen Sie sicher, dass bei doppeltem Ereigniseingang Wiederholungen gefahrlos sind.
+
+Ein Abschnitt in einem Feld vom Typ `blocks` kann eine `_block_id` aus 32 hexadezimalen Zeichen mit Kleinbuchstaben enthalten. Behalten Sie sie beim Bearbeiten, Verschieben, Export und Import bei. Verknüpfte Übersetzungen verwenden dieselbe ID. Vergeben Sie für Kopien neue IDs. Innerhalb eines Eintrags oder einer Übersetzung muss jede ID eindeutig sein.

@@ -27,3 +27,27 @@ A equipe com `leads:manage` pode filtrar envios, baixar anexos, atualizar o stat
 | CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 Configure `FORM_ADMIN_URL` e apenas os canais desejados no servidor. Reinicie a API e teste com um destinatário de teste autorizado. Confira o histórico de entrega antes de tentar novamente. Se o CRM confirmou uma solicitação e a resposta se perdeu, confira primeiro o identificador do lead. Compare visualizações, progresso nos campos e envios concluídos em [Análise de dados](analytics.md).
+
+## Catálogo e confirmação
+
+Cada consulta devolve até 50 opções. A pesquisa usa o título publicado no idioma do visitante ou o slug. Substitua `version` pela versão do formulário. Para buscar especialistas, use `kind=specialist`. Passe `next_cursor` sem alterações como `cursor` e recomece ao mudar a consulta.
+
+```http
+GET /api/public/forms/consultation/options?locale=fr&kind=service&version=1&q=maison
+```
+
+Envie `catalog_version=2` e os valores assinados para cada serviço e especialista escolhido. Ao receber `409 offer_changed`, mostre as duas versões de `detail.option.offer`. Envie as duas assinaturas e `offers.<key>.confirmed=true` somente após a aceitação do visitante. Sem comparação, recarregue o formulário. Se o prazo passar de 12 para 16 semanas após o envio, a solicitação manterá as 12 semanas.
+
+## Envio das condições ao CRM
+
+Por padrão, `v1` envia respostas sem anexos. Para `v2`, liste as chaves exatas dos campos do formulário. O evento `lead.created` mantém `id`, `locale` e `form_version`. Apenas as respostas permitidas aparecem em `values` e os nomes, prazos e versões aceitos em `offers`. Uma lista vazia exclui ambos os conteúdos. Arquivos, assinaturas, condições anteriores e notas internas ficam de fora.
+
+```dotenv
+FORM_CRM_EVENT_VERSION=v2
+FORM_CRM_FIELDS=service,specialist,email
+FORM_CRM_IDEMPOTENT=false
+```
+
+O destinatário HTTPS deve salvar a solicitação e sua chave exclusiva `Idempotency-Key`, igual a `id`, na mesma transação. Em caso de repetição, deve confirmar o sucesso sem criar outro registro. Ative `FORM_CRM_IDEMPOTENT=true` somente após testar a perda da resposta.
+
+Por padrão, um resultado incerto interrompe a entrega em `reconcile`. Procure no CRM o ID da ficha. Confirme o recebimento se a solicitação existir. Autorize o reenvio apenas se tiver certeza de que ela falta. Em caso de dúvida, deixe a verificação pendente. Mudanças de endereço ou configuração podem impedir o reenvio.

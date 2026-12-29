@@ -130,7 +130,11 @@ function previewRewrite(
 
   const url = request.nextUrl.clone();
   url.pathname = `/${locale}/preview/${type}/${slug}`;
-  return NextResponse.rewrite(url);
+  const response = NextResponse.rewrite(url);
+  response.headers.set('Cache-Control', 'private, no-store');
+  response.headers.set('Referrer-Policy', 'no-referrer');
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return response;
 }
 
 export async function proxy(request: NextRequest) {

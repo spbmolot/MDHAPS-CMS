@@ -1,0 +1,921 @@
+{
+  "starter": "agency",
+  "brand": "ATRIUM",
+  "homeType": "landing",
+  "type": "service",
+  "locales": [
+    "en",
+    "ru",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "zh",
+    "ja",
+    "hi",
+    "ar"
+  ],
+  "models": [
+    {
+      "name": "landing",
+      "label": "Pages",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "menu",
+          "label": "Menu label",
+          "type": "text"
+        },
+        {
+          "name": "listLabel",
+          "label": "Collection label",
+          "type": "text"
+        },
+        {
+          "name": "sections",
+          "label": "Sections",
+          "type": "array",
+          "item": {
+            "type": "object",
+            "children": [
+              {
+                "name": "title",
+                "label": "Title",
+                "type": "text",
+                "required": true
+              },
+              {
+                "name": "body",
+                "label": "Text",
+                "type": "textarea"
+              }
+            ]
+          },
+          "maxItems": 8
+        }
+      ]
+    },
+    {
+      "name": "service",
+      "label": "Projects",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "price",
+          "label": "Floor area",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "slug": "home",
+      "en": {
+        "title": "Room for light",
+        "eyebrow": "Architecture studio",
+        "description": "Homes and interiors shaped by the way you live.",
+        "body": "Our architects and makers work together from the first sketch to the final fitting.",
+        "menu": "Home",
+        "listLabel": "Projects",
+        "sections": [
+          {
+            "title": "Site visits",
+            "body": "We follow the sun from the front door to the garden before drawing a plan."
+          },
+          {
+            "title": "Material studies",
+            "body": "We bring samples of timber, stone and paint to the site to see them in real light."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Место для света",
+        "eyebrow": "Архитектурное бюро",
+        "description": "Проектируем дома и интерьеры под привычки тех, кто в них живёт.",
+        "body": "Архитекторы и мастера работают вместе от первого эскиза до установки мебели.",
+        "menu": "Главная",
+        "listLabel": "Проекты",
+        "sections": [
+          {
+            "title": "На участке",
+            "body": "Прежде чем чертить план, смотрим, как солнце проходит от входа до сада."
+          },
+          {
+            "title": "Образцы",
+            "body": "Привозим дерево, камень и выкрасы на объект и подбираем сочетания при естественном свете."
+          }
+        ]
+      },
+      "de": {
+        "title": "Raum für Licht",
+        "eyebrow": "Architekturbüro",
+        "description": "Häuser und Innenräume, die zu Ihrem Alltag passen.",
+        "body": "Architekten und Handwerker arbeiten bei uns vom ersten Entwurf bis zum letzten Einbau zusammen.",
+        "menu": "Startseite",
+        "listLabel": "Projekte",
+        "sections": [
+          {
+            "title": "Vor Ort",
+            "body": "Vor der ersten Skizze folgen wir dem Licht vom Eingang bis in den Garten."
+          },
+          {
+            "title": "Materialproben",
+            "body": "Wir prüfen Holz, Stein und Farben vor Ort bei Tageslicht."
+          }
+        ]
+      },
+      "es": {
+        "title": "Espacio para la luz",
+        "eyebrow": "Estudio de arquitectura",
+        "description": "Casas e interiores que se adaptan a tu día a día.",
+        "body": "Arquitectos y artesanos trabajan juntos desde el primer boceto hasta el montaje final.",
+        "menu": "Inicio",
+        "listLabel": "Proyectos",
+        "sections": [
+          {
+            "title": "Visitas",
+            "body": "Antes de dibujar el plano seguimos el recorrido del sol desde la entrada hasta el jardín."
+          },
+          {
+            "title": "Materiales",
+            "body": "Llevamos madera, piedra y muestras de pintura a la obra para verlas con luz natural."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Place à la lumière",
+        "eyebrow": "Atelier d’architecture",
+        "description": "Des maisons et des intérieurs conçus pour votre quotidien.",
+        "body": "Architectes et artisans travaillent ensemble de la première esquisse aux dernières finitions.",
+        "menu": "Accueil",
+        "listLabel": "Projets",
+        "sections": [
+          {
+            "title": "Sur place",
+            "body": "Avant de tracer le plan, nous suivons le soleil de l’entrée au jardin."
+          },
+          {
+            "title": "Matériaux",
+            "body": "Nous apportons des échantillons de bois, de pierre et de peinture pour les voir à la lumière du jour."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Espaço para a luz",
+        "eyebrow": "Estúdio de arquitetura",
+        "description": "Casas e interiores pensados para sua rotina.",
+        "body": "Arquitetos e artesãos trabalham juntos do primeiro esboço à montagem final.",
+        "menu": "Início",
+        "listLabel": "Projetos",
+        "sections": [
+          {
+            "title": "No local",
+            "body": "Antes de desenhar a planta, seguimos o sol da entrada até o jardim."
+          },
+          {
+            "title": "Materiais",
+            "body": "Levamos madeira, pedra e amostras de tinta à obra para vê-las à luz natural."
+          }
+        ]
+      },
+      "zh": {
+        "title": "给光留出空间",
+        "eyebrow": "建筑事务所",
+        "description": "依据生活习惯设计住宅与室内空间。",
+        "body": "从第一张草图到最后一次安装，建筑师与工匠始终并肩工作。",
+        "menu": "首页",
+        "listLabel": "项目",
+        "sections": [
+          {
+            "title": "现场踏勘",
+            "body": "动笔前，我们先观察阳光如何从门口移到花园。"
+          },
+          {
+            "title": "材料样品",
+            "body": "我们将木材、石材和涂料样品带到现场，在自然光下挑选。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "光の居場所",
+        "eyebrow": "建築設計事務所",
+        "description": "暮らしに寄り添う住まいとインテリアを設計します。",
+        "body": "最初のスケッチから最後の取り付けまで、建築家と職人が一緒に取り組みます。",
+        "menu": "ホーム",
+        "listLabel": "事例",
+        "sections": [
+          {
+            "title": "現地調査",
+            "body": "図面を描く前に、玄関から庭までの日の動きを確かめます。"
+          },
+          {
+            "title": "素材選び",
+            "body": "木や石、塗料のサンプルを現地に運び、自然光の下で見比べます。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "रोशनी के लिए जगह",
+        "eyebrow": "वास्तुकला स्टूडियो",
+        "description": "आपकी दिनचर्या के मुताबिक घर और अंदरूनी सज्जा।",
+        "body": "पहले खाके से लेकर आखिरी फिटिंग तक हमारे वास्तुकार और कारीगर साथ काम करते हैं।",
+        "menu": "मुखपृष्ठ",
+        "listLabel": "परियोजनाएँ",
+        "sections": [
+          {
+            "title": "स्थल का दौरा",
+            "body": "नक्शा बनाने से पहले हम दरवाज़े से बगीचे तक धूप की चाल देखते हैं।"
+          },
+          {
+            "title": "सामग्री के नमूने",
+            "body": "लकड़ी, पत्थर और रंग के नमूने हम वहीं प्राकृतिक रोशनी में परखते हैं।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "مساحة للضوء",
+        "eyebrow": "مكتب عمارة",
+        "description": "نصمم منازل ومساحات داخلية تناسب حياتك اليومية.",
+        "body": "يعمل المعماريون والحرفيون معًا من الرسم الأول حتى آخر قطعة أثاث.",
+        "menu": "الرئيسية",
+        "listLabel": "المشاريع",
+        "sections": [
+          {
+            "title": "زيارة الموقع",
+            "body": "نتتبع حركة الشمس من المدخل إلى الحديقة قبل رسم المخطط."
+          },
+          {
+            "title": "عينات المواد",
+            "body": "نحضر عينات من الخشب والحجر والطلاء لنراها في ضوء الموقع الطبيعي."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "about",
+      "en": {
+        "title": "Studio",
+        "eyebrow": "ATRIUM",
+        "description": "Our architects and makers work together from the first sketch to the final fitting.",
+        "body": "Homes and interiors shaped by the way you live.",
+        "menu": "Studio",
+        "sections": [
+          {
+            "title": "Site visits",
+            "body": "We follow the sun from the front door to the garden before drawing a plan."
+          },
+          {
+            "title": "Material studies",
+            "body": "We bring samples of timber, stone and paint to the site to see them in real light."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Бюро",
+        "eyebrow": "ATRIUM",
+        "description": "Архитекторы и мастера работают вместе от первого эскиза до установки мебели.",
+        "body": "Проектируем дома и интерьеры под привычки тех, кто в них живёт.",
+        "menu": "Бюро",
+        "sections": [
+          {
+            "title": "На участке",
+            "body": "Прежде чем чертить план, смотрим, как солнце проходит от входа до сада."
+          },
+          {
+            "title": "Образцы",
+            "body": "Привозим дерево, камень и выкрасы на объект и подбираем сочетания при естественном свете."
+          }
+        ]
+      },
+      "de": {
+        "title": "Büro",
+        "eyebrow": "ATRIUM",
+        "description": "Architekten und Handwerker arbeiten bei uns vom ersten Entwurf bis zum letzten Einbau zusammen.",
+        "body": "Häuser und Innenräume, die zu Ihrem Alltag passen.",
+        "menu": "Büro",
+        "sections": [
+          {
+            "title": "Vor Ort",
+            "body": "Vor der ersten Skizze folgen wir dem Licht vom Eingang bis in den Garten."
+          },
+          {
+            "title": "Materialproben",
+            "body": "Wir prüfen Holz, Stein und Farben vor Ort bei Tageslicht."
+          }
+        ]
+      },
+      "es": {
+        "title": "Estudio",
+        "eyebrow": "ATRIUM",
+        "description": "Arquitectos y artesanos trabajan juntos desde el primer boceto hasta el montaje final.",
+        "body": "Casas e interiores que se adaptan a tu día a día.",
+        "menu": "Estudio",
+        "sections": [
+          {
+            "title": "Visitas",
+            "body": "Antes de dibujar el plano seguimos el recorrido del sol desde la entrada hasta el jardín."
+          },
+          {
+            "title": "Materiales",
+            "body": "Llevamos madera, piedra y muestras de pintura a la obra para verlas con luz natural."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Atelier",
+        "eyebrow": "ATRIUM",
+        "description": "Architectes et artisans travaillent ensemble de la première esquisse aux dernières finitions.",
+        "body": "Des maisons et des intérieurs conçus pour votre quotidien.",
+        "menu": "Atelier",
+        "sections": [
+          {
+            "title": "Sur place",
+            "body": "Avant de tracer le plan, nous suivons le soleil de l’entrée au jardin."
+          },
+          {
+            "title": "Matériaux",
+            "body": "Nous apportons des échantillons de bois, de pierre et de peinture pour les voir à la lumière du jour."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Estúdio",
+        "eyebrow": "ATRIUM",
+        "description": "Arquitetos e artesãos trabalham juntos do primeiro esboço à montagem final.",
+        "body": "Casas e interiores pensados para sua rotina.",
+        "menu": "Estúdio",
+        "sections": [
+          {
+            "title": "No local",
+            "body": "Antes de desenhar a planta, seguimos o sol da entrada até o jardim."
+          },
+          {
+            "title": "Materiais",
+            "body": "Levamos madeira, pedra e amostras de tinta à obra para vê-las à luz natural."
+          }
+        ]
+      },
+      "zh": {
+        "title": "事务所",
+        "eyebrow": "ATRIUM",
+        "description": "从第一张草图到最后一次安装，建筑师与工匠始终并肩工作。",
+        "body": "依据生活习惯设计住宅与室内空间。",
+        "menu": "事务所",
+        "sections": [
+          {
+            "title": "现场踏勘",
+            "body": "动笔前，我们先观察阳光如何从门口移到花园。"
+          },
+          {
+            "title": "材料样品",
+            "body": "我们将木材、石材和涂料样品带到现场，在自然光下挑选。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "私たち",
+        "eyebrow": "ATRIUM",
+        "description": "最初のスケッチから最後の取り付けまで、建築家と職人が一緒に取り組みます。",
+        "body": "暮らしに寄り添う住まいとインテリアを設計します。",
+        "menu": "私たち",
+        "sections": [
+          {
+            "title": "現地調査",
+            "body": "図面を描く前に、玄関から庭までの日の動きを確かめます。"
+          },
+          {
+            "title": "素材選び",
+            "body": "木や石、塗料のサンプルを現地に運び、自然光の下で見比べます。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "स्टूडियो",
+        "eyebrow": "ATRIUM",
+        "description": "पहले खाके से लेकर आखिरी फिटिंग तक हमारे वास्तुकार और कारीगर साथ काम करते हैं।",
+        "body": "आपकी दिनचर्या के मुताबिक घर और अंदरूनी सज्जा।",
+        "menu": "स्टूडियो",
+        "sections": [
+          {
+            "title": "स्थल का दौरा",
+            "body": "नक्शा बनाने से पहले हम दरवाज़े से बगीचे तक धूप की चाल देखते हैं।"
+          },
+          {
+            "title": "सामग्री के नमूने",
+            "body": "लकड़ी, पत्थर और रंग के नमूने हम वहीं प्राकृतिक रोशनी में परखते हैं।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "المكتب",
+        "eyebrow": "ATRIUM",
+        "description": "يعمل المعماريون والحرفيون معًا من الرسم الأول حتى آخر قطعة أثاث.",
+        "body": "نصمم منازل ومساحات داخلية تناسب حياتك اليومية.",
+        "menu": "المكتب",
+        "sections": [
+          {
+            "title": "زيارة الموقع",
+            "body": "نتتبع حركة الشمس من المدخل إلى الحديقة قبل رسم المخطط."
+          },
+          {
+            "title": "عينات المواد",
+            "body": "نحضر عينات من الخشب والحجر والطلاء لنراها في ضوء الموقع الطبيعي."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "contact",
+      "en": {
+        "title": "Discuss a project",
+        "eyebrow": "Contact",
+        "description": "Tell us where you want to build, how much space you need and when you hope to move in.",
+        "body": "We usually respond within two working days.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Privacy",
+            "body": "Please leave sensitive information out of your message."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Обсудить проект",
+        "eyebrow": "Контакты",
+        "description": "Расскажите, где хотите строить, сколько места нужно и когда планируете переезд.",
+        "body": "Обычно мы отвечаем в течение двух рабочих дней.",
+        "menu": "Контакты",
+        "sections": [
+          {
+            "title": "Конфиденциальность",
+            "body": "Пожалуйста, не указывайте в сообщении конфиденциальные данные."
+          }
+        ]
+      },
+      "de": {
+        "title": "Projekt besprechen",
+        "eyebrow": "Kontakt",
+        "description": "Wo möchten Sie bauen, wie viel Platz brauchen Sie und wann möchten Sie einziehen?",
+        "body": "Wir antworten in der Regel innerhalb von zwei Werktagen.",
+        "menu": "Kontakt",
+        "sections": [
+          {
+            "title": "Datenschutz",
+            "body": "Bitte geben Sie keine vertraulichen Daten in der Nachricht an."
+          }
+        ]
+      },
+      "es": {
+        "title": "Cuéntanos tu proyecto",
+        "eyebrow": "Contacto",
+        "description": "Dinos dónde quieres construir, cuánto espacio necesitas y cuándo te gustaría mudarte.",
+        "body": "Solemos responder en dos días laborables.",
+        "menu": "Contacto",
+        "sections": [
+          {
+            "title": "Privacidad",
+            "body": "No incluyas datos confidenciales en tu mensaje."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Parlons de votre projet",
+        "eyebrow": "Contact",
+        "description": "Où souhaitez-vous construire, quelle surface vous faut-il et quand aimeriez-vous emménager ?",
+        "body": "Nous répondons en général sous deux jours ouvrés.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Confidentialité",
+            "body": "Merci de ne pas inclure de données sensibles dans votre message."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Converse sobre o projeto",
+        "eyebrow": "Contato",
+        "description": "Conte onde quer construir, de quanto espaço precisa e quando pretende se mudar.",
+        "body": "Costumamos responder em até dois dias úteis.",
+        "menu": "Contato",
+        "sections": [
+          {
+            "title": "Privacidade",
+            "body": "Evite incluir dados confidenciais na sua mensagem."
+          }
+        ]
+      },
+      "zh": {
+        "title": "聊聊项目",
+        "eyebrow": "联系我们",
+        "description": "请告诉我们建房地点、所需面积和计划入住的时间。",
+        "body": "我们通常会在两个工作日内回复。",
+        "menu": "联系我们",
+        "sections": [
+          {
+            "title": "隐私",
+            "body": "请勿在留言中提供敏感信息。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "設計のご相談",
+        "eyebrow": "お問い合わせ",
+        "description": "建築予定地、ご希望の広さ、入居時期をお知らせください。",
+        "body": "通常、2営業日以内に返信します。",
+        "menu": "お問い合わせ",
+        "sections": [
+          {
+            "title": "プライバシー",
+            "body": "機密情報は入力しないでください。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "परियोजना पर बात करें",
+        "eyebrow": "संपर्क",
+        "description": "बताएँ कि आप कहाँ घर बनाना चाहते हैं, कितनी जगह चाहिए और कब तक वहाँ रहना चाहते हैं।",
+        "body": "हम आम तौर पर दो कार्यदिवस में जवाब देते हैं।",
+        "menu": "संपर्क",
+        "sections": [
+          {
+            "title": "गोपनीयता",
+            "body": "संदेश में गोपनीय जानकारी न लिखें।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "لنناقش مشروعك",
+        "eyebrow": "تواصل معنا",
+        "description": "أخبرنا أين ترغب في البناء والمساحة التي تحتاج إليها وموعد انتقالك المتوقع.",
+        "body": "نرد عادة خلال يومي عمل.",
+        "menu": "تواصل معنا",
+        "sections": [
+          {
+            "title": "الخصوصية",
+            "body": "يرجى عدم تضمين معلومات حساسة في الرسالة."
+          }
+        ]
+      }
+    }
+  ],
+  "items": [
+    {
+      "slug": "courtyard",
+      "en": {
+        "title": "Courtyard house",
+        "eyebrow": "New build",
+        "description": "A quiet garden behind a brick wall.",
+        "body": "Every room opens onto a single maple. The covered walkway doubles as a dining space in summer.",
+        "price": "164 m²"
+      },
+      "ru": {
+        "title": "Дом с патио",
+        "eyebrow": "Новое строительство",
+        "description": "Тихий сад за кирпичной стеной.",
+        "body": "Из каждой комнаты виден клён. Под крышей галереи летом собираются за обеденным столом.",
+        "price": "164 m²"
+      },
+      "de": {
+        "title": "Hofhaus",
+        "eyebrow": "Neubau",
+        "description": "Ein stiller Garten hinter einer Ziegelmauer.",
+        "body": "Alle Zimmer blicken auf einen Ahorn. Im Sommer wird der überdachte Gang zum Essplatz.",
+        "price": "164 m²"
+      },
+      "es": {
+        "title": "Casa con patio",
+        "eyebrow": "Obra nueva",
+        "description": "Un jardín tranquilo tras un muro de ladrillo.",
+        "body": "Todas las habitaciones dan a un arce. En verano se come en la galería cubierta.",
+        "price": "164 m²"
+      },
+      "fr": {
+        "title": "Maison à patio",
+        "eyebrow": "Construction",
+        "description": "Un jardin paisible derrière un mur de briques.",
+        "body": "Toutes les pièces donnent sur un érable. En été, on déjeune sous la galerie.",
+        "price": "164 m²"
+      },
+      "pt": {
+        "title": "Casa com pátio",
+        "eyebrow": "Construção",
+        "description": "Um jardim tranquilo atrás de um muro de tijolos.",
+        "body": "Todos os cômodos dão para um bordo. No verão, a galeria coberta vira sala de jantar.",
+        "price": "164 m²"
+      },
+      "zh": {
+        "title": "庭院住宅",
+        "eyebrow": "新建",
+        "description": "砖墙后的静谧花园。",
+        "body": "每个房间都能望见同一棵枫树。夏天，带顶的回廊成了餐厅。",
+        "price": "164 m²"
+      },
+      "ja": {
+        "title": "中庭の家",
+        "eyebrow": "新築",
+        "description": "れんが塀の奥の静かな庭。",
+        "body": "どの部屋からも一本のカエデが見えます。夏には屋根付きの回廊が食卓の場になります。",
+        "price": "164 m²"
+      },
+      "hi": {
+        "title": "आँगन वाला घर",
+        "eyebrow": "नया निर्माण",
+        "description": "ईंट की दीवार के पीछे शांत बगीचा।",
+        "body": "हर कमरे से एक ही मेपल का पेड़ दिखता है। गर्मियों में परिवार ढके बरामदे में खाना खाता है।",
+        "price": "164 m²"
+      },
+      "ar": {
+        "title": "منزل بفناء",
+        "eyebrow": "بناء جديد",
+        "description": "حديقة هادئة خلف جدار من الطوب.",
+        "body": "تطل كل غرفة على شجرة قيقب واحدة. وفي الصيف يتحول الرواق المسقوف إلى مكان لتناول الطعام.",
+        "price": "164 m²"
+      }
+    },
+    {
+      "slug": "coast",
+      "en": {
+        "title": "Coastal retreat",
+        "eyebrow": "Holiday home",
+        "description": "Two low roofs follow the dunes.",
+        "body": "The bedrooms face east. A sheltered terrace keeps the sunset in view even on windy days.",
+        "price": "98 m²"
+      },
+      "ru": {
+        "title": "Дом у моря",
+        "eyebrow": "Дом для отдыха",
+        "description": "Две невысокие крыши повторяют линии дюн.",
+        "body": "Окна спален выходят на восток. С защищённой террасы можно наблюдать закат даже в ветреные дни.",
+        "price": "98 m²"
+      },
+      "de": {
+        "title": "Haus am Meer",
+        "eyebrow": "Ferienhaus",
+        "description": "Zwei niedrige Dächer folgen den Dünen.",
+        "body": "Die Schlafzimmer zeigen nach Osten. Selbst bei Wind sieht man den Sonnenuntergang von der geschützten Terrasse.",
+        "price": "98 m²"
+      },
+      "es": {
+        "title": "Refugio costero",
+        "eyebrow": "Casa de vacaciones",
+        "description": "Dos tejados bajos siguen las dunas.",
+        "body": "Los dormitorios miran al este. Desde la terraza protegida se ve la puesta de sol incluso en días de viento.",
+        "price": "98 m²"
+      },
+      "fr": {
+        "title": "Refuge côtier",
+        "eyebrow": "Maison de vacances",
+        "description": "Deux toits bas épousent les dunes.",
+        "body": "Les chambres donnent à l’est. La terrasse abritée permet d’admirer le coucher du soleil même par grand vent.",
+        "price": "98 m²"
+      },
+      "pt": {
+        "title": "Refúgio à beira-mar",
+        "eyebrow": "Casa de férias",
+        "description": "Dois telhados baixos acompanham as dunas.",
+        "body": "Os quartos ficam a leste. Do terraço protegido se vê o pôr do sol mesmo em dias de vento.",
+        "price": "98 m²"
+      },
+      "zh": {
+        "title": "海滨小屋",
+        "eyebrow": "度假住宅",
+        "description": "两座低矮的屋顶顺着沙丘起伏。",
+        "body": "卧室朝东。即使刮风，也可以在避风的露台上欣赏日落。",
+        "price": "98 m²"
+      },
+      "ja": {
+        "title": "海辺の隠れ家",
+        "eyebrow": "別荘",
+        "description": "砂丘に沿う二つの低い屋根。",
+        "body": "寝室は東向き。風をよけるテラスからは、風の強い日も夕日を楽しめます。",
+        "price": "98 m²"
+      },
+      "hi": {
+        "title": "समंदर किनारे घर",
+        "eyebrow": "अवकाश गृह",
+        "description": "दो नीची छतें रेत के टीलों के साथ ढलती हैं।",
+        "body": "शयनकक्ष पूरब की ओर हैं। छत पर बनी ओट से तेज़ हवा में भी सूर्यास्त देख सकते हैं।",
+        "price": "98 m²"
+      },
+      "ar": {
+        "title": "ملاذ ساحلي",
+        "eyebrow": "منزل للعطلات",
+        "description": "سقفان منخفضان يتبعان شكل الكثبان.",
+        "body": "تتجه غرف النوم شرقًا. ومن الشرفة المحمية يمكن مشاهدة الغروب حتى في الأيام العاصفة.",
+        "price": "98 m²"
+      }
+    },
+    {
+      "slug": "studio",
+      "en": {
+        "title": "Studio renovation",
+        "eyebrow": "Interiors",
+        "description": "An old print shop becomes a place to draw.",
+        "body": "We kept the iron columns and lined the north wall with desks. Sliding shelves divide the workshop for classes.",
+        "price": "72 m²"
+      },
+      "ru": {
+        "title": "Мастерская в типографии",
+        "eyebrow": "Интерьеры",
+        "description": "На месте печатных станков теперь рисуют.",
+        "body": "Мы сохранили чугунные колонны и поставили столы вдоль северной стены. Передвижные стеллажи делят мастерскую на классы.",
+        "price": "72 m²"
+      },
+      "de": {
+        "title": "Atelierumbau",
+        "eyebrow": "Innenausbau",
+        "description": "In einer alten Druckerei wird heute gezeichnet.",
+        "body": "Wir erhielten die Eisensäulen und stellten Tische an die Nordwand. Schieberegale trennen die Kurse voneinander.",
+        "price": "72 m²"
+      },
+      "es": {
+        "title": "Reforma del estudio",
+        "eyebrow": "Interiores",
+        "description": "Una antigua imprenta se convierte en taller de dibujo.",
+        "body": "Conservamos las columnas de hierro y pusimos mesas junto a la pared norte. Las estanterías móviles separan las clases.",
+        "price": "72 m²"
+      },
+      "fr": {
+        "title": "Rénovation de l’atelier",
+        "eyebrow": "Intérieurs",
+        "description": "On dessine désormais dans une ancienne imprimerie.",
+        "body": "Nous avons gardé les colonnes en fer et placé les tables le long du mur nord. Des étagères mobiles séparent les cours.",
+        "price": "72 m²"
+      },
+      "pt": {
+        "title": "Reforma do ateliê",
+        "eyebrow": "Interiores",
+        "description": "Uma antiga gráfica vira um espaço de desenho.",
+        "body": "Mantivemos as colunas de ferro e colocamos mesas junto à parede norte. Estantes móveis dividem as turmas.",
+        "price": "72 m²"
+      },
+      "zh": {
+        "title": "工作室改造",
+        "eyebrow": "室内",
+        "description": "旧印刷厂变成了画室。",
+        "body": "我们保留了铁柱，沿北墙布置画桌。移动书架能将工作室隔成几间教室。",
+        "price": "72 m²"
+      },
+      "ja": {
+        "title": "アトリエの改修",
+        "eyebrow": "内装",
+        "description": "古い印刷所を絵を描く場に。",
+        "body": "鉄の柱を残し、北の壁に沿って机を並べました。可動棚で教室を仕切れます。",
+        "price": "72 m²"
+      },
+      "hi": {
+        "title": "स्टूडियो का नवीनीकरण",
+        "eyebrow": "आंतरिक सज्जा",
+        "description": "पुराना छापाखाना अब चित्रकारी की जगह है।",
+        "body": "हमने लोहे के खंभे रखे और उत्तर की दीवार पर मेज़ें लगाईं। चलती अलमारियाँ कक्षाओं को अलग करती हैं।",
+        "price": "72 m²"
+      },
+      "ar": {
+        "title": "تجديد المرسم",
+        "eyebrow": "تصميم داخلي",
+        "description": "مطبعة قديمة تصبح مساحة للرسم.",
+        "body": "أبقينا الأعمدة الحديدية وصففنا الطاولات بمحاذاة الجدار الشمالي. وتقسم الرفوف المتحركة المرسم إلى فصول.",
+        "price": "72 m²"
+      }
+    }
+  ],
+  "form": {
+    "slug": "agency-inquiry",
+    "title": {
+      "en": "Discuss a project",
+      "ru": "Обсудить проект",
+      "de": "Projekt besprechen",
+      "es": "Cuéntanos tu proyecto",
+      "fr": "Parlons de votre projet",
+      "pt": "Converse sobre o projeto",
+      "zh": "聊聊项目",
+      "ja": "設計のご相談",
+      "hi": "परियोजना पर बात करें",
+      "ar": "لنناقش مشروعك"
+    },
+    "submit_label": {
+      "en": "Send",
+      "ru": "Отправить",
+      "de": "Senden",
+      "es": "Enviar",
+      "fr": "Envoyer",
+      "pt": "Enviar",
+      "zh": "发送",
+      "ja": "送信",
+      "hi": "भेजें",
+      "ar": "إرسال"
+    },
+    "published": true,
+    "fields": [
+      {
+        "key": "name",
+        "type": "text",
+        "required": true,
+        "label": {
+          "en": "Name",
+          "ru": "Имя",
+          "de": "Name",
+          "es": "Nombre",
+          "fr": "Nom",
+          "pt": "Nome",
+          "zh": "姓名",
+          "ja": "お名前",
+          "hi": "नाम",
+          "ar": "الاسم"
+        }
+      },
+      {
+        "key": "email",
+        "type": "email",
+        "required": true,
+        "label": {
+          "en": "Email",
+          "ru": "Электронная почта",
+          "de": "E-Mail",
+          "es": "Correo electrónico",
+          "fr": "Adresse e-mail",
+          "pt": "E-mail",
+          "zh": "电子邮箱",
+          "ja": "メールアドレス",
+          "hi": "ईमेल",
+          "ar": "البريد الإلكتروني"
+        }
+      },
+      {
+        "key": "subject",
+        "type": "text",
+        "required": false,
+        "label": {
+          "en": "Subject",
+          "ru": "Тема",
+          "de": "Betreff",
+          "es": "Asunto",
+          "fr": "Objet",
+          "pt": "Assunto",
+          "zh": "主题",
+          "ja": "件名",
+          "hi": "विषय",
+          "ar": "الموضوع"
+        }
+      },
+      {
+        "key": "message",
+        "type": "textarea",
+        "required": true,
+        "label": {
+          "en": "Message",
+          "ru": "Сообщение",
+          "de": "Nachricht",
+          "es": "Mensaje",
+          "fr": "Message",
+          "pt": "Mensagem",
+          "zh": "留言",
+          "ja": "メッセージ",
+          "hi": "संदेश",
+          "ar": "الرسالة"
+        }
+      }
+    ]
+  }
+}

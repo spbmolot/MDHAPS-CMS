@@ -124,7 +124,7 @@ export default function Canvas({
     if (preview && hidden) return null;
     return (
       <div
-        key={id + '-' + block.type}
+        key={typeof block._block_id === 'string' ? block._block_id : id + '-' + block.type}
         className={styles.row}
         style={preview && !device ? { display: 'contents' } : undefined}
         data-visual-index={id}

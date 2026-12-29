@@ -16,6 +16,7 @@ import { useI18n } from '@/lib/i18n';
 import { btnSecondary, cardClass } from '@/components/ui';
 import { labels } from '@/components/site-audit/labels';
 import { useReport } from '@/components/site-audit/report';
+import { DeletionDetails } from '@/components/site-audit/deletion';
 import {
   edit,
   Find,
@@ -122,12 +123,16 @@ const PAGE_SIZE = 20;
 
 function Graph({
   result,
+  formsPage,
+  setForms,
   incomingPage,
   outgoingPage,
   setIncoming,
   setOutgoing,
 }: {
   result: Impact;
+  formsPage: number;
+  setForms: (page: number) => void;
   incomingPage: number;
   outgoingPage: number;
   setIncoming: Pager['change'];
@@ -165,6 +170,17 @@ function Graph({
             {t('common.edit')} <ArrowUpRight size={15} />
           </Link>
         </div>
+        {result.deletion && (
+          <>
+            <DeletionDetails effects={result.deletion} locale={locale} />
+            <Pages
+              total={result.deletion.forms_total}
+              page={formsPage}
+              change={setForms}
+              limit={PAGE_SIZE}
+            />
+          </>
+        )}
         <div className="grid grid-cols-3 divide-x rtl:divide-x-reverse divide-border border-t border-border">
           {[
             [l.direct, directCount],
@@ -266,10 +282,12 @@ function Explorer() {
     revision
   );
   const active = id || catalog.result?.items[0]?.id;
-  const [position, setPosition] = useState({ id: '', incoming: 1, outgoing: 1 });
-  const pages = active === position.id ? position : { id: active || '', incoming: 1, outgoing: 1 };
+  const [position, setPosition] = useState({ id: '', incoming: 1, outgoing: 1, forms: 1 });
+  const pages =
+    active === position.id ? position : { id: active || '', incoming: 1, outgoing: 1, forms: 1 };
   const params = new URLSearchParams({
     limit: String(PAGE_SIZE),
+    forms_page: String(pages.forms),
     incoming_page: String(pages.incoming),
     outgoing_page: String(pages.outgoing),
   });
@@ -324,6 +342,8 @@ function Explorer() {
         {graph.result ? (
           <Graph
             result={graph.result}
+            formsPage={pages.forms}
+            setForms={(forms) => setPosition({ ...pages, forms })}
             incomingPage={pages.incoming}
             outgoingPage={pages.outgoing}
             setIncoming={(incoming) => setPosition({ ...pages, incoming })}

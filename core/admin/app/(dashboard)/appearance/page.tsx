@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
-import { useT } from '@/lib/i18n';
+import { useI18n } from '@/lib/i18n';
+import { extensionIncompatible } from '@/lib/extensionCompatibility';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { apiFetch } from '@/lib/api';
 import {
@@ -46,7 +47,7 @@ interface ThemeSettings {
  * here that only pretends to save.
  */
 export default function AppearancePage() {
-  const t = useT();
+  const { locale, t } = useI18n();
   const [themes, setThemes] = useState<ThemeInfo[]>([]);
   const [, setSettings] = useState<ThemeSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,8 +105,12 @@ export default function AppearancePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name }),
       });
-      if (!response.ok)
-        throw new Error((await parseApiErrorResponse(response, `HTTP ${response.status}`)).message);
+      if (!response.ok) {
+        const issue = await parseApiErrorResponse(response, `HTTP ${response.status}`);
+        throw new Error(
+          issue.code === 'extension_incompatible' ? extensionIncompatible[locale] : issue.message
+        );
+      }
       const data = await response.json();
       setThemes(data.themes || []);
       flash(t('appearance.activated'));

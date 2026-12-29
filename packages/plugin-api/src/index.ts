@@ -196,6 +196,17 @@ export interface PluginManifest {
   description?: string;
   author?: string;
   homepage?: string;
+  /** Optional stable x.y.z ranges and features checked before executing a plugin. */
+  requires?: {
+    cms?: string;
+    api?: string;
+    pluginApi?: string;
+    capabilities?: Array<'hooks' | 'routes' | 'adminActions' | 'contentTypes' | 'fields' | 'python' | 'settings'>;
+    /** @deprecated Use cms. */
+    mdhaps?: string;
+  };
+  /** @deprecated Use requires.cms. */
+  mdhapsVersion?: string;
   /** Node is the default. Python handlers run in the configured Python interpreter. */
   runtime?: 'node' | 'python';
   /** Entry module relative to the plugin folder (index.js or index.py) */

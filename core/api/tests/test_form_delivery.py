@@ -1,6 +1,7 @@
 """Lead delivery tests. All external transports are replaced before calling them."""
 
 import asyncio
+import hmac
 import json
 import smtplib
 from datetime import timedelta
@@ -31,6 +32,7 @@ def configured(monkeypatch):
             "form_smtp_password": SecretStr("test-pass"),
             "form_crm_url": SecretStr("https://crm.example.org/lead?key=private"),
             "form_crm_token": SecretStr("crm-secret"),
+            "form_crm_idempotent": True,  # This fixture simulates a verified receiver.
             "form_telegram_bot_token": SecretStr("12345:telegram-secret"),
             "form_telegram_chat_id": "-1000987",
             "form_admin_url": "https://agency.example.org/admin/",
@@ -255,7 +257,7 @@ async def test_retry_keeps_lease_and_does_not_reveal_remote_errors(
     send.side_effect = None
     await delivery.run_pending(configured)
     (job,) = await _jobs()
-    assert job.status == "sent" and job.attempts == 1
+    assert job.status == "sent" and job.attempts == delivery.MAX_ATTEMPTS + 1
     assert {entry.args[1]["id"] for entry in send.await_args_list} == {key}
 
 
@@ -315,3 +317,263 @@ async def test_cancellation_beats_in_flight_results(api, configured, monkeypatch
     await delivery._finish(claimed, None)
     (current,) = await _jobs()
     assert current.status == "failed" and current.error == "spam"
+
+
+def test_v2_serializes_only_approved_visible_values_and_promised_terms(configured):
+    lead = Lead(
+        id="item",
+        created_at=utc_now(),
+        consent_at=utc_now(),
+        locale="ja",
+        form_id="consultation",
+        form_slug="consultation",
+        form_version=4,
+        values={
+            "name": "山田",
+            "service": "house",
+            "expert": "vera",
+            "file": "secret.pdf",
+            "hidden": "private",
+        },
+        fields=[
+            {"key": "name", "type": "text"},
+            {"key": "file", "type": "file"},
+            {
+                "key": "service",
+                "type": "service",
+                "offer": {
+                    "title": "家",
+                    "duration": "12 週間",
+                    "version": 3,
+                    "translation_version": None,
+                    "content_id": "item-1",
+                    "slug": "house",
+                    "minimum_weeks": 12,
+                    "token": "private",
+                    "previous": {"title": "Private option"},
+                    "internal": "private",
+                },
+            },
+            {
+                "key": "expert",
+                "type": "specialist",
+                "offer": {"slug": "vera", "title": "ヴェラ", "duration": ""},
+            },
+        ],
+    )
+    configured.form_crm_event_version = "v2"
+    configured.form_crm_fields = []
+    empty = delivery._payload(lead, configured)
+    assert empty["values"] == empty["offers"] == {}
+    configured.form_crm_fields = ["file", "service", "hidden"]
+    event = delivery._payload(lead, configured)
+    assert event["values"] == {"service": "house"}
+    assert event["offers"] == {
+        "service": {
+            "title": "家",
+            "duration": "12 週間",
+            "version": 3,
+            "translation_version": None,
+            "content_id": "item-1",
+            "slug": "house",
+            "minimum_weeks": 12,
+        }
+    }
+    configured.form_crm_fields = ["expert"]
+    specialist = delivery._payload(lead, configured)
+    assert specialist["values"] == {"expert": "vera"}
+    assert specialist["offers"] == {"expert": {"slug": "vera", "title": "ヴェラ", "duration": ""}}
+    legacy = delivery._payload(lead)
+    assert legacy["event"] == "lead.created" and "version" not in legacy and "offers" not in legacy
+    assert "file" not in legacy["values"]
+
+
+async def test_unverified_expired_lease_requires_review_and_stale_decisions_are_ignored(
+    api, configured, monkeypatch
+):
+    configured.form_crm_idempotent = False
+    key = await _seed()
+    (job,) = await _jobs()
+    now = utc_now() + timedelta(seconds=1)
+    monkeypatch.setattr(delivery, "utc_now", lambda: now)
+    send = AsyncMock(side_effect=OSError("connection lost"))
+    monkeypatch.setattr(channels, "send", send)
+    first, _ = await delivery._claim(job.id, configured)
+    now += delivery.LEASE
+    await delivery.run_pending(configured)
+    (waiting,) = await _jobs()
+    assert waiting.status == "reconcile" and waiting.attempts == 1
+    send.assert_not_called()
+    async with get_session_context() as session:
+        assert await delivery.retry(session, key) == 0
+        assert not await delivery.reconcile(session, key, "received", 0)
+        assert await delivery.reconcile(session, key, "resend", 1)
+        assert not await delivery.reconcile(session, key, "resend", 1)
+        await session.commit()
+    await delivery.run_pending(configured)
+    await delivery._finish(first, None)
+    (second,) = await _jobs()
+    assert second.status == "reconcile" and second.attempts == 2
+    assert send.await_count == 1
+    async with get_session_context() as session:
+        assert not await delivery.reconcile(session, key, "received", 1)
+        assert await delivery.reconcile(session, key, "received", 2)
+        await session.commit()
+    await delivery.run_pending(configured)
+    assert send.await_count == 1 and (await _jobs())[0].status == "sent"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"form_crm_url": SecretStr("https://new.example.org/lead")},
+        {"form_crm_token": SecretStr("different-tenant")},
+        {"form_crm_event_version": "v1"},
+        {"form_crm_fields": ["name", "email"]},
+        {"form_crm_idempotent": False},
+    ],
+)
+async def test_retry_is_bound_to_the_original_recipient_and_contract(
+    api, configured, monkeypatch, change
+):
+    configured.form_crm_event_version = "v2"
+    configured.form_crm_fields = ["name"]
+    key = await _seed()
+    now = utc_now() + timedelta(seconds=1)
+    monkeypatch.setattr(delivery, "utc_now", lambda: now)
+    send = AsyncMock(side_effect=OSError("timeout"))
+    monkeypatch.setattr(channels, "send", send)
+    await delivery.run_pending(configured)
+    now += timedelta(minutes=1)
+    changed = configured.model_copy(update=change)
+    monkeypatch.setattr(delivery, "get_settings", lambda: changed)
+    await delivery.run_pending(changed)
+    assert send.await_count == 1
+    (job,) = await _jobs()
+    assert job.status == "reconcile" and job.error == "destination_changed"
+    async with get_session_context() as session:
+        assert await delivery.retry(session, key) == 0
+        assert not await delivery.reconcile(session, key, "resend", 1)
+        monkeypatch.setattr(delivery, "get_settings", lambda: configured)
+        assert await delivery.reconcile(session, key, "resend", 1)
+        await session.commit()
+    send.side_effect = None
+    await delivery.run_pending(configured)
+    assert send.await_count == 2
+    assert send.await_args_list[0].args[1] == send.await_args_list[1].args[1]
+
+
+@pytest.mark.parametrize(("attempts", "failed"), [(0, False), (1, False), (1, True)])
+async def test_upgrade_legacy_queue_keeps_v1_body_and_checks_interrupted_attempts(
+    api, configured, monkeypatch, attempts, failed
+):
+    key = await _seed()
+    send = AsyncMock()
+    monkeypatch.setattr(channels, "send", send)
+    legacy = hmac.digest(
+        configured.secret_key.encode(),
+        json.dumps(["crm", configured.form_crm_url.get_secret_value()]).encode(),
+        "sha256",
+    ).hex()
+    async with get_session_context() as session:
+        job = await session.scalar(select(FormDelivery).filter_by(lead_id=key))
+        job.destination = legacy
+        job.attempts = attempts
+        if failed:
+            job.status = "failed"
+            await session.flush()
+            assert await delivery.retry(session, key) == 0
+        await session.commit()
+    await delivery.run_pending(configured)
+    (job,) = await _jobs()
+    if attempts:
+        send.assert_not_called()
+        assert job.status == "reconcile"
+        async with get_session_context() as session:
+            assert await delivery.reconcile(session, key, "resend", 1)
+            await session.commit()
+        await delivery.run_pending(configured)
+        (job,) = await _jobs()
+        assert job.attempts == 2
+    assert job.status == "sent"
+    body = send.await_args.args[1]
+    assert "offers" not in body and "version" not in body
+    assert body["values"] == {"name": "山田"}
+
+
+@pytest.mark.parametrize("offline", [True, False])
+async def test_v2_pending_job_cannot_be_widened_even_before_the_first_send(
+    api, configured, monkeypatch, offline
+):
+    configured.form_crm_event_version = "v2"
+    configured.form_crm_fields = []
+    url = configured.form_crm_url
+    if offline:
+        configured.form_crm_url = None
+    key = await _seed()
+    configured.form_crm_url = url
+    configured.form_crm_event_version = "v1"
+    send = AsyncMock()
+    monkeypatch.setattr(channels, "send", send)
+    await delivery.run_pending(configured)
+    send.assert_not_called()
+    async with get_session_context() as session:
+        assert await delivery.retry(session, key) == 0
+        configured.form_crm_event_version = "v2"
+        configured.form_crm_fields = ["name"]
+        assert await delivery.retry(session, key) == 0
+        configured.form_crm_fields = []
+        assert await delivery.retry(session, key) == 1
+        await session.commit()
+    await delivery.run_pending(configured)
+    assert send.await_count == 1 and send.await_args.args[1]["values"] == {}
+
+
+async def test_crm_review_does_not_block_retries_of_other_channels(api, configured, monkeypatch):
+    configured.form_crm_event_version = "v2"
+    configured.form_crm_fields = []
+    configured.form_crm_idempotent = False
+    key = await _seed(["email", "telegram", "crm"])
+    send = AsyncMock(side_effect=OSError("network failure"))
+    monkeypatch.setattr(channels, "send", send)
+    now = utc_now() + timedelta(seconds=1)
+    monkeypatch.setattr(delivery, "utc_now", lambda: now)
+    await delivery.run_pending(configured)
+    now += timedelta(minutes=2)
+    send.side_effect = None
+    await delivery.run_pending(configured)
+    assert [(job.channel, job.attempts, job.status) for job in await _jobs()] == [
+        ("crm", 1, "reconcile"),
+        ("email", 2, "sent"),
+        ("telegram", 2, "sent"),
+    ]
+    assert send.await_count == 5
+    for call in send.await_args_list:
+        channel, body, _ = call.args
+        assert body["id"] == key
+        if channel == "crm":
+            assert body["version"] == 2 and body["values"] == {}
+        else:
+            assert "version" not in body and "offers" not in body
+            assert body["values"] == {"name": "山田"}
+
+
+async def test_spam_during_unverified_attempt_never_authorizes_a_retry(api, configured):
+    configured.form_crm_idempotent = False
+    key = await _seed()
+    (job,) = await _jobs()
+    attempt, _ = await delivery._claim(job.id, configured)
+    async with get_session_context() as session:
+        lead = await session.get(Lead, key)
+        lead.status = "spam"
+        await delivery.cancel(session, key)
+        await session.commit()
+    await delivery._finish(attempt, None)
+    async with get_session_context() as session:
+        assert not await delivery.reconcile(session, key, "resend", 1)
+        assert not await delivery.reconcile(session, key, "received", 1)
+        lead = await session.get(Lead, key)
+        lead.status = "new"
+        await session.flush()
+        assert await delivery.retry(session, key) == 0
+        assert await delivery.reconcile(session, key, "received", 1)

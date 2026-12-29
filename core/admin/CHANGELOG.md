@@ -1,5 +1,43 @@
 # @mdhaps/admin
 
+## 1.9.0
+
+- Verify concurrent editorial work, publishing and recovery on isolated multilingual sites.
+
+## 1.8.0
+
+- Check extension requirements against the current CMS before enabling themes or plugins.
+
+## 1.7.0
+
+- Require independent approval when enabled, follow a discussion when its block moves and compare current and draft pages at different screen widths.
+- Find related content by title and review affected content, translations and forms before deleting a record.
+
+## 1.6.0
+
+- Show the agreed terms and the lead identifier in the inbox. Reconcile ambiguous CRM deliveries before authorizing a resend.
+- Review form activity by locale and version and follow links from the weekly report.
+
+## 1.5.0
+
+- Check site capabilities, public readiness and restore results in Fleet.
+- Roll out a CMS release to up to ten sites in order. Confirm each wave, verify restarts and reconcile new submissions before retrying an interrupted update.
+
+## 1.4.0
+
+- Inventory a verified WordPress site and import posts and pages in resumable batches of up to 50. Imported items remain drafts.
+- Review changes on both sites, image results and unresolved routes. Download the owner report and redirect table before launch.
+- Apply database revision 030. Rolling it back removes batch checkpoints and reports. Back up first.
+
+## 1.3.2
+
+### Patch Changes
+
+- Preserve section identity when translating, moving, duplicating and restoring blocks.
+  Preview ambiguous legacy links and confirm their source in the translation editor.
+- Apply revision 029 and update the API, admin and active theme together.
+  Inspect older pages with `python -m scripts.block_identity` before opting into changes.
+
 ## 1.3.1
 
 ### Patch Changes

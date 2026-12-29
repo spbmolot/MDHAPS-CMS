@@ -7,7 +7,6 @@ import {
   ArrowLeft,
   Check,
   Clock,
-  Eye,
   History,
   Inbox as InboxIcon,
   NotebookPen,
@@ -23,6 +22,7 @@ import TranslationAlert from '@/components/translation-center/TranslationAlert';
 import { announceTranslationChange } from '@/lib/translationUpdates';
 import { staleTranslation, type Draft, type Localized } from '@/lib/editorialDraft';
 import { useEditorialRecovery } from '@/lib/useEditorialRecovery';
+import { sameSourceField } from '@/lib/blockIdentity';
 import {
   badgeAccent,
   badgeMuted,
@@ -39,12 +39,13 @@ import {
   pageTitleClass,
 } from '@/components/ui';
 import { useAccess } from '@/lib/access';
+import { approvalCopy } from '@/lib/approvalCopy';
 import { apiFetch } from '@/lib/api';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { useContentType } from '@/lib/contentTypes';
 import { translatableTypes } from '@/lib/fieldValues';
 import { useT, useI18n } from '@/lib/i18n';
-import { buildPreviewUrl } from '@/lib/preview';
+import { EditionPreview } from '@/components/EditionPreview';
 
 type State =
   | 'editing'
@@ -62,6 +63,7 @@ type Summary = {
   state: State;
   author: string;
   assignee: string | null;
+  reviewer: string | null;
   publish_at: string | null;
   note: string | null;
   published_version: number | null;
@@ -77,9 +79,21 @@ type Workspace = {
   latest: Summary | null;
   revision: Revision | null;
   live: Draft;
+  live_published: boolean;
   base_version: number;
   can_edit: boolean;
-  languages: Record<string, Localized & { name: string; source_version: number | null }>;
+  require_independent_review?: boolean;
+  can_approve?: boolean;
+  review_valid?: boolean;
+  languages: Record<
+    string,
+    Localized & {
+      name: string;
+      source_version: number | null;
+      published: boolean;
+      meta: Draft['meta'];
+    }
+  >;
   history: Pick<Summary, 'id' | 'number' | 'state'>[];
   people: { id: string; name: string }[];
 };
@@ -170,7 +184,7 @@ function Inbox() {
 function sourceText(value: unknown) {
   return typeof value === 'string'
     ? value.replace(/<[^>]+>/g, ' ')
-    : (JSON.stringify(value, null, 2) ?? '—');
+    : (JSON.stringify(value, (key, item) => (key === '_block_id' ? undefined : item), 2) ?? '—');
 }
 
 function Work({ kind, slug }: { kind: string; slug: string }) {
@@ -312,33 +326,29 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     return () => clearTimeout(timer);
   }, [draft, dirty, busy, error, allowed, review]);
 
-  async function preview() {
-    if (!row) return;
-    try {
-      const response = await apiFetch(path + '/' + row.id + '/preview', { method: 'POST' });
-      if (!response.ok) throw Error();
-      const url = buildPreviewUrl(kind, slug, (await response.json()).preview_token, lang);
-      if (!url) throw Error();
-      window.open(url, '_blank', 'noopener,noreferrer');
-    } catch {
-      setError(t('content.previewError'));
-    }
-  }
-
   if (!view || !schema || !source)
     return <div className={error ? alertError : ''}>{error || t('common.loading')}</div>;
   const cannot = busy || dirty;
   const canSubmit = view.can_edit || row?.author === account.id;
+  const independent = view.require_independent_review;
+  const copy = approvalCopy[locale];
+  const blocked = !!(independent && !view.can_approve);
+  const invalidReview = !!(independent && view.review_valid === false);
+  function guidance() {
+    if (invalidReview) return copy.expired;
+    if (row && !view?.people.length) return copy.missing;
+    if (state === 'review') return blocked ? copy.pending : copy.check;
+    if (state === 'approved' || state === 'scheduled') {
+      const reviewer = view?.people.find((person) => person.id === row?.reviewer);
+      return [t('editorial.approved'), reviewer?.name].filter(Boolean).join(' · ');
+    }
+    return copy.guide;
+  }
   const canRelease =
     editor && (!Object.keys(row?.translations || {}).length || can('translations:publish'));
   const compare = translated?.source;
-  const comparable = (value: unknown) =>
-    JSON.stringify(value, function (key, field) {
-      return key === '_design' && typeof this?.type === 'string' ? undefined : field;
-    });
   const differs = (a: Draft['fields'], b: Draft['fields'], key: string) =>
-    !schema.fields.some((f) => f.name === key && f.shared) &&
-    comparable(a[key]) !== comparable(b[key]);
+    !schema.fields.some((f) => f.name === key && f.shared) && !sameSourceField(key, a[key], b[key]);
   const changed = compare
     ? Array.from(new Set([...Object.keys(compare), ...Object.keys(source.fields)])).filter((n) =>
         differs(compare, source.fields, n)
@@ -461,6 +471,7 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
                   fields={lang ? editingFields : schema.fields}
                   values={draft.fields}
                   translation={!!lang}
+                  original={lang ? source.fields : undefined}
                   onChange={(name, value) =>
                     allowed && edit({ ...draft, fields: { ...draft.fields, [name]: value } })
                   }
@@ -493,11 +504,23 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
             {row && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong>#{row.number}</strong>
-                {can('content:preview') && ['post', 'page'].includes(kind) && (
-                  <button className={btnSecondary} disabled={cannot} onClick={preview}>
-                    <Eye size={15} />
-                    {t('content.preview')}
-                  </button>
+                {can('content:preview') && (
+                  <EditionPreview
+                    key={[row.id, row.lock, lang].join('-')}
+                    kind={kind}
+                    slug={slug}
+                    language={lang}
+                    endpoint={path + '/' + row.id + '/preview'}
+                    disabled={cannot}
+                    published={view.live_published}
+                    live={view.live}
+                    draft={row}
+                    currentTranslation={
+                      view.languages[lang]?.published ? view.languages[lang] : undefined
+                    }
+                    draftTranslation={row.translations[lang]}
+                    fields={schema.fields}
+                  />
                 )}
               </div>
             )}
@@ -505,6 +528,15 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
               <p className={alertWarning}>
                 {t('editorial.stale')} · {waiting.join(', ')}
               </p>
+            )}
+            {independent && !history && (
+              <div
+                className="space-y-1 rounded-lg bg-primary/5 p-3 text-sm"
+                data-testid="editorial-independent-review"
+              >
+                <strong>{copy.name}</strong>
+                <p>{guidance()}</p>
+              </div>
             )}
             {row?.note && (
               <blockquote className="whitespace-pre-wrap border-s-2 border-primary ps-3 text-sm">
@@ -555,7 +587,12 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
                             onChange={(e) => setNote(e.target.value)}
                           />
                         </label>
-                        <button className={btnPrimary} onClick={() => run('approve', { note })}>
+                        <button
+                          className={btnPrimary}
+                          data-testid="editorial-approve"
+                          disabled={blocked}
+                          onClick={() => run('approve', { note })}
+                        >
                           {t('editorial.approve')}
                         </button>
                         <button
@@ -566,9 +603,13 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
                         </button>
                       </>
                     )}
-                  {row.state === 'approved' && canRelease && (
+                  {row.state === 'approved' && canRelease && !invalidReview && (
                     <>
-                      <button className={btnPrimary} onClick={() => run('publish')}>
+                      <button
+                        className={btnPrimary}
+                        data-testid="editorial-publish"
+                        onClick={() => run('publish')}
+                      >
                         {t('content.publish')}
                       </button>
                       <input

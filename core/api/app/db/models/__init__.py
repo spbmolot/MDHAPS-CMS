@@ -10,7 +10,7 @@ from app.db.models.content_transfer import ContentSandbox, ImportedSource, Sandb
 from app.db.models.content_type import ContentType
 from app.db.models.content_version import ContentVersion
 from app.db.models.editor_tools import Discussion, DiscussionReply
-from app.db.models.editorial import EditorialRevision
+from app.db.models.editorial import EditorialPolicy, EditorialRevision
 from app.db.models.media_library import MediaCollectionItem, MediaFingerprint, MediaGroup
 from app.db.models.plugin import Plugin
 from app.db.models.section import Section
@@ -18,8 +18,12 @@ from app.db.models.sync_job import SyncJob
 from app.db.models.translation import ContentTranslation, Locale
 from app.db.models.webhook import Webhook, WebhookDelivery
 from app.db.models.weekly_report import WeeklyReport
+from app.db.models.wp_jobs import WordPressBatch, WordPressJob, WordPressRecord
 
 __all__ = [
+    "WordPressBatch",
+    "WordPressJob",
+    "WordPressRecord",
     "APIKey",
     "CatalogChange",
     "Form",
@@ -42,6 +46,7 @@ __all__ = [
     "ContentVersion",
     "Discussion",
     "DiscussionReply",
+    "EditorialPolicy",
     "EditorialRevision",
     "Plugin",
     "ContentTranslation",

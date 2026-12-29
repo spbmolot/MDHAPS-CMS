@@ -1,6 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { linkedDraft } from './blockIdentity';
+import type { FieldDefinition } from './contentTypes';
 import {
   draftBase,
   pendingDraft,
@@ -16,7 +18,7 @@ import {
 export function useEditorialRecovery(
   key: string,
   view: DraftView | undefined,
-  translatable: readonly { name: string }[],
+  translatable: FieldDefinition[],
   canWrite: (code: string) => boolean,
   clearError: () => void
 ) {
@@ -32,7 +34,19 @@ export function useEditorialRecovery(
 
   function populate(current: DraftView, code: string, at = stamp()) {
     if (at !== stamp()) return;
-    setDraft(draftBase(current, code, translatable).base);
+    const { base } = draftBase(current, code, translatable);
+    setDraft(
+      code
+        ? {
+            ...base,
+            fields: linkedDraft(
+              translatable,
+              (current.revision || current.live).fields,
+              base.fields
+            ),
+          }
+        : base
+    );
     setLang(code);
     setDirty(false);
     setReview(false);

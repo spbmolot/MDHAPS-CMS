@@ -155,5 +155,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 अलग API के लिए प्रोजेक्ट की मूल डायरेक्टरी से इमेज बनाएँ। उदाहरण में Python 3.12 है। डेटा, कॉन्फ़िगरेशन, अपलोड और बैकअप के लिए स्थायी वॉल्यूम लगाएँ। कनेक्शन सेटिंग और दोनों गुप्त कुंजियाँ परिवेश चर से दें। Linux सेवा का उदाहरण `ENVIRONMENT=production` के साथ `core/api/start.sh` चलाता है। पुनः आरंभ के बाद `GET /api/health/ready` जाँचें। डेटाबेस उपलब्ध न होने पर HTTP 503 मिलना चाहिए।
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```

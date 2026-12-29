@@ -23,10 +23,18 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.created
     uses: ./.github/workflows/profile.yml
 
+  installation:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    uses: ./.github/workflows/installation-rehearsal.yml
+
+  rehearsal:
+    if: github.event_name == 'workflow_dispatch' || github.event.created
+    uses: ./.github/workflows/scale.yml
+
   draft:
     name: Create an unpublished release for the tested tag
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
-    needs: [checks, upgrade]
+    needs: [checks, upgrade, installation, rehearsal]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

@@ -20,7 +20,11 @@ export async function FormPage({
 }) {
   language ??= (await siteLanguages()).primary;
   if (!isLocale(language)) notFound();
-  const form = await readForm(slug, language, { offer: query.offer });
+  const form = await readForm(slug, language, {
+    offer: query.offer,
+    service: query.service,
+    specialist: query.specialist,
+  });
   if (!form) notFound();
   const description = localized(form.description, language);
   const prefill = { service: query.service, specialist: query.specialist };

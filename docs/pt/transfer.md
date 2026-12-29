@@ -1,8 +1,8 @@
 # Importações e ambiente de testes
 
-O [MDHAPS 1.3.1](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.3.1) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
+O [MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
 
-Faça um backup do site e aplique as migrações até a `028` inclusive com `init_db.py`. Abra `/transfer` com a permissão `content:write`. Para importar por domínio, você também precisa de `settings:manage` e do Redis. O armazenamento temporário de imagens de arquivos também exige o Redis.
+Faça um backup do site e aplique as migrações até a `031` inclusive com `init_db.py`. Abra `/transfer` com a permissão `content:write`. Para importar por domínio, você também precisa de `settings:manage` e do Redis. O armazenamento temporário de imagens de arquivos também exige o Redis.
 
 ## Quem pode transferir conteúdo
 
@@ -35,6 +35,24 @@ Após a verificação, confira a origem detectada. Escolha um limite de 1 a 1.00
 No assistente do WordPress, `wp_type` permite escolher posts (`posts`), páginas (`pages`) ou ambos (`both`, padrão). Neste último caso eles se alternam até o limite total. Confira em `wp_counts` (`total`, `included`, `skipped`, `remaining`) o total declarado, os itens incluídos, ignorados e restantes de cada tipo. Para o restante, escolha um tipo ou exporte por período no terminal. Omita a opção para feeds.
 
 O assistente usa HTTPS público na porta 443, valida os endereços, bloqueia redes internas, logins e redirecionamentos e respeita `robots.txt`. A varredura permite uma solicitação por segundo por host, até 240 solicitações em cinco minutos. Reduza a seleção se atingir o limite. Se o site proibir downloads, solicite uma exportação ao proprietário.
+
+## Transferir um site WordPress grande em lotes
+
+Na área de importação, escolha WordPress em lotes. Confirme o acesso à instalação correta, incluindo o caminho. Escolha artigos, páginas ou ambos. As imagens exigem a permissão `media:write:own`. Comece pelo inventário. O assistente lê até 100.000 itens públicos em lotes de 1 a 50 sem criar rascunhos.
+
+Confira a lista e confirme a criação dos rascunhos em separado. Só nessa etapa as imagens entram na biblioteca. Os arquivos podem ter endereços públicos antes da publicação. O sistema salva as alterações e a posição de leitura de cada lote juntas. Você pode fechar a aba.
+
+Cada verificação permite 240 solicitações, incluindo a confirmação do acesso e das regras do site. Verifique o mesmo endereço novamente após 15 minutos ou ao atingir a cota. Um novo código substitui a sessão anterior. Após uma falha de conexão ou uma reinicialização, abra a tarefa e continue do último lote salvo. Se a lista de origem mudou, refaça a comparação.
+
+Antes do lançamento, compare o original, a última importação e o rascunho atual. As alterações da equipe editorial são preservadas. Confira conflitos, itens ausentes e arquivos indisponíveis. O cancelamento mantém os arquivos e diferencia os rascunhos intactos dos editados. O proprietário deve aprovar a publicação e a troca de domínio separadamente.
+
+Baixe o registro de conteúdos, links e imagens `report.csv`, o mapa de endereços `redirects.csv` e o resumo dos lotes `summary.json`. Confira ciclos, cadeias e destinos ausentes. O mapa indica possíveis erros 404. Para conferir as respostas HTTP após publicar, salve o mapa com o nome indicado, substitua o endereço de exemplo pelo do seu site e execute o comando a seguir em `core/api`.
+
+```bash
+python -m scripts.wp_redirects --origin https://www.example.org --input redirects.csv --output result.csv --offset 0 --limit 100
+```
+
+O comando verifica até 500 linhas por execução e faz no máximo uma solicitação por segundo sem seguir redirecionamentos. Para o próximo lote, mude `--offset` e o nome do arquivo de saída. Reverter a migração `030` exclui o registro e os pontos de retomada. Faça um backup antes.
 
 ## Cópias temporárias
 

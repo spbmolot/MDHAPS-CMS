@@ -21,6 +21,8 @@ Action = Literal[
     "provision",
     "check",
     "backup",
+    "restore_check",
+    "probe",
     "update_cms",
     "update_theme",
     "update_plugins",
@@ -153,7 +155,26 @@ class Backup(BaseModel):
     size: int = Field(ge=0)
 
 
+class Recovery(BaseModel):
+    checked_at: datetime
+    duration_ms: int = Field(ge=0)
+    rpo_seconds: int = Field(ge=0)
+    mode: Literal["isolated", "external"]
+    checks: list[
+        Literal[
+            "database", "media", "config", "imports", "search", "login", "publish", "submission"
+        ]
+    ]
+
+
 class Site(NewSite):
+    database: Literal["unknown", "sqlite", "postgresql"] = "unknown"
+    operations: list[Action] = Field(default_factory=list)
+    probe_status: Literal["unknown", "ready", "failed", "stale"] = "unknown"
+    probed_at: datetime | None = None
+    recovery: Recovery | None = None
+    reconciliation_required: bool = False
+    reconciliation_revision: int = 0
     status: Health = "unknown"
     url: str | None = None
     admin_url: str | None = None
@@ -209,3 +230,49 @@ class Dashboard(BaseModel):
     templates: list[Template] = Field(default_factory=list)
     sites: list[Site] = Field(default_factory=list)
     clients: list[Client] = Field(default_factory=list)
+
+
+class Confirmation(StrictInput):
+    confirm: Literal[True]
+
+    @field_validator("confirm", mode="before")
+    @classmethod
+    def explicit(cls, value: object) -> bool:
+        if value is not True:
+            raise ValueError("Explicit confirmation required")
+        return True
+
+
+class Revision(Confirmation):
+    revision: int = Field(strict=True, ge=1)
+
+
+class RolloutRequest(Confirmation):
+    site_ids: list[SiteId] = Field(min_length=1, max_length=10)
+
+    @field_validator("site_ids")
+    @classmethod
+    def unique(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Each site may appear only once")
+        return value
+
+
+class RolloutItem(BaseModel):
+    id: SiteId
+    state: Literal["pending", "running", "updated", "restart", "failed", "reconcile"] = "pending"
+    before: str | None = None
+    after: str | None = None
+    error: str | None = None
+
+
+class Rollout(BaseModel):
+    id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    revision: int = 1
+    status: Literal[
+        "running", "waiting", "restart", "failed", "reconcile", "completed", "cancelled"
+    ] = "running"
+    created_at: datetime
+    updated_at: datetime
+    wave: int = Field(ge=1, le=3, default=1)
+    sites: list[RolloutItem]

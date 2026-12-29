@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. 再起動、同期、有効化の後、公開前に下書きで試します。必須チェックが実行できないと保存時に `503` が返る場合があります。サービスログ、承認版、共有シークレット、インタープリターを確認します。切り戻す際は旧ディレクトリと承認一覧を一緒に復元し、再起動と同期をやり直します。
+
+## テーマと拡張機能の互換性
+
+公開前にマニフェスト全体を `POST /api/themes/check-compatibility` または `POST /api/plugins/check-compatibility` に送ります。バージョンと機能が返ります。`409 extension_incompatible` の場合は要件を修正するか、対応するビルドを選んでください。以下はテーマとプラグインの要件例です。
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+安定版 `x.y.z` を使います。演算子は `=`、`>`、`>=`、`<`、`<=`、`^`、`~` に対応します。空白区切りの条件をすべて満たす必要があります。種類別の一覧から必要な機能だけを宣言します。
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+従来の `requires` のないマニフェストや `mdhapsVersion` と `requires.mdhaps` は引き続き読み込めます。更新時は制約を `requires.cms` に移し、確認した範囲を加え、プラグインのバージョンを上げて `approved.json` を更新します。本番公開前にテスト環境で同期と下書き保存を確認します。

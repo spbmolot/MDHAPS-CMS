@@ -1,5 +1,6 @@
 """Application configuration using Pydantic Settings v2"""
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -9,6 +10,15 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app import __version__
+
+
+def crm_field_keys(value: list[str] | str) -> list[str]:
+    """Canonical CRM allowlist shared by payload construction and delivery receipts."""
+    keys = (value.split(",") if value.strip() else []) if isinstance(value, str) else value
+    normalized = sorted({item.strip() for item in keys})
+    if any(not re.fullmatch(r"[a-z][a-z0-9_]{0,39}", key) for key in normalized):
+        raise ValueError("FORM_CRM_FIELDS must list exact form field keys")
+    return normalized
 
 
 class Settings(BaseSettings):
@@ -173,6 +183,7 @@ class Settings(BaseSettings):
 
     # Database lease renewed at one third of this interval by each active writer.
     sync_lease_seconds: int = Field(default=120, ge=3)
+    sync_external_worker: bool = False
 
     # Scheduled publishing worker (one transaction per candidate).
     scheduler_interval_seconds: float = Field(default=60.0, gt=0)
@@ -207,6 +218,9 @@ class Settings(BaseSettings):
     form_telegram_chat_id: str = Field(default="", repr=False)
     form_crm_url: SecretStr | None = Field(default=None, repr=False)
     form_crm_token: SecretStr | None = Field(default=None, repr=False)
+    form_crm_event_version: Literal["v1", "v2"] = "v1"
+    form_crm_fields: list[str] | str = Field(default_factory=list)
+    form_crm_idempotent: bool = False
 
     # MaxMind .mmdb database for /api/geo/locale (optional, needs the
     # maxminddb or geoip2 package); unset = the IP step is skipped and the
@@ -215,6 +229,11 @@ class Settings(BaseSettings):
 
     # Logging
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+
+    @field_validator("form_crm_fields")
+    @classmethod
+    def crm_fields(cls, value: list[str] | str) -> list[str]:
+        return crm_field_keys(value)
 
     @field_validator(
         "cors_origins", "cors_methods", "cors_headers", "admin_origins", "appearance_origins",

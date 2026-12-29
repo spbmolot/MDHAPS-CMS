@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. Redémarrez, synchronisez, activez et testez un brouillon avant publication. Si un contrôle obligatoire configuré ne peut s’exécuter, l’enregistrement peut renvoyer `503`. Vérifiez le journal du service, la version approuvée, le secret partagé et l’interpréteur. Pour revenir en arrière, restaurez ensemble l’ancien dossier des extensions et les approbations, redémarrez et resynchronisez.
+
+## Compatibilité des thèmes et extensions
+
+Avant le déploiement, envoyez le manifeste complet à `POST /api/themes/check-compatibility` ou `POST /api/plugins/check-compatibility`. Le contrôle renvoie les versions et fonctions disponibles. En cas de `409 extension_incompatible`, corrigez les exigences ou choisissez une version compatible. Voici deux exemples pour un thème et une extension.
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+Utilisez les versions stables `x.y.z`. Les opérateurs acceptés sont `=`, `>`, `>=`, `<`, `<=`, `^` et `~`. Toutes les conditions séparées par des espaces doivent être satisfaites. Déclarez uniquement les fonctions nécessaires dans la liste de votre type.
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+Les anciens manifestes sans `requires` et les clés `mdhapsVersion` et `requires.mdhaps` restent acceptés. Lors de la mise à jour, déplacez la contrainte vers `requires.cms`, précisez les plages testées, augmentez la version de l’extension et actualisez `approved.json`. Vérifiez la synchronisation et l’enregistrement d’un brouillon en préproduction.

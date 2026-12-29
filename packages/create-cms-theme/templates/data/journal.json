@@ -1,0 +1,921 @@
+{
+  "starter": "journal",
+  "brand": "FOLIO",
+  "homeType": "landing",
+  "type": "article",
+  "locales": [
+    "en",
+    "ru",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "zh",
+    "ja",
+    "hi",
+    "ar"
+  ],
+  "models": [
+    {
+      "name": "landing",
+      "label": "Pages",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "menu",
+          "label": "Menu label",
+          "type": "text"
+        },
+        {
+          "name": "listLabel",
+          "label": "Collection label",
+          "type": "text"
+        },
+        {
+          "name": "sections",
+          "label": "Sections",
+          "type": "array",
+          "item": {
+            "type": "object",
+            "children": [
+              {
+                "name": "title",
+                "label": "Title",
+                "type": "text",
+                "required": true
+              },
+              {
+                "name": "body",
+                "label": "Text",
+                "type": "textarea"
+              }
+            ]
+          },
+          "maxItems": 8
+        }
+      ]
+    },
+    {
+      "name": "article",
+      "label": "Articles",
+      "fields": [
+        {
+          "name": "title",
+          "label": "Title",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "eyebrow",
+          "label": "Category",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "label": "Summary",
+          "type": "textarea"
+        },
+        {
+          "name": "body",
+          "label": "Text",
+          "type": "textarea"
+        },
+        {
+          "name": "price",
+          "label": "Issue",
+          "type": "text"
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "slug": "home",
+      "en": {
+        "title": "Field notes",
+        "eyebrow": "Independent journal",
+        "description": "Stories about the streets, rooms and objects we share.",
+        "body": "FOLIO brings writers, photographers and designers together for a new issue each season.",
+        "menu": "Home",
+        "listLabel": "Stories",
+        "sections": [
+          {
+            "title": "Walks",
+            "body": "We sketch a route through a neighbourhood with someone who knows it by heart."
+          },
+          {
+            "title": "Conversations",
+            "body": "Each interview starts with a favourite object from the guest’s desk."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Полевые заметки",
+        "eyebrow": "Независимый журнал",
+        "description": "Истории об улицах, комнатах и вещах, которые нас окружают.",
+        "body": "Каждый сезон авторы, фотографы и дизайнеры собирают новый номер FOLIO.",
+        "menu": "Главная",
+        "listLabel": "Статьи",
+        "sections": [
+          {
+            "title": "Прогулки",
+            "body": "Составляем маршрут по району вместе с теми, кто знает здесь каждый двор."
+          },
+          {
+            "title": "Беседы",
+            "body": "В начале интервью просим гостя показать любимую вещь с рабочего стола."
+          }
+        ]
+      },
+      "de": {
+        "title": "Notizen vor Ort",
+        "eyebrow": "Unabhängiges Magazin",
+        "description": "Geschichten über Straßen, Räume und Dinge, die wir teilen.",
+        "body": "In jeder Jahreszeit gestalten Autoren, Fotografen und Designer eine neue Ausgabe von FOLIO.",
+        "menu": "Startseite",
+        "listLabel": "Beiträge",
+        "sections": [
+          {
+            "title": "Spaziergänge",
+            "body": "Wir erkunden das Viertel mit jemandem, der jede Ecke kennt."
+          },
+          {
+            "title": "Gespräche",
+            "body": "Jedes Interview beginnt mit einem Lieblingsstück vom Schreibtisch unseres Gastes."
+          }
+        ]
+      },
+      "es": {
+        "title": "Notas de campo",
+        "eyebrow": "Revista independiente",
+        "description": "Historias sobre las calles, las habitaciones y los objetos que compartimos.",
+        "body": "Cada estación, escritores, fotógrafos y diseñadores preparan un nuevo número de FOLIO.",
+        "menu": "Inicio",
+        "listLabel": "Historias",
+        "sections": [
+          {
+            "title": "Paseos",
+            "body": "Trazamos una ruta por el barrio con alguien que conoce cada rincón."
+          },
+          {
+            "title": "Charlas",
+            "body": "Cada entrevista empieza con un objeto favorito del escritorio del invitado."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Carnets de terrain",
+        "eyebrow": "Revue indépendante",
+        "description": "Des récits sur les rues, les pièces et les objets que nous partageons.",
+        "body": "À chaque saison, auteurs, photographes et designers préparent un nouveau numéro de FOLIO.",
+        "menu": "Accueil",
+        "listLabel": "Articles",
+        "sections": [
+          {
+            "title": "Balades",
+            "body": "Nous traçons un itinéraire avec quelqu’un qui connaît le quartier par cœur."
+          },
+          {
+            "title": "Entretiens",
+            "body": "Chaque entretien commence par un objet fétiche posé sur le bureau de notre invité."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Notas de campo",
+        "eyebrow": "Revista independente",
+        "description": "Histórias sobre as ruas, os espaços e os objetos que compartilhamos.",
+        "body": "A cada estação, escritores, fotógrafos e designers preparam uma nova edição da FOLIO.",
+        "menu": "Início",
+        "listLabel": "Histórias",
+        "sections": [
+          {
+            "title": "Passeios",
+            "body": "Traçamos uma rota pelo bairro com quem conhece cada canto."
+          },
+          {
+            "title": "Conversas",
+            "body": "Cada entrevista começa com um objeto favorito da mesa do convidado."
+          }
+        ]
+      },
+      "zh": {
+        "title": "田野笔记",
+        "eyebrow": "独立杂志",
+        "description": "关于我们共用的街道、房间和物件的故事。",
+        "body": "每个季度，作者、摄影师和设计师都会一起制作新一期 FOLIO。",
+        "menu": "首页",
+        "listLabel": "文章",
+        "sections": [
+          {
+            "title": "散步",
+            "body": "我们请熟悉街区每个角落的人一起规划散步路线。"
+          },
+          {
+            "title": "访谈",
+            "body": "每次访谈都从嘉宾书桌上的心爱之物聊起。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "取材ノート",
+        "eyebrow": "独立系雑誌",
+        "description": "私たちが共有する街路や部屋、身の回りのものをめぐる物語。",
+        "body": "季節ごとに、書き手と写真家、デザイナーが集まり、FOLIO の新しい号を作ります。",
+        "menu": "ホーム",
+        "listLabel": "記事",
+        "sections": [
+          {
+            "title": "散歩",
+            "body": "街を知り尽くした人と一緒に散歩道を描きます。"
+          },
+          {
+            "title": "対話",
+            "body": "インタビューは机の上のお気に入りを見せてもらうところから。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "मैदानी नोट्स",
+        "eyebrow": "स्वतंत्र पत्रिका",
+        "description": "हमारी साझा गलियों, कमरों और चीज़ों की कहानियाँ।",
+        "body": "हर मौसम में लेखक, फ़ोटोग्राफ़र और डिज़ाइनर मिलकर FOLIO का नया अंक बनाते हैं।",
+        "menu": "मुखपृष्ठ",
+        "listLabel": "लेख",
+        "sections": [
+          {
+            "title": "सैर",
+            "body": "हम किसी ऐसे व्यक्ति के साथ रास्ता चुनते हैं जो मोहल्ले का हर कोना जानता है।"
+          },
+          {
+            "title": "बातचीत",
+            "body": "हर बातचीत मेहमान की मेज़ पर रखी किसी पसंदीदा चीज़ से शुरू होती है।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "ملاحظات ميدانية",
+        "eyebrow": "مجلة مستقلة",
+        "description": "حكايات عن الشوارع والغرف والأشياء التي نتشاركها.",
+        "body": "يجتمع الكتّاب والمصورون والمصممون كل فصل لإعداد عدد جديد من FOLIO.",
+        "menu": "الرئيسية",
+        "listLabel": "المقالات",
+        "sections": [
+          {
+            "title": "جولات",
+            "body": "نرسم مسارًا في الحي مع شخص يعرف كل زاوية فيه."
+          },
+          {
+            "title": "حوارات",
+            "body": "يبدأ كل حوار بشيء يحبه الضيف على مكتبه."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "about",
+      "en": {
+        "title": "About",
+        "eyebrow": "FOLIO",
+        "description": "FOLIO brings writers, photographers and designers together for a new issue each season.",
+        "body": "Stories about the streets, rooms and objects we share.",
+        "menu": "About",
+        "sections": [
+          {
+            "title": "Walks",
+            "body": "We sketch a route through a neighbourhood with someone who knows it by heart."
+          },
+          {
+            "title": "Conversations",
+            "body": "Each interview starts with a favourite object from the guest’s desk."
+          }
+        ]
+      },
+      "ru": {
+        "title": "О журнале",
+        "eyebrow": "FOLIO",
+        "description": "Каждый сезон авторы, фотографы и дизайнеры собирают новый номер FOLIO.",
+        "body": "Истории об улицах, комнатах и вещах, которые нас окружают.",
+        "menu": "О журнале",
+        "sections": [
+          {
+            "title": "Прогулки",
+            "body": "Составляем маршрут по району вместе с теми, кто знает здесь каждый двор."
+          },
+          {
+            "title": "Беседы",
+            "body": "В начале интервью просим гостя показать любимую вещь с рабочего стола."
+          }
+        ]
+      },
+      "de": {
+        "title": "Über uns",
+        "eyebrow": "FOLIO",
+        "description": "In jeder Jahreszeit gestalten Autoren, Fotografen und Designer eine neue Ausgabe von FOLIO.",
+        "body": "Geschichten über Straßen, Räume und Dinge, die wir teilen.",
+        "menu": "Über uns",
+        "sections": [
+          {
+            "title": "Spaziergänge",
+            "body": "Wir erkunden das Viertel mit jemandem, der jede Ecke kennt."
+          },
+          {
+            "title": "Gespräche",
+            "body": "Jedes Interview beginnt mit einem Lieblingsstück vom Schreibtisch unseres Gastes."
+          }
+        ]
+      },
+      "es": {
+        "title": "La revista",
+        "eyebrow": "FOLIO",
+        "description": "Cada estación, escritores, fotógrafos y diseñadores preparan un nuevo número de FOLIO.",
+        "body": "Historias sobre las calles, las habitaciones y los objetos que compartimos.",
+        "menu": "La revista",
+        "sections": [
+          {
+            "title": "Paseos",
+            "body": "Trazamos una ruta por el barrio con alguien que conoce cada rincón."
+          },
+          {
+            "title": "Charlas",
+            "body": "Cada entrevista empieza con un objeto favorito del escritorio del invitado."
+          }
+        ]
+      },
+      "fr": {
+        "title": "La revue",
+        "eyebrow": "FOLIO",
+        "description": "À chaque saison, auteurs, photographes et designers préparent un nouveau numéro de FOLIO.",
+        "body": "Des récits sur les rues, les pièces et les objets que nous partageons.",
+        "menu": "La revue",
+        "sections": [
+          {
+            "title": "Balades",
+            "body": "Nous traçons un itinéraire avec quelqu’un qui connaît le quartier par cœur."
+          },
+          {
+            "title": "Entretiens",
+            "body": "Chaque entretien commence par un objet fétiche posé sur le bureau de notre invité."
+          }
+        ]
+      },
+      "pt": {
+        "title": "A revista",
+        "eyebrow": "FOLIO",
+        "description": "A cada estação, escritores, fotógrafos e designers preparam uma nova edição da FOLIO.",
+        "body": "Histórias sobre as ruas, os espaços e os objetos que compartilhamos.",
+        "menu": "A revista",
+        "sections": [
+          {
+            "title": "Passeios",
+            "body": "Traçamos uma rota pelo bairro com quem conhece cada canto."
+          },
+          {
+            "title": "Conversas",
+            "body": "Cada entrevista começa com um objeto favorito da mesa do convidado."
+          }
+        ]
+      },
+      "zh": {
+        "title": "关于杂志",
+        "eyebrow": "FOLIO",
+        "description": "每个季度，作者、摄影师和设计师都会一起制作新一期 FOLIO。",
+        "body": "关于我们共用的街道、房间和物件的故事。",
+        "menu": "关于杂志",
+        "sections": [
+          {
+            "title": "散步",
+            "body": "我们请熟悉街区每个角落的人一起规划散步路线。"
+          },
+          {
+            "title": "访谈",
+            "body": "每次访谈都从嘉宾书桌上的心爱之物聊起。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "雑誌について",
+        "eyebrow": "FOLIO",
+        "description": "季節ごとに、書き手と写真家、デザイナーが集まり、FOLIO の新しい号を作ります。",
+        "body": "私たちが共有する街路や部屋、身の回りのものをめぐる物語。",
+        "menu": "雑誌について",
+        "sections": [
+          {
+            "title": "散歩",
+            "body": "街を知り尽くした人と一緒に散歩道を描きます。"
+          },
+          {
+            "title": "対話",
+            "body": "インタビューは机の上のお気に入りを見せてもらうところから。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "परिचय",
+        "eyebrow": "FOLIO",
+        "description": "हर मौसम में लेखक, फ़ोटोग्राफ़र और डिज़ाइनर मिलकर FOLIO का नया अंक बनाते हैं।",
+        "body": "हमारी साझा गलियों, कमरों और चीज़ों की कहानियाँ।",
+        "menu": "परिचय",
+        "sections": [
+          {
+            "title": "सैर",
+            "body": "हम किसी ऐसे व्यक्ति के साथ रास्ता चुनते हैं जो मोहल्ले का हर कोना जानता है।"
+          },
+          {
+            "title": "बातचीत",
+            "body": "हर बातचीत मेहमान की मेज़ पर रखी किसी पसंदीदा चीज़ से शुरू होती है।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "عن المجلة",
+        "eyebrow": "FOLIO",
+        "description": "يجتمع الكتّاب والمصورون والمصممون كل فصل لإعداد عدد جديد من FOLIO.",
+        "body": "حكايات عن الشوارع والغرف والأشياء التي نتشاركها.",
+        "menu": "عن المجلة",
+        "sections": [
+          {
+            "title": "جولات",
+            "body": "نرسم مسارًا في الحي مع شخص يعرف كل زاوية فيه."
+          },
+          {
+            "title": "حوارات",
+            "body": "يبدأ كل حوار بشيء يحبه الضيف على مكتبه."
+          }
+        ]
+      }
+    },
+    {
+      "slug": "contact",
+      "en": {
+        "title": "Pitch a story",
+        "eyebrow": "Contact",
+        "description": "Send us a short outline and tell us why this story matters to you.",
+        "body": "We usually respond within two working days.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Privacy",
+            "body": "Please leave sensitive information out of your message."
+          }
+        ]
+      },
+      "ru": {
+        "title": "Предложить тему",
+        "eyebrow": "Контакты",
+        "description": "Коротко опишите идею и расскажите, почему эта история важна для вас.",
+        "body": "Обычно мы отвечаем в течение двух рабочих дней.",
+        "menu": "Контакты",
+        "sections": [
+          {
+            "title": "Конфиденциальность",
+            "body": "Пожалуйста, не указывайте в сообщении конфиденциальные данные."
+          }
+        ]
+      },
+      "de": {
+        "title": "Thema vorschlagen",
+        "eyebrow": "Kontakt",
+        "description": "Skizzieren Sie Ihre Idee und erzählen Sie uns, warum sie Ihnen wichtig ist.",
+        "body": "Wir antworten in der Regel innerhalb von zwei Werktagen.",
+        "menu": "Kontakt",
+        "sections": [
+          {
+            "title": "Datenschutz",
+            "body": "Bitte geben Sie keine vertraulichen Daten in der Nachricht an."
+          }
+        ]
+      },
+      "es": {
+        "title": "Propón una historia",
+        "eyebrow": "Contacto",
+        "description": "Resúmenos tu idea y cuéntanos por qué te importa.",
+        "body": "Solemos responder en dos días laborables.",
+        "menu": "Contacto",
+        "sections": [
+          {
+            "title": "Privacidad",
+            "body": "No incluyas datos confidenciales en tu mensaje."
+          }
+        ]
+      },
+      "fr": {
+        "title": "Proposer un sujet",
+        "eyebrow": "Contact",
+        "description": "Résumez votre idée et dites-nous pourquoi ce sujet vous tient à cœur.",
+        "body": "Nous répondons en général sous deux jours ouvrés.",
+        "menu": "Contact",
+        "sections": [
+          {
+            "title": "Confidentialité",
+            "body": "Merci de ne pas inclure de données sensibles dans votre message."
+          }
+        ]
+      },
+      "pt": {
+        "title": "Sugira uma pauta",
+        "eyebrow": "Contato",
+        "description": "Resuma sua ideia e conte por que essa história é importante para você.",
+        "body": "Costumamos responder em até dois dias úteis.",
+        "menu": "Contato",
+        "sections": [
+          {
+            "title": "Privacidade",
+            "body": "Evite incluir dados confidenciais na sua mensagem."
+          }
+        ]
+      },
+      "zh": {
+        "title": "推荐选题",
+        "eyebrow": "联系我们",
+        "description": "请简述你的构思，告诉我们这个故事对你有何意义。",
+        "body": "我们通常会在两个工作日内回复。",
+        "menu": "联系我们",
+        "sections": [
+          {
+            "title": "隐私",
+            "body": "请勿在留言中提供敏感信息。"
+          }
+        ]
+      },
+      "ja": {
+        "title": "企画を送る",
+        "eyebrow": "お問い合わせ",
+        "description": "企画の概要と、この話を伝えたい理由をお聞かせください。",
+        "body": "通常、2営業日以内に返信します。",
+        "menu": "お問い合わせ",
+        "sections": [
+          {
+            "title": "プライバシー",
+            "body": "機密情報は入力しないでください。"
+          }
+        ]
+      },
+      "hi": {
+        "title": "कहानी सुझाएँ",
+        "eyebrow": "संपर्क",
+        "description": "अपना विचार संक्षेप में लिखें और बताएँ कि यह कहानी आपके लिए क्यों अहम है।",
+        "body": "हम आम तौर पर दो कार्यदिवस में जवाब देते हैं।",
+        "menu": "संपर्क",
+        "sections": [
+          {
+            "title": "गोपनीयता",
+            "body": "संदेश में गोपनीय जानकारी न लिखें।"
+          }
+        ]
+      },
+      "ar": {
+        "title": "اقترح قصة",
+        "eyebrow": "تواصل معنا",
+        "description": "أرسل لنا ملخصًا قصيرًا واشرح لنا أهمية القصة بالنسبة إليك.",
+        "body": "نرد عادة خلال يومي عمل.",
+        "menu": "تواصل معنا",
+        "sections": [
+          {
+            "title": "الخصوصية",
+            "body": "يرجى عدم تضمين معلومات حساسة في الرسالة."
+          }
+        ]
+      }
+    }
+  ],
+  "items": [
+    {
+      "slug": "first-light",
+      "en": {
+        "title": "The city at first light",
+        "eyebrow": "City",
+        "description": "A walk before the first tram.",
+        "body": "The baker leaves the door ajar. For a few minutes, warm air and the scent of rye fill the square.",
+        "price": "№ 01"
+      },
+      "ru": {
+        "title": "Город на рассвете",
+        "eyebrow": "Город",
+        "description": "Прогулка до первого трамвая.",
+        "body": "Пекарь оставляет дверь приоткрытой. На несколько минут площадь наполняется тёплым воздухом и запахом ржаного хлеба.",
+        "price": "№ 01"
+      },
+      "de": {
+        "title": "Die Stadt im Morgenlicht",
+        "eyebrow": "Stadt",
+        "description": "Ein Spaziergang vor der ersten Straßenbahn.",
+        "body": "Der Bäcker lässt die Tür angelehnt. Für einige Minuten füllen warme Luft und Roggenduft den Platz.",
+        "price": "№ 01"
+      },
+      "es": {
+        "title": "La ciudad al amanecer",
+        "eyebrow": "Ciudad",
+        "description": "Un paseo antes del primer tranvía.",
+        "body": "El panadero deja la puerta entreabierta. Durante unos minutos el aire tibio y el aroma a centeno llenan la plaza.",
+        "price": "№ 01"
+      },
+      "fr": {
+        "title": "La ville à l’aube",
+        "eyebrow": "Ville",
+        "description": "Une balade avant le premier tramway.",
+        "body": "Le boulanger laisse la porte entrouverte. Pendant quelques minutes, l’air chaud et le parfum du seigle envahissent la place.",
+        "price": "№ 01"
+      },
+      "pt": {
+        "title": "A cidade ao amanhecer",
+        "eyebrow": "Cidade",
+        "description": "Um passeio antes do primeiro bonde.",
+        "body": "O padeiro deixa a porta entreaberta. Por alguns minutos, o ar quente e o aroma de centeio tomam a praça.",
+        "price": "№ 01"
+      },
+      "zh": {
+        "title": "晨光里的城市",
+        "eyebrow": "城市",
+        "description": "在首班电车到来之前散步。",
+        "body": "面包师虚掩着门。有那么几分钟，广场上弥漫着暖意和黑麦的香气。",
+        "price": "№ 01"
+      },
+      "ja": {
+        "title": "夜明けの街",
+        "eyebrow": "街",
+        "description": "始発の路面電車が来る前の散歩。",
+        "body": "パン屋が扉を少し開けておく。数分の間、広場に暖かい空気とライ麦の香りが満ちる。",
+        "price": "№ 01"
+      },
+      "hi": {
+        "title": "सुबह की पहली किरण में शहर",
+        "eyebrow": "शहर",
+        "description": "पहली ट्राम से पहले की सैर।",
+        "body": "बेकर दरवाज़ा थोड़ा खुला छोड़ता है। कुछ मिनटों के लिए चौक में गर्म हवा और राई की रोटी की महक भर जाती है।",
+        "price": "№ 01"
+      },
+      "ar": {
+        "title": "المدينة عند الفجر",
+        "eyebrow": "المدينة",
+        "description": "نزهة قبل وصول أول ترام.",
+        "body": "يترك الخباز الباب مواربًا. ولدقائق يملأ الدفء ورائحة خبز الجاودار الساحة.",
+        "price": "№ 01"
+      }
+    },
+    {
+      "slug": "reading-room",
+      "en": {
+        "title": "A room for reading",
+        "eyebrow": "Culture",
+        "description": "How a library found its quiet corner.",
+        "body": "We moved six chairs away from the entrance. By Friday the window seats had regulars.",
+        "price": "№ 02"
+      },
+      "ru": {
+        "title": "Комната для чтения",
+        "eyebrow": "Культура",
+        "description": "Как в библиотеке появился тихий уголок.",
+        "body": "Мы отодвинули шесть кресел подальше от входа. К пятнице у мест у окна появились завсегдатаи.",
+        "price": "№ 02"
+      },
+      "de": {
+        "title": "Ein Raum zum Lesen",
+        "eyebrow": "Kultur",
+        "description": "Wie eine Bibliothek ihre stille Ecke fand.",
+        "body": "Wir rückten sechs Stühle vom Eingang weg. Schon am Freitag hatten die Fensterplätze ihre Stammgäste.",
+        "price": "№ 02"
+      },
+      "es": {
+        "title": "Una sala para leer",
+        "eyebrow": "Cultura",
+        "description": "Cómo encontró la biblioteca su rincón tranquilo.",
+        "body": "Alejamos seis sillas de la entrada. El viernes los asientos junto a la ventana ya tenían lectores habituales.",
+        "price": "№ 02"
+      },
+      "fr": {
+        "title": "Une salle pour lire",
+        "eyebrow": "Culture",
+        "description": "Comment la bibliothèque a trouvé son coin tranquille.",
+        "body": "Nous avons éloigné six chaises de l’entrée. Dès le vendredi, les places près de la fenêtre avaient leurs habitués.",
+        "price": "№ 02"
+      },
+      "pt": {
+        "title": "Uma sala para ler",
+        "eyebrow": "Cultura",
+        "description": "Como a biblioteca encontrou seu canto tranquilo.",
+        "body": "Afastamos seis cadeiras da entrada. Na sexta-feira, os lugares perto da janela já tinham frequentadores assíduos.",
+        "price": "№ 02"
+      },
+      "zh": {
+        "title": "阅读的房间",
+        "eyebrow": "文化",
+        "description": "图书馆如何找到一处安静的角落。",
+        "body": "我们把六把椅子搬离了入口。到了周五，窗边的座位已有了常客。",
+        "price": "№ 02"
+      },
+      "ja": {
+        "title": "読書のための部屋",
+        "eyebrow": "文化",
+        "description": "図書館に静かな一角ができるまで。",
+        "body": "六脚の椅子を入り口から離した。金曜にはもう窓際の席に常連がいた。",
+        "price": "№ 02"
+      },
+      "hi": {
+        "title": "पढ़ने के लिए कमरा",
+        "eyebrow": "संस्कृति",
+        "description": "पुस्तकालय को एक शांत कोना कैसे मिला।",
+        "body": "हमने छह कुर्सियाँ प्रवेश द्वार से दूर रखीं। शुक्रवार तक खिड़की की सीटों पर नियमित पाठक आने लगे।",
+        "price": "№ 02"
+      },
+      "ar": {
+        "title": "غرفة للقراءة",
+        "eyebrow": "ثقافة",
+        "description": "كيف وجدت المكتبة ركنها الهادئ.",
+        "body": "أبعدنا ستة كراسٍ عن المدخل. وبحلول الجمعة صار لمقاعد النافذة رواد دائمون.",
+        "price": "№ 02"
+      }
+    },
+    {
+      "slug": "poster",
+      "en": {
+        "title": "The art of the poster",
+        "eyebrow": "Design",
+        "description": "A printmaker works with two colours.",
+        "body": "One sheet passes through the press twice. Where blue meets yellow, a green river appears.",
+        "price": "№ 03"
+      },
+      "ru": {
+        "title": "Искусство плаката",
+        "eyebrow": "Дизайн",
+        "description": "Две краски в руках печатника.",
+        "body": "Один лист дважды проходит через станок. Там, где синий встречается с жёлтым, появляется зелёная река.",
+        "price": "№ 03"
+      },
+      "de": {
+        "title": "Die Kunst des Plakats",
+        "eyebrow": "Design",
+        "description": "Ein Drucker arbeitet mit zwei Farben.",
+        "body": "Ein Blatt läuft zweimal durch die Presse. Wo Blau auf Gelb trifft, entsteht ein grüner Fluss.",
+        "price": "№ 03"
+      },
+      "es": {
+        "title": "El arte del cartel",
+        "eyebrow": "Diseño",
+        "description": "Un grabador trabaja con dos colores.",
+        "body": "Una hoja pasa dos veces por la prensa. Donde el azul se cruza con el amarillo aparece un río verde.",
+        "price": "№ 03"
+      },
+      "fr": {
+        "title": "L’art de l’affiche",
+        "eyebrow": "Design",
+        "description": "Un imprimeur travaille en deux couleurs.",
+        "body": "Une feuille passe deux fois sous la presse. Là où le bleu rencontre le jaune apparaît une rivière verte.",
+        "price": "№ 03"
+      },
+      "pt": {
+        "title": "A arte do cartaz",
+        "eyebrow": "Design",
+        "description": "Um gravurista trabalha com duas cores.",
+        "body": "Uma folha passa duas vezes pela prensa. Onde o azul encontra o amarelo aparece um rio verde.",
+        "price": "№ 03"
+      },
+      "zh": {
+        "title": "海报的艺术",
+        "eyebrow": "设计",
+        "description": "版画家手中的两种颜色。",
+        "body": "一张纸在印刷机里走了两遍。蓝色和黄色交叠的地方，出现了一条绿色的河。",
+        "price": "№ 03"
+      },
+      "ja": {
+        "title": "ポスターの技法",
+        "eyebrow": "デザイン",
+        "description": "版画家が使う二つの色。",
+        "body": "一枚の紙を二度プレス機に通す。青と黄色が重なるところに、緑の川が現れる。",
+        "price": "№ 03"
+      },
+      "hi": {
+        "title": "पोस्टर की कला",
+        "eyebrow": "डिज़ाइन",
+        "description": "दो रंगों के साथ काम करता एक छापाकार।",
+        "body": "कागज़ दो बार प्रेस से गुज़रता है। जहाँ नीला रंग पीले से मिलता है, वहाँ एक हरी नदी उभरती है।",
+        "price": "№ 03"
+      },
+      "ar": {
+        "title": "فن الملصق",
+        "eyebrow": "تصميم",
+        "description": "فنان طباعة يعمل بلونين.",
+        "body": "تمر ورقة واحدة في المطبعة مرتين. وحيث يلتقي الأزرق بالأصفر يظهر نهر أخضر.",
+        "price": "№ 03"
+      }
+    }
+  ],
+  "form": {
+    "slug": "journal-inquiry",
+    "title": {
+      "en": "Pitch a story",
+      "ru": "Предложить тему",
+      "de": "Thema vorschlagen",
+      "es": "Propón una historia",
+      "fr": "Proposer un sujet",
+      "pt": "Sugira uma pauta",
+      "zh": "推荐选题",
+      "ja": "企画を送る",
+      "hi": "कहानी सुझाएँ",
+      "ar": "اقترح قصة"
+    },
+    "submit_label": {
+      "en": "Send",
+      "ru": "Отправить",
+      "de": "Senden",
+      "es": "Enviar",
+      "fr": "Envoyer",
+      "pt": "Enviar",
+      "zh": "发送",
+      "ja": "送信",
+      "hi": "भेजें",
+      "ar": "إرسال"
+    },
+    "published": true,
+    "fields": [
+      {
+        "key": "name",
+        "type": "text",
+        "required": true,
+        "label": {
+          "en": "Name",
+          "ru": "Имя",
+          "de": "Name",
+          "es": "Nombre",
+          "fr": "Nom",
+          "pt": "Nome",
+          "zh": "姓名",
+          "ja": "お名前",
+          "hi": "नाम",
+          "ar": "الاسم"
+        }
+      },
+      {
+        "key": "email",
+        "type": "email",
+        "required": true,
+        "label": {
+          "en": "Email",
+          "ru": "Электронная почта",
+          "de": "E-Mail",
+          "es": "Correo electrónico",
+          "fr": "Adresse e-mail",
+          "pt": "E-mail",
+          "zh": "电子邮箱",
+          "ja": "メールアドレス",
+          "hi": "ईमेल",
+          "ar": "البريد الإلكتروني"
+        }
+      },
+      {
+        "key": "subject",
+        "type": "text",
+        "required": false,
+        "label": {
+          "en": "Subject",
+          "ru": "Тема",
+          "de": "Betreff",
+          "es": "Asunto",
+          "fr": "Objet",
+          "pt": "Assunto",
+          "zh": "主题",
+          "ja": "件名",
+          "hi": "विषय",
+          "ar": "الموضوع"
+        }
+      },
+      {
+        "key": "message",
+        "type": "textarea",
+        "required": true,
+        "label": {
+          "en": "Message",
+          "ru": "Сообщение",
+          "de": "Nachricht",
+          "es": "Mensaje",
+          "fr": "Message",
+          "pt": "Mensagem",
+          "zh": "留言",
+          "ja": "メッセージ",
+          "hi": "संदेश",
+          "ar": "الرسالة"
+        }
+      }
+    ]
+  }
+}

@@ -313,6 +313,12 @@ async def _deliver_owned(
 
 
 async def deliver_background(*job_ids: str | None) -> None:
+    """The separate worker owns queued jobs when explicitly configured."""
+    if not get_settings().sync_external_worker:
+        await _deliver_batch(*job_ids)
+
+
+async def _deliver_batch(*job_ids: str | None) -> None:
     for start in range(0, len(job_ids), THEME_CONCURRENCY):
         chunk = [i for i in job_ids[start:start + THEME_CONCURRENCY] if i is not None]
         for result in await asyncio.gather(*(deliver(i) for i in chunk), return_exceptions=True):
@@ -365,7 +371,7 @@ async def process_due(channel: str, limit: int = SEARCH_BATCH_SIZE) -> int:
             .order_by(SyncJob.active_channel.is_(None), SyncJob.due_at, SyncJob.id).limit(limit)
         ))
     if channel == "theme":
-        await deliver_background(*ids)
+        await _deliver_batch(*ids)
         return len(ids)
 
     processed = 0

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>День открытых дверей • Задание редактора</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      font:
+        16px/1.52 system-ui,
+        sans-serif;
+      color: #15302e;
+      background: #eef3ef;
+      --green: #11624e;
+      --line: #cddbd4;
+    }
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 22px;
+    }
+    header,
+    footer,
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      font-weight: 700;
+      color: var(--green);
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 5vw, 2.7rem);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      margin: 28px 0 14px;
+    }
+    h2 {
+      font-size: 1.23rem;
+    }
+    a {
+      color: var(--green);
+      text-underline-offset: 3px;
+    }
+    article,
+    details {
+      background: white;
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      margin: 18px 0;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    button,
+    .button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      padding: 9px 14px;
+      border: 1px solid #b1c6bb;
+      background: white;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+    button,
+    .button,
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button:hover:not(:disabled),
+    .button:hover {
+      border-color: var(--green);
+    }
+    button.primary,
+    button[aria-pressed='true'] {
+      color: white;
+      background: var(--green);
+      border-color: var(--green);
+    }
+    :focus-visible {
+      outline: 3px solid #bf6500;
+      outline-offset: 2px;
+    }
+    input {
+      accent-color: var(--green);
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      display: block;
+      margin: 6px 0 8px;
+    }
+    label {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 0;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    nav button {
+      padding: 10px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    nav small {
+      display: block;
+      font-weight: 400;
+    }
+    .number {
+      font:
+        600 1.65rem/1.3 ui-monospace,
+        monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 24px;
+    }
+    .note {
+      font-size: 0.92rem;
+      color: #49655b;
+    }
+    summary {
+      margin-bottom: 8px;
+    }
+    code {
+      overflow-wrap: anywhere;
+    }
+    output {
+      font-weight: bold;
+      color: var(--green);
+    }
+    @media (max-width: 640px) {
+      body {
+        padding: 18px 12px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      article,
+      details {
+        padding: 15px;
+      }
+      nav {
+        gap: 4px;
+      }
+      nav small {
+        font-size: 0.7rem;
+      }
+    }
+    @media print {
+      body {
+        background: white;
+        color: black;
+        padding: 0;
+      }
+      button,
+      footer,
+      nav,
+      .button {
+        display: none;
+      }
+      article {
+        break-inside: avoid;
+      }
+      details {
+        border: 0;
+        padding: 0;
+      }
+    }
+  </style>
+  <header>MDHAPS · Studio <span>Задание редактора</span></header>
+  <main>
+    <h1>День открытых дверей</h1>
+    <p>
+      Бюро «Форма» приглашает будущих заказчиков на встречу с архитекторами. Подготовьте и выпустите
+      страницу на русском и английском языках. Работайте на учебном сайте под своей учётной записью.
+      Номер участника и адрес сайта даст ведущий.
+    </p>
+    <article>
+      <h2>Что должно быть на странице</h2>
+      <p>
+        Создайте страницу с адресом <code>open-house-Н</code>. Вместо Н поставьте свой номер от 1 до
+        5. Используйте два блока. В первом разместите приглашение, во втором — карточку услуги
+        «Загородный дом» из каталога. Свяжите её с существующей услугой, чтобы читатель мог перейти
+        к ней.
+      </p>
+      <div class="grid">
+        <section>
+          <h3>Русский</h3>
+          <strong>День открытых дверей</strong>
+          <p>В субботу в 12:00 архитекторы покажут, с чего начинается проект дома.</p>
+          <strong>Что мы проектируем</strong>
+        </section>
+        <section lang="en">
+          <h3>English</h3>
+          <strong>Open house</strong>
+          <p>Join us on Saturday at noon to see how our architects start a house project.</p>
+          <strong>What we design</strong>
+        </section>
+      </div>
+    </article>
+    <article>
+      <h2>Как проверить результат</h2>
+      <ol>
+        <li>
+          Оставьте у блока с приглашением вопрос «Время подтверждено?». Перенесите этот блок под
+          карточку услуги. Найдите своё обсуждение после перестановки.
+        </li>
+        <li>
+          Подготовьте английскую версию. Сравните будущую страницу на телефоне и на большом экране.
+          Проверьте, куда ведёт карточка.
+        </li>
+        <li>
+          Передайте материал на проверку коллеге. Получите одобрение, опубликуйте обе версии и
+          откройте их как читатель.
+        </li>
+        <li>
+          Сообщите ведущему, что страница вышла. Он выдаст последнюю правку. Снова согласуйте
+          изменения и покажите обе исправленные версии.
+        </li>
+      </ol>
+    </article>
+    <p>
+      Можно пользоваться справкой. Если что-то непонятно, скажите об этом вслух. Мы проверяем,
+      насколько удобна система. Скорость работы участника не оценивается.
+    </p>
+  </main>
+</html>

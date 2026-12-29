@@ -4,8 +4,8 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from pydantic import BaseModel, Field
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
@@ -24,21 +24,27 @@ from app.core.logging import get_logger
 from app.core.webhooks import WebhookEvent
 from app.db.core_models import Content, Role, User
 from app.db.models.content_version import ContentVersion
+from app.db.models.editorial import EditorialPolicy
 from app.db.models.editorial import EditorialRevision as Revision
 from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session, get_session_context
 from app.security.auth import TokenData, require_human_user
 from app.security.permissions import role_permissions
 from app.services.audit import record_audit
+from app.services.editorial_policy import require_review
 from app.services.events import emit_content_event
 from app.services.plugins import Caller
-from app.services.publication import validate_fields_or_422
+from app.services.publication import (
+    identify_fields_or_422,
+    prepare_fields_for_write,
+    validate_fields_or_422,
+)
 from app.services.scheduling import Effects, process_candidates, scheduled_effects
 from app.services.themes import check_page_release
 from app.services.translation_state import (
     retained_numbers,
+    same_translation_fields,
     shared_names,
-    translation_fields,
     translation_progress,
 )
 
@@ -146,7 +152,70 @@ async def selected(session, content, revision_id):
     return row
 
 
-async def people(session):
+async def contributors(session, content, row):
+    # All editors within the open revision chain, not just the last to save.
+    users = {row.author, *row.data.get("contributors", ())}
+    users.update(part["author"] for part in row.data["translations"].values())
+    if "contributors" not in row.data and row.number > 1:
+        # Revisions saved before the policy existed lack a contributor list.
+        # Reconstruct only the open chain, stopping at the last closed cycle.
+        closed = await session.scalar(
+            select(func.max(Revision.number)).where(
+                Revision.content_id == content.id,
+                Revision.number < row.number,
+                Revision.state.in_(("published", "discarded")),
+            )
+        )
+        users.update(
+            await session.scalars(
+                select(Revision.author).distinct().where(
+                    Revision.content_id == content.id,
+                    Revision.number > (closed or 0),
+                    Revision.number < row.number,
+                )
+            )
+        )
+    if content.status != "published":
+        users.update((content.created_by, content.updated_by))
+    return users
+
+
+def eligible(grants, translated):
+    return (
+        "content:publish" in grants
+        and "content:read" in grants
+        and bool(grants & {"content:preview", "content:write", "translations:write"})
+        and (not translated or "translations:publish" in grants)
+    )
+
+
+async def has_independent_review(session, content, row):
+    if not row.reviewer or row.reviewer in await contributors(session, content, row):
+        return False
+    reviewer = (
+        await session.execute(
+            select(Role.name, Role.permissions)
+            .join(User, User.role_id == Role.id)
+            .where(User.id == row.reviewer, User.is_active)
+        )
+    ).one_or_none()
+    return bool(
+        reviewer
+        and eligible(role_permissions(*reviewer), bool(row.data["translations"]))
+    )
+
+
+async def check_review(session, content, row):
+    enabled = await require_review(session)
+    if enabled:
+        ensure(
+            await has_independent_review(session, content, row),
+            "Reopen the revision for approval by an independent editor.",
+        )
+    return enabled
+
+
+async def people(session, *, exclude=None, independent=False, translated=False):
     users = await session.execute(
         select(User.id, User.username, Role.name, Role.permissions)
         .join(Role, User.role_id == Role.id)
@@ -156,8 +225,54 @@ async def people(session):
     return [
         {"id": key, "name": name}
         for key, name, role, grants in users
-        if "content:publish" in role_permissions(role, grants)
+        if (not exclude or key not in exclude)
+        and (
+            eligible(role_permissions(role, grants), translated)
+            if independent else "content:publish" in role_permissions(role, grants)
+        )
     ]
+
+
+class Policy(BaseModel):
+    model_config = ConfigDict(extra="forbid", from_attributes=True)
+    enabled: StrictBool
+    version: int = Field(strict=True, ge=1)
+
+
+@router.get("/policy")
+async def read_policy(
+    session: AsyncSession = Depends(get_session), user: TokenData = Depends(require_human_user)
+) -> Policy:
+    require(user.can("content:read") or user.can("settings:manage"))
+    row = await session.get(EditorialPolicy, 1)
+    return Policy.model_validate(row) if row else Policy(enabled=False, version=1)
+
+
+@router.put("/policy")
+async def change_policy(
+    change: Policy,
+    session: AsyncSession = Depends(get_session),
+    user: TokenData = Depends(require_human_user),
+) -> Policy:
+    require(user.can("settings:manage"))
+    row = await session.get(EditorialPolicy, 1, with_for_update=True)
+    ensure(change.version == (row.version if row else 1), "Editorial settings have changed.")
+    if not row:
+        # Metadata-only databases have no seed migration.
+        row = EditorialPolicy(id=1, enabled=False)
+        session.add(row)
+    try:
+        await session.flush()
+        if row.enabled != change.enabled:
+            row.enabled = change.enabled
+            await session.flush()
+            record_audit(
+                session, user, "editorial.policy", "editorial_policy", "1",
+                {"enabled": row.enabled, "version": row.version},
+            )
+    except (IntegrityError, StaleDataError) as exc:
+        raise version_conflict() from exc
+    return Policy.model_validate(row)
 
 
 @router.get("")
@@ -197,6 +312,13 @@ async def workspace(
     latest = await head(session, c)
     active = latest if latest and latest.state not in CLOSED else None
     row = await selected(session, c, revision) if revision else active
+    independent = await require_review(session, lock=False)
+    reviewers = await people(
+        session,
+        exclude=await contributors(session, c, row) if independent and row else None,
+        independent=independent,
+        translated=bool(row and row.data["translations"]),
+    )
     locales = (
         await session.scalars(select(Locale).where(Locale.is_active, ~Locale.is_default))
     ).all()
@@ -225,6 +347,8 @@ async def workspace(
             "id": t.id if t else None,
             "version": t.version if t else None,
             "fields": t.fields if t else {},
+            "meta": (t.meta or {}) if t else {},
+            "published": bool(t and t.status == "published"),
             "source": sources.get(t.source_version) if t else None,
             "source_version": t.source_version if t else None,
         }
@@ -240,9 +364,21 @@ async def workspace(
         "content_id": c.id,
         "base_version": c.version,
         "live": {"fields": c.fields, "meta": c.meta or {}},
+        "live_published": c.status == "published",
         "can_edit": can_edit(user, c),
         "languages": languages,
-        "people": await people(session),
+        "people": reviewers,
+        "require_independent_review": independent,
+        "can_approve": (
+            any(p["id"] == user.user_id for p in reviewers)
+            and bool(row and row.state == "review" and row.assignee in (None, user.user_id))
+        ),
+        "review_valid": (
+            not independent
+            or not row
+            or row.state not in ("approved", "scheduled")
+            or any(p["id"] == row.reviewer for p in reviewers)
+        ),
         "latest": summary(latest) if latest else None,
         "revision": {**summary(row), **row.data} if row else None,
         "history": [
@@ -263,7 +399,9 @@ async def preview(
     c = await entry(session, kind, slug, user)
     require(user.can("content:preview"))
     row = await selected(session, c, revision)
-    token, expires = create_content_preview_token(kind, slug, get_settings(), revision=row.id)
+    token, expires = create_content_preview_token(
+        kind, slug, get_settings(), content_id=c.id, revision=row.id
+    )
     return {"preview_token": token, "expires_at": expires}
 
 
@@ -297,6 +435,7 @@ async def save(session, c, last, user, change):
         if current
         else {**base, "base": base, "translations": {}, "source_revision": number}
     )
+    definition = await content_type_definition(session, get_settings(), c.content_type_id)
     if change.action in ("restore", "undo"):
         require(can_edit(user, c))
         old = await selected(session, c, change.revision)
@@ -307,7 +446,8 @@ async def save(session, c, last, user, change):
             ensure(old.published_version == c.version and not current)
         value = old.data["base"] if undo else old.data
         data.update(
-            fields=value["fields"], meta=value["meta"], source_revision=number, translations={}
+            fields=identify_fields_or_422(definition, value["fields"], previous=data["fields"]),
+            meta=value["meta"], source_revision=number, translations={},
         )
         for code, prev in old.data["translations"].items():
             loc, t = await language(session, c, code)
@@ -321,8 +461,11 @@ async def save(session, c, last, user, change):
             elif old.published_version is None:
                 ensure(identity(t) == (prev["id"], prev["version"]))
             target = prev["before"] if undo else prev
+            restored = identify_fields_or_422(
+                definition, target["fields"], source=data["fields"], previous=t.fields if t else None
+            )
             data["translations"][code] = translation_snapshot(
-                t, loc, target["fields"], data, user, status=target["status"], meta=target["meta"]
+                t, loc, restored, data, user, status=target["status"], meta=target["meta"]
             )
             if not undo and prev["source"] != value["fields"]:
                 data["translations"][code].update(
@@ -337,8 +480,10 @@ async def save(session, c, last, user, change):
             ensure((prev["id"], prev["version"], prev["locale_id"]) == (*identity(t), loc.id))
         if change.fields is None:
             raise HTTPException(422, "Translation fields required")
-        definition = await content_type_definition(session, get_settings(), c.content_type_id)
-        fields = validate_fields_or_422(definition, change.fields, translation=True)
+        fields = prepare_fields_for_write(
+            definition, change.fields, source=data["fields"],
+            previous=prev["fields"] if prev else t.fields if t else None,
+        )
         data["translations"][change.locale] = translation_snapshot(
             t, loc, fields, data, user, meta=t.meta if t else None
         )
@@ -349,8 +494,31 @@ async def save(session, c, last, user, change):
         if data["fields"] != change.fields:
             data["source_revision"] = number
         data.update(
-            fields=change.fields, meta=change.meta if change.meta is not None else data["meta"]
+            fields=identify_fields_or_422(definition, change.fields, previous=data["fields"]),
+            meta=change.meta if change.meta is not None else data["meta"],
         )
+    authors = await contributors(session, c, current) if current else set()
+    if not current and c.status != "published" and c.version > 1:
+        # Ordinary draft saves may involve more than the first and last writer.
+        last_release = await session.scalar(
+            select(func.max(ContentVersion.version)).where(
+                ContentVersion.content_id == c.id,
+                ContentVersion.status == "published",
+            )
+        )
+        authors.update(
+            await session.scalars(
+                select(ContentVersion.created_by).distinct().where(
+                    ContentVersion.content_id == c.id,
+                    ContentVersion.version > (last_release or 0),
+                    ContentVersion.created_by.is_not(None),
+                )
+            )
+        )
+    if change.action in ("restore", "undo"):
+        authors.update(await contributors(session, c, old))
+    authors.add(user.user_id)
+    data["contributors"] = sorted(authors)
     row = Revision(
         content_id=c.id,
         number=number,
@@ -361,6 +529,8 @@ async def save(session, c, last, user, change):
         note=current.note if current else None,
     )
     if current:
+        if row.assignee and row.assignee in await contributors(session, c, row) and await require_review(session):
+            row.assignee = None
         current.state = "superseded"
     session.add(row)
     return row
@@ -392,8 +562,9 @@ async def validate(session, c, row, *, check_numbers=False):
     validate_fields_or_422(definition, row.data["fields"])
     for code, part in row.data["translations"].items():
         ensure(
-            translation_fields(part["source"], shared_names(definition["fields"]))
-            == translation_fields(row.data["fields"], shared_names(definition["fields"])),
+            same_translation_fields(
+                part["source"], row.data["fields"], shared_names(definition["fields"])
+            ),
             "Review translation against the new source: " + code,
         )
         loc, t = await language(session, c, code)
@@ -431,6 +602,7 @@ def release_rights(user, row):
 
 async def publish(session, background, c, row, actor, *, scheduled=False):
     release_rights(actor, row)
+    independent = await check_review(session, c, row)
     definition = await validate(session, c, row)
     fields, meta = await plugins_before_save(
         session,
@@ -446,8 +618,13 @@ async def publish(session, background, c, row, actor, *, scheduled=False):
         fields == row.data["fields"] or not row.data["translations"],
         "Plugin modified translated source",
     )
+    if independent:
+        ensure(
+            fields == row.data["fields"] and meta == row.data["meta"],
+            "Plugin changed approved fields. Review the resulting changes before release.",
+        )
     previous = c.status
-    c.fields = validate_fields_or_422(definition, fields)
+    c.fields = prepare_fields_for_write(definition, fields, previous=c.fields)
     c.meta = meta
     await check_page_release(
         session, c.content_type_id, c.fields, c.id, row.data["translations"], slug=c.slug
@@ -479,7 +656,9 @@ async def publish(session, background, c, row, actor, *, scheduled=False):
             session.add(t)
         else:
             t.version += 1
-        t.fields = validate_fields_or_422(definition, part["fields"], translation=True)
+        t.fields = prepare_fields_for_write(
+            definition, part["fields"], previous=t.fields, source=c.fields
+        )
         t.meta = part["meta"]
         t.translated_by = part["author"]
         t.status = part["status"]
@@ -523,8 +702,14 @@ async def transition(session, c, row, user, change, background):
         require(contributor)
         ensure(row.state in ("editing", "changes", "review"))
         if change.assignee:
+            independent = await require_review(session)
+            if independent:
+                require(change.assignee not in await contributors(session, c, row))
+            reviewers = await people(
+                session, independent=independent, translated=bool(row.data["translations"])
+            )
             ensure(
-                any(p["id"] == change.assignee for p in await people(session)),
+                any(p["id"] == change.assignee for p in reviewers),
                 "Reviewer unavailable",
             )
         row.assignee = change.assignee
@@ -537,6 +722,9 @@ async def transition(session, c, row, user, change, background):
         require(editor and (not row.assignee or user.user_id == row.assignee))
         ensure(row.state == "review")
         if action == "approve":
+            if await require_review(session):
+                require(user.user_id not in await contributors(session, c, row))
+                require(eligible(user.permissions, bool(row.data["translations"])))
             await validate(session, c, row)
         row.state = "approved" if action == "approve" else "changes"
         row.note = change.note
@@ -545,6 +733,7 @@ async def transition(session, c, row, user, change, background):
         require(editor or (row.state == "review" and contributor))
         ensure(row.state in ("review", "approved"))
         row.state = "editing"
+        row.reviewer = None
     elif action == "discard":
         require(editor or (can_edit(user, c) and row.state in ("editing", "changes")))
         ensure(row.state != "scheduled")
@@ -557,6 +746,7 @@ async def transition(session, c, row, user, change, background):
         row.state = "approved"
     elif action in ("schedule", "reschedule"):
         release_rights(user, row)
+        await check_review(session, c, row)
         ensure(row.state == ("approved" if action == "schedule" else "scheduled"))
         when = normalize_datetime_to_utc(change.publish_at)
         if not when or when <= utc_now() or not change.publish_at.tzinfo:

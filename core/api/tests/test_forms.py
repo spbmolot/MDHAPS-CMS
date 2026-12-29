@@ -418,19 +418,25 @@ def test_studio_uses_published_localized_choices_and_rechecks_them(api):
     assert "hidden" not in public.text and "Secret" not in public.text
     services, specialists = public.json()["fields"]
     preview = client.get(FORMS + "/options", headers=admin, params={"locale": "en"})
-    assert preview.json() == {"service": services["options"], "specialist": specialists["options"]}
-    assert services["options"][0] == {
+    # Preview choices have the same labels, without a visitor's signed snapshots.
+    for item in (services, specialists):
+        assert all(o["offer"]["token"] for o in item["options"])
+        assert preview.json()[item["type"]] == [
+            {k: v for k, v in o.items() if k != "offer"} for o in item["options"]
+        ]
+    assert preview.json()["service"][0] == {
         "label": {"en": "House"},
         "value": "house",
         "specialist": "vera",
     }
-    assert specialists["options"] == [{"label": {"en": "Вера"}, "value": "vera"}]
+    assert preview.json()["specialist"] == [{"label": {"en": "Вера"}, "value": "vera"}]
     data = visitor(client)
     assert send(client, dict(data, values={"offer": "house", "staff": "hidden"})).status_code == 422
     assert send(client, dict(data, values={"offer": "made-up", "staff": "vera"})).status_code == 422
     assert send(client, dict(data, values={"offer": "house", "staff": "vera"})).status_code == 201
     saved = client.get(LEADS, headers=admin).json()["items"][0]
-    assert saved["fields"][0]["options"] == [services["options"][0]]
+    assert saved["fields"][0]["options"] == [{"value": "house", "label": {"en": "House"}}]
+    assert "token" not in json.dumps(saved)
     assert saved["values"] == {"offer": "house", "staff": "vera"}
     assert stats(api)["submissions"] == 1
     check = FORMS + "/catalog-impact?content_id="
@@ -516,7 +522,7 @@ def test_offer_survives_a_later_edit_but_cannot_move_between_choices(api):
     data = visitor(client)
     data["values"] = {"project": "house"}
     data["offers"] = {"project": {"current": initial["token"]}}
-    # Editing the translation after the tab opened must not rewrite the submitted offer.
+    # A change before submission requires a fresh confirmation, without consuming the attempt.
     assert (
         client.put(
             translation + "/en",
@@ -525,10 +531,18 @@ def test_offer_survives_a_later_edit_but_cannot_move_between_choices(api):
         ).status_code
         == 200
     )
+    conflict = send(client, data)
+    assert conflict.status_code == 409
+    diff = conflict.json()["detail"]["option"]["offer"]
+    assert diff["previous"] == initial and diff["duration"] == "From 16 weeks"
+    assert stats(api)["submissions"] == 1
+    data["offers"]["project"] = {"current": diff["token"], "previous": initial["token"]}
+    assert send(client, data).status_code == 409
+    data["offers"]["project"]["confirmed"] = True
     assert send(client, data).status_code == 201
     saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]
-    assert saved["options"] == [{"value": "house", "label": {"en": "House"}}]
-    assert saved["offer"] == {k: v for k, v in initial.items() if k != "token"}
+    assert saved["options"] == [{"value": "house", "label": {"en": "New house"}}]
+    assert saved["offer"]["previous"] == {k: v for k, v in initial.items() if k != "token"}
     assert "token" not in json.dumps(saved)
     # If the offer changed between the detail page and the form, keep both.
     changed, interior = options(offer=initial["token"])
@@ -545,7 +559,9 @@ def test_offer_survives_a_later_edit_but_cannot_move_between_choices(api):
     ):
         data["offers"] = {"project": bad} if bad else {}
         assert send(client, data).status_code == 409
-    data["offers"] = {"project": {"current": changed["token"], "previous": initial["token"]}}
+    data["offers"] = {
+        "project": {"current": changed["token"], "previous": initial["token"], "confirmed": True}
+    }
     assert send(client, data).status_code == 201
     saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]["offer"]
     assert saved["previous"]["duration"] == "From 12 weeks"
@@ -557,7 +573,7 @@ def test_offer_survives_a_later_edit_but_cannot_move_between_choices(api):
     assert send(client, data).status_code == 422
 
 
-def test_studio_keeps_the_french_offer_across_a_source_change(api):
+def test_studio_confirms_a_changed_french_offer_and_keeps_it_after_submit(api):
     from tests.test_studio_shared import STUDIO
 
     client, admin = api
@@ -601,8 +617,18 @@ def test_studio_keeps_the_french_offer_across_a_source_change(api):
     after = form(offer=before["token"])
     assert page() == after["duration"] == "À partir de 16 semaines"
     assert after["previous"] == before
+    assert send(client, data).status_code == 409
+    data["offers"]["service"] = {
+        "current": after["token"],
+        "previous": before["token"],
+        "confirmed": True,
+    }
     assert send(client, data).status_code == 201
+    assert client.put(
+        path + "/house", headers=admin, json={"fields": {"minimum_weeks": 20}}
+    ).is_success
     saved = client.get(LEADS, headers=admin).json()["items"][0]["fields"][0]["offer"]
-    assert saved["duration"] == "À partir de 12 semaines" and saved["version"] == 1
+    assert saved["duration"] == "À partir de 16 semaines" and saved["version"] == 2
+    assert saved["previous"]["duration"] == "À partir de 12 semaines"
     assert saved["translation_version"] == 1
     assert after["version"] == 2 and after["translation_version"] == 1

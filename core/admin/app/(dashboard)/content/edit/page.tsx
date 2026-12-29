@@ -25,8 +25,10 @@ import {
 import { apiFetch } from '@/lib/api';
 import { announceSourceChange } from '@/lib/translationUpdates';
 import { useAccess } from '@/lib/access';
+import { useIndependentReview } from '@/components/EditorialPolicy';
+import { approvalCopy } from '@/lib/approvalCopy';
 import { parseApiErrorResponse } from '@/lib/apiError';
-import { buildPreviewUrl } from '@/lib/preview';
+import { buildPreviewUrl, usePreviewRoute } from '@/lib/preview';
 import { dateTimeLocalToIso, isoToDateTimeLocal, isScheduleRangeValid } from '@/lib/scheduling';
 import { isValidSlug } from '@/lib/slug';
 import { useI18n } from '@/lib/i18n';
@@ -78,8 +80,11 @@ function seoValue(value: unknown) {
 export default function EditContentPage() {
   const router = useRouter();
   const { can, canEdit, canVisit, account } = useAccess();
+  const independent = useIndependentReview();
   const [savedEntry, setSavedEntry] = useState<Content | null>(null);
-  const editable = savedEntry && canEdit(savedEntry);
+  const protectedRelease =
+    independent && (savedEntry?.status === 'published' || !!savedEntry?.publish_at);
+  const editable = savedEntry && canEdit(savedEntry) && !protectedRelease;
   const { t, locale } = useI18n();
   const searchParams = useSearchParams();
   const contentType = searchParams.get('type') || 'post';
@@ -185,7 +190,8 @@ export default function EditContentPage() {
     );
   }, [savedSnapshot, slug, status, publishAt, unpublishAt, values, meta]);
 
-  const canPreview = can('content:preview') && (contentType === 'post' || contentType === 'page');
+  const previewRoute = usePreviewRoute(contentType, can('content:preview'));
+  const canPreview = !!previewRoute;
 
   const handlePreview = async () => {
     setPreviewLoading(true);
@@ -206,7 +212,12 @@ export default function EditContentPage() {
         throw new Error(t('content.previewError'));
       }
 
-      const url = buildPreviewUrl(contentType, originalSlug, data.preview_token);
+      const url = buildPreviewUrl(
+        previewRoute,
+        originalSlug,
+        data.preview_token,
+        translation ?? ''
+      );
       if (!url) {
         throw new Error(t('content.previewError'));
       }
@@ -325,11 +336,17 @@ export default function EditContentPage() {
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 <Link
                   className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary hover:bg-primary/[.15]"
-                  href={`/content/work?type=${encodedContentType}&slug=${encodedOriginalSlug}`}
+                  href={
+                    `/content/work?type=${encodedContentType}&slug=${encodedOriginalSlug}` +
+                    (translation ? `&translation=${encodeURIComponent(translation)}` : '')
+                  }
                 >
                   <NotebookPen size={16} aria-hidden />
                   {t('editorial.work')}
                 </Link>
+                {independent && (
+                  <span className="text-sm text-muted">{approvalCopy[locale].work}</span>
+                )}
                 {editable && savedEntry.status === 'published' && (
                   <span className="text-sm text-warning">{t('editorial.live')}</span>
                 )}
@@ -516,6 +533,7 @@ export default function EditContentPage() {
                 </section>
               </div>
               <ContentSettings
+                independent={independent}
                 contentType={contentType}
                 originalSlug={originalSlug}
                 slug={slug}
@@ -595,6 +613,7 @@ export default function EditContentPage() {
 
           {can('versions:read') && (
             <VersionHistory
+              readOnly={protectedRelease}
               contentType={contentType}
               slug={originalSlug}
               currentVersion={version}
@@ -603,18 +622,21 @@ export default function EditContentPage() {
             />
           )}
 
-          {can('translations:read') && savedEntry && savedEntry.slug === originalSlug && (
-            <TranslationManager
-              key={JSON.stringify([savedEntry.id, translation])}
-              contentId={savedEntry.id}
-              contentType={contentType}
-              slug={originalSlug}
-              initialLanguage={translation}
-              sourceVersion={version}
-              fields={translatableFields}
-              originalFields={savedEntry.fields}
-            />
-          )}
+          {(!independent || !can('translations:write')) &&
+            can('translations:read') &&
+            savedEntry &&
+            savedEntry.slug === originalSlug && (
+              <TranslationManager
+                key={JSON.stringify([savedEntry.id, translation])}
+                contentId={savedEntry.id}
+                contentType={contentType}
+                slug={originalSlug}
+                initialLanguage={translation}
+                sourceVersion={version}
+                fields={translatableFields}
+                originalFields={savedEntry.fields}
+              />
+            )}
         </div>
       )}
     </div>

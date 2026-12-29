@@ -5,8 +5,8 @@ host; POST /plugins/sync reads what the host has. Plugin settings may hold API
 keys, so all registry endpoints require plugins:manage. Action discovery is separate.
 """
 
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from app.core.logging import get_logger
 from app.db.models.plugin import Plugin
 from app.db.session import get_session
 from app.security.auth import TokenData, get_current_user, require_permission
+from app.services.extension_contract import check_manifest
 from app.services.plugins import (
     AFTER_HOOKS,
     BEFORE_HOOKS,
@@ -39,21 +40,21 @@ class PluginResponse(BaseModel):
     id: str
     slug: str
     name: str
-    description: Optional[str]
+    description: str | None
     version: str
-    author: Optional[str]
-    homepage: Optional[str]
+    author: str | None
+    homepage: str | None
     is_enabled: bool
     # False: the folder is gone from the server; True with load_error: it is there but broken
     is_available: bool
-    load_error: Optional[str]
+    load_error: str | None
     hooks: list[str]
     routes: list[dict[str, str]]
     content_types: list[str]
     extra_fields: dict[str, list[str]]
     has_settings: bool
     installed_at: datetime
-    last_enabled_at: Optional[datetime]
+    last_enabled_at: datetime | None
 
 
 class PluginListResponse(BaseModel):
@@ -113,6 +114,15 @@ async def list_plugins(
     """Plugins known to the registry (as of the last sync)."""
     plugins = (await session.execute(select(Plugin).order_by(Plugin.slug))).scalars().all()
     return list_response(list(plugins))
+
+
+@router.post("/check-compatibility")
+async def check_plugin_compatibility(
+    manifest: dict[str, Any],
+    current_user: TokenData = Depends(require_permission("plugins:manage")),
+) -> dict[str, Any]:
+    """Check a plugin.json against this API before copying or starting the plugin."""
+    return check_manifest("plugin", manifest)
 
 
 @router.post("/sync", response_model=PluginListResponse)
@@ -188,6 +198,7 @@ async def enable_plugin(
     current_user: TokenData = Depends(require_permission("plugins:manage")),
 ) -> PluginResponse:
     plugin = await get_plugin_or_404(session, slug)
+    check_manifest("plugin", plugin.manifest or {})
     if not plugin.is_available:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -205,7 +216,7 @@ async def enable_plugin(
             detail=f"Fill in the plugin settings first: {'; '.join(errors)}",
         )
     plugin.is_enabled = True
-    plugin.last_enabled_at = datetime.now(timezone.utc)
+    plugin.last_enabled_at = datetime.now(UTC)
     await session.flush()
     return plugin_to_response(plugin)
 

@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MDHAPS · Протокол проверки редакции</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      font:
+        16px/1.52 system-ui,
+        sans-serif;
+      color: #15302e;
+      background: #eef3ef;
+      --green: #11624e;
+      --line: #cddbd4;
+    }
+    body {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 36px 22px;
+    }
+    header,
+    footer,
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    header {
+      font-weight: 700;
+      color: var(--green);
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(1.8rem, 5vw, 2.7rem);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      margin: 28px 0 14px;
+    }
+    h2 {
+      font-size: 1.23rem;
+    }
+    a {
+      color: var(--green);
+      text-underline-offset: 3px;
+    }
+    article,
+    details {
+      background: white;
+      padding: 23px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      margin: 18px 0;
+    }
+    li {
+      margin-bottom: 8px;
+    }
+    button,
+    .button,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+      padding: 9px 14px;
+      border: 1px solid #b1c6bb;
+      background: white;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+    button,
+    .button,
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button:hover:not(:disabled),
+    .button:hover {
+      border-color: var(--green);
+    }
+    button.primary,
+    button[aria-pressed='true'] {
+      color: white;
+      background: var(--green);
+      border-color: var(--green);
+    }
+    :focus-visible {
+      outline: 3px solid #bf6500;
+      outline-offset: 2px;
+    }
+    input {
+      accent-color: var(--green);
+      width: 19px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      display: block;
+      margin: 6px 0 8px;
+    }
+    label {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 6px 0;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+    }
+    nav button {
+      padding: 10px 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    nav small {
+      display: block;
+      font-weight: 400;
+    }
+    .number {
+      font:
+        600 1.65rem/1.3 ui-monospace,
+        monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 24px;
+    }
+    .note {
+      font-size: 0.92rem;
+      color: #49655b;
+    }
+    summary {
+      margin-bottom: 8px;
+    }
+    code {
+      overflow-wrap: anywhere;
+    }
+    output {
+      font-weight: bold;
+      color: var(--green);
+    }
+    @media (max-width: 640px) {
+      body {
+        padding: 18px 12px;
+      }
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      article,
+      details {
+        padding: 15px;
+      }
+      nav {
+        gap: 4px;
+      }
+      nav small {
+        font-size: 0.7rem;
+      }
+    }
+    @media screen {
+      #all {
+        display: none;
+      }
+    }
+    @media print {
+      #all {
+        display: block;
+      }
+      #session,
+      details,
+      footer,
+      #notice {
+        display: none;
+      }
+      body {
+        background: white;
+        color: black;
+        padding: 0;
+      }
+      button,
+      footer,
+      nav,
+      .button {
+        display: none;
+      }
+      article {
+        break-inside: avoid;
+      }
+      details {
+        border: 0;
+        padding: 0;
+      }
+    }
+  </style>
+  <header>
+    MDHAPS 1.7 · Проверка редакции
+    <a href="task.html" target="_blank" rel="noopener">Задание участнику ↗</a>
+  </header>
+  <main>
+    <h1>Смогут ли редакторы выпустить страницу самостоятельно?</h1>
+    <p>
+      Успех засчитывается при выполнении всех шести шагов без помощи инженера. Согласование коллегой
+      входит в задание. Проведите пять отдельных сессий. Не записывайте имена, адреса сайтов, пароли
+      или личные данные.
+    </p>
+    <details>
+      <summary>Инструкция ведущему</summary>
+      <ol>
+        <li>
+          Нужна отдельная учебная установка с актуальными миграциями и темой Studio из примера,
+          русским оригиналом, английским переводом, опубликованной услугой «Загородный дом» и
+          работающим предпросмотром. Отключите внешние уведомления. Подготовьте пять отдельных
+          редакторских учётных записей и ещё одну для проверяющего с правами публикации текста и
+          переводов. В настройках включите независимую проверку.
+        </li>
+        <li>
+          Дайте каждому участнику только задание, номер, адреса сайта и админки, доступ к своей
+          учётной записи и имя проверяющего. Начните отсчёт после входа. Пауза нужна только для
+          технических перерывов. Не подсказывайте, на какую кнопку нажать. Если пришлось вмешаться,
+          отметьте помощь.
+        </li>
+        <li>
+          При первой отправке на согласование убедитесь, что автор не может одобрить работу.
+          Проверяющий читает и одобряет готовый материал из другой учётной записи. Исправления
+          вносит автор. Участнику не нужны права администратора.
+        </li>
+        <li>
+          <strong>Только после публикации</strong> передайте уточнение «Встреча начнётся в 14:00,
+          по-английски at 2 pm. Исправьте время на обеих страницах». Во время правки проверьте, что
+          читателям виден прежний текст. После повторного согласования и выпуска сверьте оба языка
+          как посетитель.
+        </li>
+        <li>
+          Отметьте завершённые шаги, затруднения и время. Завершите попытку и при отказе участника.
+          Сохраните протокол после каждой сессии. После проверки удалите временные учётные записи и
+          учебный сайт.
+        </li>
+      </ol>
+    </details>
+    <article>
+      <div class="bar">
+        <h2>Результат группы</h2>
+        <output id="result" aria-live="polite"></output>
+      </div>
+      <div class="bar">
+        <span id="counts"></span>
+        <select id="self" aria-label="Самосогласование">
+          <option value="">Самосогласование не проверено</option>
+          <option value="blocked">Самосогласование запрещено</option>
+          <option value="allowed">Автор смог одобрить сам</option>
+        </select>
+      </div>
+    </article>
+    <nav id="tabs" aria-label="Участники"></nav>
+    <article id="session">
+      <div class="bar">
+        <h2 id="who"></h2>
+        <span id="time" class="number">00:00</span>
+        <button id="start" class="primary">Начать</button>
+      </div>
+      <div id="steps" class="grid"></div>
+      <hr />
+      <label><input type="checkbox" id="help" />Потребовалась помощь инженера</label>
+      <label for="notes">Где возникли затруднения</label>
+      <textarea
+        id="notes"
+        rows="3"
+        maxlength="1500"
+        placeholder="Что участник ожидал увидеть и на каком шаге остановился"
+      ></textarea>
+      <div class="bar">
+        <span class="note" id="status"></span><button id="finish">Завершить попытку</button>
+      </div>
+    </article>
+    <section id="all"></section>
+  </main>
+  <footer>
+    <button id="save" class="primary">Сохранить протокол JSON</button
+    ><button id="load">Открыть протокол</button
+    ><input hidden id="file" type="file" accept=".json,application/json" /><button id="print">
+      Печать
+    </button>
+  </footer>
+  <p id="notice" role="status" class="note">
+    Данные находятся только в этой вкладке. Сохраните файл перед закрытием. Таймеры в сохранённом
+    файле приостановлены.
+  </p>
+  <script>
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const labels = [
+      'Страница собрана, блок перенесён, обсуждение найдено',
+      'Услуга найдена и связана со страницей',
+      'Подготовлен перевод, проверены оба размера экрана',
+      'Получено одобрение другого сотрудника',
+      'Обе версии доступны читателям',
+      'Ошибка исправлена, изменения одобрены и выпущены',
+    ];
+    let rows = Array.from({ length: 5 }, () => ({
+        ms: 0,
+        steps: labels.map(() => false),
+        help: false,
+        notes: '',
+        done: false,
+      })),
+      selected = 0,
+      since = null,
+      dirty = false;
+    const row = () => rows[selected],
+      ok = (r) => r.done && !r.help && r.steps.every(Boolean);
+    const elapsed = () => Math.round(row().ms + (since === null ? 0 : performance.now() - since));
+    function clock() {
+      const seconds = Math.floor(elapsed() / 1000);
+      $('time').textContent =
+        String(Math.floor(seconds / 60)).padStart(2, '0') +
+        ':' +
+        String(seconds % 60).padStart(2, '0');
+    }
+    function pause() {
+      if (since !== null) {
+        row().ms = elapsed();
+        since = null;
+        dirty = true;
+      }
+    }
+    function summary() {
+      const count = rows.filter((r) => r.done).length,
+        passed = rows.filter(ok).length;
+      $('counts').textContent = 'Завершили ' + count + ' из 5 · самостоятельно ' + passed + ' из 5';
+      $('result').textContent =
+        $('self').value === 'allowed'
+          ? 'Проверка не пройдена'
+          : count < 5
+            ? 'Нужны ещё ' + (5 - count)
+            : !$('self').value
+              ? 'Проверьте самосогласование'
+              : passed >= 4
+                ? 'Критерий выполнен'
+                : 'Критерий не выполнен';
+      $('status').textContent = row().done
+        ? ok(row())
+          ? 'Самостоятельно'
+          : 'Сценарий не пройден самостоятельно'
+        : row().steps.filter(Boolean).length + ' из 6 шагов';
+      rows.forEach((r, i) => {
+        const tab = $('person' + i);
+        tab.setAttribute('aria-pressed', String(i === selected));
+        tab.lastChild.textContent = ok(r)
+          ? 'Успех'
+          : r.done
+            ? 'Не зачтён'
+            : i === selected && since !== null
+              ? 'Идёт'
+              : r.ms
+                ? 'Пауза'
+                : 'Ожидает';
+      });
+    }
+    function render() {
+      const r = row();
+      $('who').textContent = 'Редактор ' + (selected + 1);
+      $('start').textContent = since !== null ? 'Пауза' : r.ms ? 'Продолжить' : 'Начать';
+      $('start').disabled = r.done;
+      $('finish').textContent = r.done ? 'Уточнить запись' : 'Завершить попытку';
+      $('finish').disabled = !r.done && since === null && !r.ms;
+      $('notes').value = r.notes;
+      $('help').checked = r.help;
+      r.steps.forEach((x, i) => {
+        $('step' + i).checked = x;
+      });
+      for (const field of document.querySelectorAll('#steps input,#help,#notes'))
+        field.disabled = r.done;
+      clock();
+      summary();
+    }
+    function changed() {
+      dirty = true;
+      $('notice').textContent = 'Есть несохранённые изменения.';
+      summary();
+    }
+    rows.forEach((_, i) => {
+      const btn = document.createElement('button');
+      btn.id = 'person' + i;
+      btn.textContent = '№ ' + (i + 1);
+      btn.append(document.createElement('small'));
+      btn.onclick = () => {
+        if (i !== selected) {
+          pause();
+          selected = i;
+          render();
+        }
+      };
+      $('tabs').append(btn);
+    });
+    labels.forEach((name, i) => {
+      const line = document.createElement('label'),
+        check = document.createElement('input');
+      check.id = 'step' + i;
+      check.type = 'checkbox';
+      check.onchange = () => {
+        row().steps[i] = check.checked;
+        changed();
+      };
+      line.append(check, name);
+      $('steps').append(line);
+    });
+    $('self').onchange = changed;
+    $('help').onchange = () => {
+      row().help = $('help').checked;
+      changed();
+    };
+    $('notes').oninput = () => {
+      row().notes = $('notes').value;
+      changed();
+    };
+    $('start').onclick = () => {
+      if (since === null) since = performance.now();
+      else pause();
+      changed();
+      render();
+    };
+    $('finish').onclick = () => {
+      pause();
+      row().done = !row().done;
+      changed();
+      render();
+    };
+    $('save').onclick = () => {
+      const data = {
+        format: 'mdhaps-pilot-1.7',
+        self: $('self').value,
+        labels,
+        rows: rows.map((r, i) => ({ ...r, ms: i === selected ? elapsed() : r.ms })),
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
+      );
+      a.download = 'mdhaps-editorial-pilot.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      dirty = since !== null;
+      $('notice').textContent = dirty
+        ? 'Снимок сохранён. Таймер продолжает работу.'
+        : 'Проверьте сохранённый файл в загрузках.';
+    };
+    $('load').onclick = () => {
+      $('file').click();
+    };
+    $('file').onchange = async () => {
+      const file = $('file').files[0];
+      if (!file) return;
+      try {
+        if (file.size > 100000) throw Error();
+        const data = JSON.parse(await file.text());
+        if (
+          data.format !== 'mdhaps-pilot-1.7' ||
+          !['', 'allowed', 'blocked'].includes(data.self) ||
+          !Array.isArray(data.rows) ||
+          data.rows.length !== 5
+        )
+          throw Error();
+        const restored = data.rows.map(({ ms, steps, help, notes, done }) => {
+          if (
+            !Number.isSafeInteger(ms) ||
+            ms < 0 ||
+            !Array.isArray(steps) ||
+            steps.length !== labels.length ||
+            !steps.every((x) => typeof x === 'boolean') ||
+            typeof notes !== 'string' ||
+            notes.length > 1500 ||
+            typeof help !== 'boolean' ||
+            typeof done !== 'boolean' ||
+            (done && ms === 0)
+          )
+            throw Error();
+          return { ms, steps, help, notes, done };
+        });
+        if (dirty && !confirm('Открыть выбранный протокол вместо текущего?')) return;
+        rows = restored;
+        selected = 0;
+        since = null;
+        $('self').value = data.self;
+        dirty = false;
+        render();
+        $('notice').textContent = 'Протокол загружен.';
+      } catch {
+        $('notice').textContent =
+          'Не удалось прочитать протокол. Текущие данные сохранены во вкладке.';
+      } finally {
+        $('file').value = '';
+      }
+    };
+    window.addEventListener('beforeprint', () => {
+      $('all').replaceChildren();
+      rows.forEach((r, i) => {
+        const card = document.createElement('article');
+        const total = Math.floor((i === selected ? elapsed() : r.ms) / 1000);
+        const text = [
+          'Редактор ' +
+            (i + 1) +
+            ' · ' +
+            (ok(r) ? 'Самостоятельно' : r.done ? 'Не зачтено' : 'Не завершено'),
+          Math.floor(total / 60) +
+            ' мин ' +
+            (total % 60) +
+            ' с · Помощь инженера — ' +
+            (r.help ? 'да' : 'нет'),
+          ...labels.map((x, k) => (r.steps[k] ? '✓ ' : '– ') + x),
+          r.notes,
+        ];
+        card.style.whiteSpace = 'pre-wrap';
+        card.style.overflowWrap = 'anywhere';
+        card.textContent = text.join('\n');
+        $('all').append(card);
+      });
+    });
+    $('print').onclick = () => window.print();
+    window.addEventListener('beforeunload', (e) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    });
+    render();
+    setInterval(clock, 500);
+  </script>
+</html>

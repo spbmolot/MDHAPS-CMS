@@ -256,7 +256,7 @@ export async function PageBlocks({
             block={block}
             images={images}
             first={standalone && index === 0}
-            key={index}
+            key={typeof block._block_id === 'string' ? block._block_id : index}
           />
         ))}
       </div>

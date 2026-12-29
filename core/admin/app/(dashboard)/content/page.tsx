@@ -32,7 +32,9 @@ import {
 } from '@/components/LibraryControls';
 import { apiFetch } from '@/lib/api';
 import { catalogWarning } from '@/components/forms/catalogImpact';
+import { deletionSummary } from '@/components/site-audit/deletion';
 import { useAccess } from '@/lib/access';
+import { useIndependentReview } from '@/components/EditorialPolicy';
 import { parseApiErrorResponse } from '@/lib/apiError';
 import { useContentTypes } from '@/lib/contentTypes';
 import { isFutureUnpublishTime, isScheduledForPublication } from '@/lib/scheduling';
@@ -84,6 +86,7 @@ interface ContentListResponse {
 export default function ContentPage() {
   const { t, locale } = useI18n();
   const { can, canCreate, canEdit, canVisit } = useAccess();
+  const independent = useIndependentReview();
   const searchParams = useSearchParams();
   const typeParam = searchParams.get('type');
   const { contentTypes, error: contentTypesError } = useContentTypes();
@@ -186,9 +189,9 @@ export default function ContentPage() {
     const origin = requestId.current;
     const deleting = action === 'delete';
     let message = deleting ? t('content.confirmDelete') : '';
+    let formsChecked = false;
     if (deleting) {
       if (canVisit('/dependencies')) {
-        const l = checkLabels[locale];
         dismissCheck();
         const controller = new AbortController();
         deleteCheck.current = controller;
@@ -211,19 +214,15 @@ export default function ContentPage() {
             setPreflight({ entry: item, scan });
             return;
           }
-          if (result.root.id !== item.id || result.root.slug !== item.slug) throw Error();
-          const { affected, affected_total = affected.length } = result;
-          if (affected_total) {
-            const entries = affected.slice(0, 6).map((entry) => '• ' + entry.title.slice(0, 74));
-            message +=
-              '\n\n' +
-              l.affected +
-              ' · ' +
-              affected_total.toLocaleString(locale) +
-              '\n' +
-              entries.join('\n');
-            if (entries.length < affected_total) message += '\n…';
-          }
+          if (
+            result.root.id !== item.id ||
+            result.root.slug !== item.slug ||
+            result.root.type !== contentType
+          )
+            throw Error();
+          const summary = deletionSummary(result, locale);
+          if (summary) message += '\n\n' + summary;
+          formsChecked = !!result.deletion;
         } catch {
           if (!controller.signal.aborted) setPreflight({ entry: item });
           return;
@@ -233,6 +232,7 @@ export default function ContentPage() {
       }
     }
     if (
+      !formsChecked &&
       action !== 'publish' &&
       item.status === 'published' &&
       ['service', 'specialist'].includes(contentType)
@@ -550,7 +550,7 @@ export default function ContentPage() {
                             <NotebookPen size={17} />
                           </Link>
                         )}
-                        {can('content:publish') && (
+                        {can('content:publish') && (published || !independent) && (
                           <button
                             type="button"
                             onClick={() => handleAction(item, action)}

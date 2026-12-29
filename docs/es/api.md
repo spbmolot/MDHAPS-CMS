@@ -83,3 +83,5 @@ def valid(body: bytes, secret: str, signature: str) -> bool:
 ```
 
 3. Elimina duplicados por suscripción y `X-Webhook-Event-ID`, guarda el evento antes de responder `2xx` y procesa las operaciones lentas de forma asíncrona. Comprueba los intentos de entrega en `GET /api/webhooks/{webhook_id}/deliveries`. Asegura que los reintentos sean seguros si el evento llega dos veces.
+
+Una sección del campo `blocks` puede incluir un `_block_id` de 32 caracteres hexadecimales en minúscula. Consérvalo al editar, mover, exportar e importar. Usa el mismo identificador para la traducción vinculada. Asigna uno nuevo a cada copia. No puede repetirse en un mismo registro o traducción.

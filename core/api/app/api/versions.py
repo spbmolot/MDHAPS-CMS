@@ -23,8 +23,9 @@ from app.db.models.content_version import ContentVersion
 from app.db.session import get_session
 from app.security.auth import TokenData, require_permission
 from app.services.audit import record_audit, request_ip
+from app.services.editorial_policy import check_direct_release
 from app.services.events import emit_content_event
-from app.services.publication import validate_fields_or_422
+from app.services.publication import prepare_fields_for_write
 from app.services.themes import check_page_release
 from app.services.translation_state import version_differences
 
@@ -323,8 +324,9 @@ async def restore_version(
     # A snapshot can predate newly required fields or a narrower set of block
     # types and choices. Validate a copy before changing the live entry.
     definition = await content_type_definition(session, settings, content_type)
-    restored_fields = validate_fields_or_422(definition, version.fields)
+    restored_fields = prepare_fields_for_write(definition, version.fields, previous=content.fields)
     if content.status == "published" or content.publish_at:
+        await check_direct_release(session)
         await check_page_release(session, content_type, restored_fields, content.id, slug=version.slug)
     previous_slug = content.slug
     before_audit = audit_content_snapshot(content)

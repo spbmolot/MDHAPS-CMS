@@ -2,16 +2,16 @@
 
 ## Qué descargar
 
-Descarga todos los archivos de una misma versión en la [página de versiones de MDHAPS](https://github.com/spbmolot/MDHAPS-CMS/releases). Los nombres de archivo siguientes corresponden a la versión `1.3.1`.
+Descarga todos los archivos de una misma versión en la [página de versiones de MDHAPS](https://github.com/spbmolot/MDHAPS-CMS/releases). Los nombres de archivo siguientes corresponden a la versión `1.9.0`.
 
 | Archivo                        | Finalidad                                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `mdhaps-1.3.1.tar.gz`          | Código fuente para Linux con instaladores y ejemplos de configuración                          |
-| `mdhaps-1.3.1.zip`             | Los mismos archivos en formato ZIP para Windows                                                |
+| `mdhaps-1.9.0.tar.gz`          | Código fuente para Linux con instaladores y ejemplos de configuración                          |
+| `mdhaps-1.9.0.zip`             | Los mismos archivos en formato ZIP para Windows                                                |
 | `manifest.json`                | Revisión de Git, versiones de herramientas, rutas, tamaños, permisos y SHA-256 de cada archivo |
 | `SHA256SUMS`                   | Sumas de comprobación de ambos archivos de código y del manifiesto                             |
-| `mdhaps-1.3.1-docs.zip`        | Manual sin conexión en diez idiomas                                                            |
-| `mdhaps-1.3.1-docs.zip.sha256` | Suma de comprobación del manual                                                                |
+| `mdhaps-1.9.0-docs.zip`        | Manual sin conexión en diez idiomas                                                            |
+| `mdhaps-1.9.0-docs.zip.sha256` | Suma de comprobación del manual                                                                |
 
 Usa los archivos con el nombre del proyecto. Los paquetes Source code generados por GitHub pueden diferir en contenido y sumas de comprobación. La instalación descarga dependencias por la red. Para leer el manual sin conexión, descomprime todo el archivo del manual y abre `index.html` en la carpeta resultante.
 
@@ -22,14 +22,14 @@ Descarga el paquete de tu plataforma y `SHA256SUMS` en la misma carpeta. Confirm
 En Linux ejecuta estos comandos en la carpeta de descarga. Para verificar juntos los tres archivos, descarga ambos paquetes y el manifiesto y ejecuta `sha256sum --check SHA256SUMS`.
 
 ```bash
-grep -F '  mdhaps-1.3.1.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-1.3.1.tar.gz
+grep -F '  mdhaps-1.9.0.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-1.9.0.tar.gz
 ```
 
 En Windows usa PowerShell. Elige una ruta de extracción sin usar.
 
 ```powershell
-$archive = "mdhaps-1.3.1.zip"
+$archive = "mdhaps-1.9.0.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -38,7 +38,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-Tras verificar, abre `mdhaps-1.3.1` y sigue la [guía de instalación](installation.md). Conserva el manifiesto y el paquete para restaurar esta versión exacta del programa en caso de reversión.
+Tras verificar, abre `mdhaps-1.9.0` y sigue la [guía de instalación](installation.md). Conserva el manifiesto y el paquete para restaurar esta versión exacta del programa en caso de reversión.
 
 ## Compilaciones locales para responsables de mantenimiento
 
@@ -70,22 +70,90 @@ python tools/release/manual.py
 El código queda en `dist/release` y el manual sin conexión en `dist/manual`. Para una compilación nueva usa carpetas de salida vacías. Puedes elegir otra para el código. El ejemplo también comprueba que la etiqueta solicitada coincida con el número de versión.
 
 ```sh
-python tools/release/source.py build --tag v1.3.1 --output dist/candidate
-python tools/release/source.py verify --tag v1.3.1 --output dist/candidate
+python tools/release/source.py build --tag v1.9.0 --output dist/candidate
+python tools/release/source.py verify --tag v1.9.0 --output dist/candidate
 ```
 
 El generador contrasta con Git rutas, tipos, modos y contenido de archivos en ambos paquetes. Rechaza enlaces, conflictos de mayúsculas y minúsculas, archivos locales de entorno y datos comunes de ejecución en carpetas de código. Revisa los cambios a mano antes de enviarlos. Un filtro de rutas no detecta secretos incrustados en el código. Revisa también [licencias y atribución](licensing.md).
 
 ## Comprobaciones y borradores en GitHub
 
-1. La [CI](../../.github/workflows/ci.yml) prueba la actualización con SQLite y la [prueba de reversión](../../.github/workflows/profile.yml) la comprueba con PostgreSQL y acceso al sitio a través de nginx. Ambas pruebas parten del código de `v1.0.0`, actualizan el esquema de `026` a `028` y verifican que se puedan restaurar la versión anterior y sus datos. Para repetir la prueba de SQLite en local, ejecuta `python deploy/installers/recovery_drill.py --require-node-build` en un clon de Git que incluya la etiqueta de la versión.
+1. La [CI](../../.github/workflows/ci.yml) prueba la actualización con SQLite y la [prueba de reversión](../../.github/workflows/profile.yml) la comprueba con PostgreSQL y acceso al sitio a través de nginx. Ambas pruebas parten del código de `v1.0.0`, actualizan el esquema de `026` a `031` y verifican que se puedan restaurar la versión anterior y sus datos. Para repetir la prueba de SQLite en local, ejecuta `python deploy/installers/recovery_drill.py --require-node-build` en un clon de Git que incluya la etiqueta de la versión.
 2. Prueba una versión candidata ejecutando manualmente [Source distribution](../../.github/workflows/distribution.yml) en Actions. Linux y Windows generan y verifican ambos paquetes, extraen el formato nativo, comprueban los requisitos del instalador e instalan las dependencias desde el archivo de bloqueo.
 3. Busca `mdhaps-source-Linux`, `mdhaps-source-Windows` y `mdhaps-offline-manual` en los resultados de CI. Los artefactos se conservan 14 días. Una ejecución manual termina sin crear una versión.
-4. Solo cuando decidas publicar, envía una etiqueta nueva como `v1.3.1` para el commit verificado. Protege las etiquetas `v*` con reglas del repositorio. Crear la etiqueta vuelve a ejecutar CI y la prueba de actualización y reversión. Si todo pasa, otra tarea con `contents: write` comprueba manifiestos, sumas y commit etiquetado. Adjunta los archivos de una compilación del código y de la compilación independiente del manual a un [borrador sin publicar](https://cli.github.com/manual/gh_release_create).
+4. Solo cuando decidas publicar, envía una etiqueta nueva como `v1.9.0` para el commit verificado. Protege las etiquetas `v*` con reglas del repositorio. Crear la etiqueta vuelve a ejecutar CI y la prueba de actualización y reversión. Si todo pasa, otra tarea con `contents: write` comprueba manifiestos, sumas y commit etiquetado. Adjunta los archivos de una compilación del código y de la compilación independiente del manual a un [borrador sin publicar](https://cli.github.com/manual/gh_release_create).
 5. Abre el borrador, revisa los adjuntos y añade instrucciones de migración y reversión a las notas de versión. Si se interrumpió la carga, comprueba primero si hay un borrador parcial. Un responsable de mantenimiento publica la versión. [Publicar paquetes en npm](../../.github/workflows/release.yml) y [actualizar servidores](../../.github/workflows/deploy.yml) son operaciones separadas.
 
-Ambas pruebas cubren además `1.2.0` → `1.3.0` y la actualización desde `1.3.0` al código actual sin cambiar el esquema. Ejecute el siguiente comando para ensayar esta última actualización y su reversión en local. Compare contenidos, archivos y correspondencias con los registros de origen.
+Ambas comprobaciones cubren el paso de `1.2.0` a `1.3.0` sin cambiar el esquema y las actualizaciones desde `1.3.0` y `1.3.1` a la versión actual. El siguiente comando prueba la última actualización y su reversión. Compara los registros, los archivos y las asociaciones de importación.
 
 ```sh
-python deploy/installers/recovery_drill.py --from-ref v1.3.0 --require-node-build
+python deploy/installers/recovery_drill.py --from-ref v1.3.1 --require-node-build
 ```
+
+## Previsión de compatibilidad en modo de solo lectura
+
+Desde `core/api` de la versión candidata, defina `DATABASE_URL` para una copia de prueba, `CONFIG_DIR` y `THEMES_DIR`. Para los complementos activos, dirija `PLUGINS_DIR` a una copia de sus archivos. SQLite requiere una base desconectada sin datos pendientes en el diario ni en el WAL. PostgreSQL usa una sola transacción de lectura. Ambos comandos devuelven JSON sin consultar servicios externos.
+
+```sh
+python -B -m scripts.upgrade_preflight --target 1.9.0
+python -B -m scripts.upgrade_preflight
+```
+
+El primer comando comprueba los requisitos de 1.9.0. El segundo hace una previsión para 2.0.0 a partir de los esquemas, bloques de página, temas, complementos, integraciones y colas conocidos. La versión de la API coincide por defecto con la de destino. Para indicar otras versiones, use `--target-api`, `--target-sdk` y `--target-plugin-api`. En la instalación de prueba 1.9.0, el tema activo Default acepta 1.9 y devuelve `theme_incompatible` para 2.0 debido al límite `<2.0.0`. Use una versión del tema ya probada. Cambiar el límite no demuestra la compatibilidad.
+
+El código de salida 0 indica que no se conocen impedimentos, 1 un error de comprobación y 2 impedimentos o falta de datos. Resuelva los problemas de `blockers`, reúna pruebas para `unknowns` y revise `warnings` y `not_checked`. Documente por separado las excepciones aprobadas con su motivo, responsable y fecha de revisión. No anulan los fallos. Repita la comprobación tras las correcciones.
+
+## Ensayo de actualización y reversión
+
+En la raíz de un clon de confianza con la etiqueta `v1.3.1`, prepare Python 3.12 con las dependencias de la API, Docker para Redis y las herramientas de PostgreSQL en `PATH` (`initdb`, `pg_ctl`, `createdb`, `psql`, `pg_dump`, `pg_restore`). En Linux use una cuenta sin privilegios. El ejemplo usa una copia guardada del código fuente 1.8.0 en `../mdhaps-1.8.0` sin presuponer que exista una etiqueta publicada. Elija un nombre nuevo para el informe.
+
+```sh
+python tests/compatibility/upgrade_path.py --latest-1x ../mdhaps-1.8.0 --direct --engine both --redis-docker --report rehearsal.json
+```
+
+Las pruebas en SQLite y PostgreSQL cubren 1.3.1 → 1.8.0 → 1.9.0, 1.8.0 → 1.9.0 y la ruta directa 1.3.1 → 1.9.0. Si no dispone de una copia de 1.8.0, sustituya `--latest-1x ../mdhaps-1.8.0` por `--latest-ref v1.3.1` para probar solo la ruta directa. Repita `--via` en orden ascendente para las versiones intermedias anteriores a la última 1.x.
+
+Cada paso verifica la revisión de la base, el contenido, la traducción, los bloques, el archivo multimedia, el formulario y las solicitudes. También prueba una nueva publicación y una nueva solicitud. Para la [reversión](recovery.md), se restaura la copia inicial en otra base vacía con el código anterior. Los datos guardados deben permanecer y los registros de prueba posteriores deben desaparecer. En producción, pause antes las escrituras o acuerde cómo trasladar los cambios posteriores a la copia.
+
+Compare `preflight_before` y `preflight_after`. Los impedimentos o las incógnitas que queden al final hacen fallar la prueba. En el ensayo de 1.9, `two_ready` sigue siendo falso. Para probar 2.0 se necesitan la última versión 1.x por separado, el código real de la candidata, los dos motores y `--candidate ../mdhaps-2.0.0 --require-2`. La previsión por sí sola no comprueba las migraciones futuras.
+
+En Windows se superaron las seis pruebas de actualización y reversión con SQLite 3.49.1 y PostgreSQL 17.6. En 1.3.1, `schema_upgrade_required` señalaba la revisión 028. Tras migrar a 031, las seis comprobaciones devolvieron `no_blockers_found`. La restauración conservó todos los registros y solicitudes verificados de las copias.
+
+## Instalación limpia y reinicio
+
+Las [pruebas de carga y actualización](../../.github/workflows/scale.yml) y las [pruebas de instalación](../../.github/workflows/installation-rehearsal.yml) se ejecutan antes de crear el borrador de la versión. Las segundas cubren directorios vacíos, reinicio de procesos, actualización, restauración y Studio en Linux y Windows. En local se necesitan las dependencias del flujo de trabajo, incluido Chromium. En las máquinas Windows alojadas, `--tcp-fixture` activa un emulador de Redis.
+
+Las pruebas locales cubrieron la instalación en Windows con Studio y solo la API en un contenedor Linux con Python preinstalado. No se reinició ninguno de los sistemas operativos.
+
+```sh
+pnpm exec playwright install chromium
+python tests/compatibility/installation.py --output installation-report.json
+```
+
+Compruebe por separado un reinicio real en equipos de prueba limpios con Windows y Linux. La herramienta crea publicaciones, formularios y solicitudes. Instale 1.3.1 y ejecute los comandos desde una copia independiente de la candidata en el mismo equipo. Sustituya `https://cms.test` por un origen HTTPS cuyo nombre resuelva a la IP local del equipo. Use `--ca` para una autoridad de certificación de prueba. Conserve el mismo archivo de seguimiento fuera de la instalación. Para Studio, repita todos los pasos en otro sitio con un archivo de seguimiento diferente, la importación de `examples/studio` y `--theme studio`.
+
+Defina temporalmente las variables de entorno `MDHAPS_ADMIN_EMAIL` y `MDHAPS_ADMIN_PASSWORD`. Compruebe el inicio de sesión, la publicación y la recepción de una solicitud.
+
+```sh
+python tests/compatibility/installation_probe.py installed --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
+```
+
+Reinicie el sistema operativo a mano, vuelva a definir las variables y espere a que arranquen los servicios. La herramienta comprueba que se ha reiniciado el mismo equipo.
+
+```sh
+python tests/compatibility/installation_probe.py rebooted --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
+```
+
+Cree y verifique una copia de seguridad, actualice el sitio a 1.9.0 y compruebe los datos antiguos y nuevos.
+
+```sh
+python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 1.9.0 --receipt ../machine.json --disposable-site
+```
+
+Restaure el código de 1.3.1 y los datos guardados, conservando el archivo de seguimiento.
+
+```sh
+python tests/compatibility/installation_probe.py restored --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
+```
+
+Compruebe las publicaciones y solicitudes originales. Los datos exclusivos de la candidata deben haber desaparecido. Guarde los resultados de cada sistema y tema. El reinicio automático de procesos no demuestra que se haya reiniciado el equipo.

@@ -27,11 +27,14 @@ import {
   type FieldValues,
 } from '@/lib/fieldValues';
 import { useI18n, useT } from '@/lib/i18n';
+import { copyListItem } from '@/lib/blockIdentity';
+import BlockLinks from '@/components/translation-center/BlockLinks';
 import { visualLabels } from '@/components/visual/labels';
 import { useAccess } from '@/lib/access';
 import SectionLibrary from '@/components/SectionLibrary';
 import { DiscussionTarget } from '@/components/editor-tools/Discussions';
 import MediaPicker from '@/components/MediaPicker';
+import RelationPicker, { RelationLanguage } from '@/components/RelationPicker';
 import {
   badgePrimary,
   btnSm,
@@ -59,6 +62,7 @@ interface ContentFieldsProps {
   errors?: FieldErrors;
   prefix?: string;
   translation?: boolean;
+  original?: FieldValues;
 }
 
 /** A new tab lets the admin enable the preset without losing the open draft. */
@@ -91,9 +95,11 @@ export default function ContentFields({
   language,
   onApplyPage,
   translation = false,
+  original,
 }: ContentFieldsProps) {
   const readOnly = useContext(ContentReadOnly);
   const { locale } = useI18n();
+  const inheritedLanguage = useContext(RelationLanguage);
   const fields = useMemo(
     () =>
       page && !prefix ? schemaFields.map((field) => pageBlockLabels(field, locale)) : schemaFields,
@@ -109,7 +115,10 @@ export default function ContentFields({
       ? fields.find((f) => f.name === 'blocks' && f.type === 'blocks')
       : undefined;
   return (
-    <>
+    <RelationLanguage.Provider value={language || inheritedLanguage}>
+      {translation && original && !readOnly && (
+        <BlockLinks fields={fields} original={original} values={values} onChange={onChange} />
+      )}
       {blocks && (
         <>
           <button
@@ -128,6 +137,7 @@ export default function ContentFields({
                 field={blocks}
                 fields={fields}
                 values={values}
+                original={original}
                 language={language}
                 onClose={() => setVisual(false)}
                 onApply={(changes) => {
@@ -191,7 +201,7 @@ export default function ContentFields({
           </div>
         );
       })}
-    </>
+    </RelationLanguage.Provider>
   );
 }
 
@@ -286,7 +296,7 @@ function ItemAction({
   );
 }
 
-/** Local React keys follow moved cards. Never add UI identifiers to stored content. */
+/** React keys are transient. Content block identities persist across languages. */
 function ListField({
   field,
   path,
@@ -315,10 +325,12 @@ function ListField({
     dragKey.current = null;
     setTarget(null);
   };
-  const insert = (item: unknown, index = items.length) => {
+  const insert = (item: unknown, index = items.length, mode: 'new' | 'reuse' | 'undo' = 'new') => {
     const next = items.slice();
     const ids = keys.slice();
-    next.splice(index, 0, item);
+    const inserted = mode === 'undo' ? item : copyListItem(field, item);
+    if (mode === 'reuse') pilot?.mark(inserted);
+    next.splice(index, 0, inserted);
     ids.splice(index, 0, counter.current++);
     setKeys(ids);
     setRemoved(undefined);
@@ -357,10 +369,7 @@ function ListField({
         <SectionLibrary
           items={items}
           full={full}
-          insert={(item) => {
-            pilot?.mark(item);
-            insert(item);
-          }}
+          insert={(item) => insert(item, items.length, 'reuse')}
           readOnly={readOnly}
         />
       )}
@@ -470,7 +479,7 @@ function ListField({
                   title={t('builder.duplicate', { label })}
                   testId={`duplicate-${rowPath}`}
                   disabled={full || (!children && !scalar)}
-                  onClick={() => insert(structuredClone(raw), index + 1)}
+                  onClick={() => insert(raw, index + 1)}
                 />
                 <ItemAction
                   icon={Trash2}
@@ -574,7 +583,7 @@ function ListField({
             type="button"
             className={btnSm}
             disabled={full}
-            onClick={() => insert(removed.item, removed.index)}
+            onClick={() => insert(removed.item, removed.index, 'undo')}
           >
             {t('editor.undo')}
           </button>
@@ -722,17 +731,18 @@ function FieldInput({
 
     case 'relation':
       return (
-        <input
-          {...attributes}
-          type="text"
-          required={field.required}
+        <RelationPicker
+          id={id}
+          type={field.relation_type}
           value={text}
+          required={field.required}
+          invalid={invalid}
+          readOnly={readOnly}
           placeholder={
             placeholder ??
             t('fields.relationPlaceholder', { type: field.relation_type ?? t('fields.entry') })
           }
-          onChange={(e) => onChange(e.target.value)}
-          className={inputClass}
+          onChange={onChange}
         />
       );
 

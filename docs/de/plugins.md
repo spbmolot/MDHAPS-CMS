@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. Starten Sie neu, synchronisieren und aktivieren Sie das Plugin und testen Sie vor Veröffentlichung einen Entwurf. Ist eine konfigurierte Pflichtprüfung nicht ausführbar, kann das Speichern `503` liefern. Prüfen Sie Dienstprotokoll, freigegebene Version, gemeinsames Geheimnis und Interpreter. Stellen Sie für den Rollback das alte Plugin-Verzeichnis und die Freigaben gemeinsam wieder her, starten Sie neu und synchronisieren Sie erneut.
+
+## Kompatibilität von Themes und Erweiterungen
+
+Senden Sie vor der Bereitstellung das vollständige Manifest an `POST /api/themes/check-compatibility` oder `POST /api/plugins/check-compatibility`. Die Prüfung liefert Versionen und Fähigkeiten. Bei `409 extension_incompatible` korrigieren Sie die Anforderungen oder wählen eine kompatible Version. Es folgen Beispiele für Theme und Plugin.
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+Verwenden Sie stabile Versionen `x.y.z`. Unterstützt werden `=`, `>`, `>=`, `<`, `<=`, `^` und `~`. Alle durch Leerzeichen getrennten Bedingungen müssen gelten. Geben Sie nur benötigte Funktionen aus der Liste für Ihren Typ an.
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+Ältere Manifeste ohne `requires` und die Schlüssel `mdhapsVersion` und `requires.mdhaps` werden noch akzeptiert. Übertragen Sie beim Update die Bedingung nach `requires.cms`, ergänzen Sie getestete Bereiche, erhöhen Sie die Plugin-Version und aktualisieren Sie `approved.json`. Prüfen Sie Synchronisierung und Speichern eines Entwurfs vorab auf dem Testsystem.

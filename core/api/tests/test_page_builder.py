@@ -2,7 +2,9 @@
 
 import asyncio
 import json
+import re
 from contextlib import nullcontext
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,22 @@ def example(name: str) -> dict[str, Any]:
     return data
 
 
+def without_generated_ids(fields: dict[str, Any]) -> dict[str, Any]:
+    """Assert unique IDs, then compare every pre-existing key with the input fixture."""
+    result = deepcopy(fields)
+    seen = set()
+
+    def visit(row: dict[str, Any]) -> None:
+        for block in row.get("blocks", []):
+            token = block.pop("_block_id")
+            assert re.fullmatch("[a-f0-9]{32}", token) and token not in seen
+            seen.add(token)
+            visit(block)
+
+    visit(result)
+    return result
+
+
 @pytest.fixture
 def builder(api):
     client, headers = api
@@ -27,7 +45,8 @@ def builder(api):
     page["status"] = "published"
     created = client.post("/api/content/page", headers=headers, json=page)
     assert created.status_code == 201, created.text
-    assert created.json()["fields"] == page["fields"]
+    assert without_generated_ids(created.json()["fields"]) == page["fields"]
+    page["fields"] = created.json()["fields"]
     return client, headers, page
 
 
@@ -98,6 +117,8 @@ def test_typed_json_and_translation_replacement(builder):
         "locale_code": "ru", "status": "published", "fields": {**translated, "rows": []}
     })
     assert response.status_code == 201, response.text
+    assert without_generated_ids(response.json()["fields"]) == {**translated, "rows": []}
+    translated["blocks"] = response.json()["fields"]["blocks"]
     query = """{
         page(slug: "open-studio") { blocks box rows }
         ru: page(slug: "open-studio", locale: "ru") { blocks box rows fieldsJson }

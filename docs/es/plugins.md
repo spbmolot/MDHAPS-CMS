@@ -126,3 +126,38 @@ cosign verify-blob --bundle "$tag.zip.bundle" \
 ```
 
 4. Reinicia, sincroniza, activa y prueba un borrador antes de publicar. Si una validación obligatoria configurada no se puede ejecutar, el guardado puede devolver `503`. Comprueba el registro del servicio, la versión aprobada, el secreto compartido y el intérprete. Para revertir, restaura juntos el directorio anterior de plugins y sus aprobaciones, reinicia y sincroniza de nuevo.
+
+## Compatibilidad de temas y extensiones
+
+Antes del despliegue envíe el manifiesto completo a `POST /api/themes/check-compatibility` o `POST /api/plugins/check-compatibility`. Recibirá versiones y funciones disponibles. Si obtiene `409 extension_incompatible`, corrija los requisitos o elija una versión compatible. Estos ejemplos corresponden a un tema y a un complemento.
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "sdk": ">=1.0.0 <2.0.0",
+    "capabilities": ["content", "i18n", "forms", "previewRoutes"]
+  }
+}
+```
+
+```json
+{
+  "requires": {
+    "cms": ">=1.8.0 <2.0.0",
+    "api": ">=1.8.0 <2.0.0",
+    "pluginApi": ">=1.2.0 <2.0.0",
+    "capabilities": ["hooks", "python"]
+  }
+}
+```
+
+Use versiones estables `x.y.z`. Se admiten `=`, `>`, `>=`, `<`, `<=`, `^` y `~`. Deben cumplirse todas las condiciones separadas por espacios. Declare solo las funciones necesarias de la lista para su tipo.
+
+```text
+theme   content i18n pageBlocks forms previewRoutes menus
+plugin  hooks routes adminActions contentTypes fields python settings
+```
+
+Los manifiestos antiguos sin `requires` y las claves `mdhapsVersion` y `requires.mdhaps` siguen siendo válidos. Al actualizar, pase la restricción a `requires.cms`, añada los rangos verificados, incremente la versión del complemento y actualice `approved.json`. Pruebe la sincronización y el guardado de borradores antes de pasar a producción.

@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
+import { crmLabels } from './crmLabels';
 import { apiFetch } from '@/lib/api';
 import { useI18n, LOCALE_NAMES, type LocaleCode } from '@/lib/i18n';
 import {
@@ -264,6 +265,21 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const path = leadPath(lead.id);
+  const crm = crmLabels[locale];
+  const uncertain = lead.deliveries.find(
+    (item) => item.channel === 'crm' && item.status === 'reconcile'
+  );
+  function reconcile(decision: 'received' | 'resend') {
+    if (!uncertain || busy || lead.status === 'spam') return;
+    if (!window.confirm(decision === 'received' ? crm.confirmReceived : crm.confirmResend)) return;
+    void work(async () => {
+      await api(path + '/reconcile', {
+        method: 'POST',
+        body: { decision, attempts: uncertain.attempts },
+      });
+      done(lead.status);
+    });
+  }
   async function work(job: () => Promise<void>) {
     if (busy) return;
     setError('');
@@ -330,6 +346,12 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
               {l.consent}
             </span>
           </div>
+          <div className="text-xs text-muted [overflow-wrap:anywhere]">
+            ID ·{' '}
+            <bdi dir="ltr" className="select-all font-mono">
+              {lead.id}
+            </bdi>
+          </div>
         </header>
         <dl className="grid grid-cols-1 gap-4 rounded-xl bg-surface-muted/70 p-4 sm:grid-cols-2">
           {lead.fields
@@ -349,13 +371,17 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
                   className="mt-1 whitespace-pre-wrap text-sm font-medium"
                   data-testid={'lead-value-' + field.key}
                 >
-                  <bdi>{value(field)}</bdi>
+                  <bdi>{field.offer?.title || value(field)}</bdi>
                   {field.offer && (
                     <div className="text-sm font-normal" data-testid={'lead-offer-' + field.key}>
                       {field.offer.previous && (
                         <div className="text-muted">
                           {l.previousOffer} · <bdi>{field.offer.previous.title}</bdi> ·{' '}
-                          <bdi>{field.offer.previous.duration}</bdi> ·{' '}
+                          {field.offer.previous.duration && (
+                            <>
+                              <bdi>{field.offer.previous.duration}</bdi> ·{' '}
+                            </>
+                          )}
                           <bdi>
                             v{field.offer.previous.version}
                             {field.offer.previous.translation_version &&
@@ -363,7 +389,11 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
                           </bdi>
                         </div>
                       )}
-                      {l.offerDuration} · <bdi>{field.offer.duration}</bdi> ·{' '}
+                      {field.offer.duration && (
+                        <>
+                          {l.offerDuration} · <bdi>{field.offer.duration}</bdi> ·{' '}
+                        </>
+                      )}
                       <bdi>
                         v{field.offer.version}
                         {field.offer.translation_version &&
@@ -473,11 +503,39 @@ function LeadCard({ lead, done }: { lead: Lead; done: (nextStatus?: Status) => v
           {lead.deliveries.map((item) => (
             <p key={item.channel} className="flex items-center justify-between text-sm">
               {channelName[item.channel]}
-              <span className={item.status === 'failed' ? 'text-danger' : 'text-muted'}>
-                {l[item.status]} · {item.attempts}
+              <span
+                className={
+                  item.status === 'failed' || item.status === 'reconcile'
+                    ? 'text-danger'
+                    : 'text-muted'
+                }
+              >
+                {item.status === 'reconcile' ? crm.review : l[item.status]} · {item.attempts}
               </span>
             </p>
           ))}
+          {lead.status !== 'spam' && uncertain && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={btnSecondary}
+                data-testid="crm-received"
+                disabled={busy}
+                onClick={() => reconcile('received')}
+              >
+                <Check size={15} /> {crm.received}
+              </button>
+              <button
+                type="button"
+                className={btnSecondary}
+                data-testid="crm-resend"
+                disabled={busy}
+                onClick={() => reconcile('resend')}
+              >
+                <RotateCw size={15} /> {crm.resend}
+              </button>
+            </div>
+          )}
           {lead.status !== 'spam' && lead.deliveries.some((item) => item.status === 'failed') && (
             <button
               className={btnSecondary}

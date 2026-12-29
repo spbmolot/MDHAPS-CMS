@@ -83,3 +83,5 @@ def valid(body: bytes, secret: str, signature: str) -> bool:
 ```
 
 3. 按订阅和 `X-Webhook-Event-ID` 去重。将事件持久化后再返回 `2xx` 响应，耗时操作异步处理。在 `GET /api/webhooks/{webhook_id}/deliveries` 检查投递尝试。确保同一事件重复抵达时重试仍安全。
+
+`blocks` 字段中的区块可包含由 32 位小写十六进制字符组成的 `_block_id`。编辑、移动、导出和导入时应保留该值。关联译文应传入相同的标识符，副本应使用新标识符。同一记录或同一译文内的标识符不能重复。

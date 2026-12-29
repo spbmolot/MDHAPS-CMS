@@ -17,9 +17,14 @@ export default async function Page({
 }) {
   const route = await params;
   const locale = requireLocale(route.locale);
-  const form = await readForm(route.slug, locale);
+  const query = await searchParams;
+  const form = await readForm(route.slug, locale, {
+    offer: query.offer,
+    service: query.service,
+    specialist: query.specialist,
+  });
   if (!form) notFound();
-  const { service, specialist } = await searchParams;
+  const { service, specialist } = query;
   const prefill = { service, specialist };
   const description = localized(form.description, locale);
   return (
@@ -35,7 +40,7 @@ export default async function Page({
         />
       </header>
       <PublicForm
-        key={JSON.stringify([locale, form.slug, form.version, prefill])}
+        key={JSON.stringify([locale, form.slug, form.version, prefill, query.offer])}
         form={form}
         locale={locale}
         prefill={prefill}

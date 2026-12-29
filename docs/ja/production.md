@@ -155,5 +155,5 @@ Git を直接追跡する場合は `MDHAPS_SOURCE_DIR` を解除し、同じ更�
 API を単独で稼働させるには、プロジェクトのルートでイメージをビルドします。以下の例は Python 3.12 を使います。データ、設定、アップロード、バックアップには永続ボリュームを用意し、接続情報と 2 つの秘密鍵を環境変数で渡します。Linux サービスの例は `ENVIRONMENT=production` で `core/api/start.sh` を起動します。再起動後に `GET /api/health/ready` を確認してください。データベースが利用できないときは HTTP 503 が返ります。
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```

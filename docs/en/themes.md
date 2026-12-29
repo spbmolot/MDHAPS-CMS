@@ -70,3 +70,36 @@ Check `/services/house` and `/specialists/vera`, switch to Arabic and test the c
 4. Back up the site. Deploy the new renderer on a spare port first, verify its capabilities, then switch settings and proxy routing together. Keep the prior build and configuration for rollback. A rejected publication can signal that the deployed renderer does not support a requested page block.
 
 Both themes use the site's active languages among the ten built in. Check the unprefixed URL for the chosen primary language. If a translation is missing, check the original and `canonical`. Only available published versions belong in `hreflang`. Set `NEXT_PUBLIC_SITE_URL` to the public address. Compare titles and links before publishing a translation and after unpublishing it.
+
+## Your first generated site
+
+From the repository root choose a service agency `agency`, a publication `journal` or a catalog with inquiries `catalog`. Use a new directory. Add `--javascript` for JavaScript or `--no-tailwind` for plain CSS.
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+Visit `/ru/services` on port 3000. Local examples work without an API and inquiries are disabled. Stop the server. Use an empty test CMS with Redis and no mandatory review. In your shell set `MDHAPS_API_URL` ending in `/api` and a temporary administrator `MDHAPS_TOKEN`. Use HTTPS off localhost.
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+The first command checks `theme.json`, permissions and conflicts without writing. The second creates models, translations and a form and publishes examples. Keep `.mdhaps-starter.json` out of Git for resuming or cleanup. Unset the token. Keep the API address and set `MDHAPS_SITE_URL` to the public origin.
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+Pages render on demand. Save the old settings, clear `THEME_REVALIDATE_URL`, point `THEME_RUNTIME_URL` at `/api/theme-runtime` on the new build and restart the API before activation. Route `/api/public/forms/` directly to the API via a trusted proxy for per-IP limits.
+
+Publish a service with a new slug. For a journal check `/ru/articles`, for a catalog check `/ru/products`. Test language switching on a phone, title and `canonical`, a 404 and delivery of an inquiry. Place the manifest in `themes/my-site/` on the API host, activate the theme and route traffic to the tested process. On upgrade bump the manifest version and repeat the check before switching.
+
+To clean up on the same test site temporarily restore the token and run `pnpm cms:remove`. Review skipped items. Edited and referenced entries, models, languages, the form and inquiries are retained. Prepare your own home page before removing examples.

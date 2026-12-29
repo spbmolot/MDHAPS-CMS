@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.datetimes import is_future_utc, normalize_datetime_to_utc, utc_now
 from app.db.core_models import Content
+from app.services.block_identity import assign_block_ids, block_id_errors, has_blocks
 from app.services.content_types import validate_content_fields
 
 
@@ -80,6 +81,33 @@ def validate_fields_or_422(
     if errors:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=errors)
     return validated
+
+
+def identify_fields_or_422(
+    definition: dict[str, Any],
+    fields: dict[str, Any],
+    *,
+    previous: dict[str, Any] | None = None,
+    source: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Assign IDs on writes only. Editorial drafts can still contain incomplete fields."""
+    errors = block_id_errors(definition, fields, previous=previous, source=source)
+    if errors:
+        raise HTTPException(status_code=422, detail=errors)
+    return assign_block_ids(definition, fields, previous=previous, source=source)[0]
+
+
+def prepare_fields_for_write(
+    definition: dict[str, Any],
+    fields: dict[str, Any],
+    *,
+    previous: dict[str, Any] | None = None,
+    source: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    validated = validate_fields_or_422(definition, fields, translation=source is not None)
+    if not any(map(has_blocks, definition.get("fields", []))):
+        return validated
+    return identify_fields_or_422(definition, validated, previous=previous, source=source)
 
 
 def validate_schedule_or_422(

@@ -50,3 +50,9 @@ Com a permissão `settings:manage`, pode pré-visualizar os estilos de um conjun
 Use desfazer e refazer ao editar. Salve uma seção de uso frequente na biblioteca e insira uma cópia em outra página. Revise links, traduções e textos alternativos das imagens da cópia. Para alterações já salvas, use o [histórico de revisões](content.md). Confira a compatibilidade do tema antes de trocar de modelo.
 
 No Studio, o editor e o site consultam os serviços publicados por `POST /api/public/studio/services`, até 100 identificadores por solicitação. O catálogo fornece o prazo no idioma escolhido. Se faltar um serviço, confira o endereço e a publicação.
+
+## Manter a ligação entre secções
+
+Ao mover uma secção, o identificador mantém-se. Uma cópia e os blocos que a compõem recebem novos identificadores. Pode alterar a ordem na tradução. O Studio herda o estilo das secções associadas ao original. O Default permite estilos próprios. Para uma secção independente, escolha a opção de utilização apenas no idioma atual.
+
+Se duas citações não puderem ser associadas automaticamente, compare-as com o original no editor de traduções e indique a origem de cada uma. Se o original ainda não tiver identificadores, guarde-o com permissões de edição ou peça ao administrador que prepare as páginas antigas. Antes de publicar, verifique a vista móvel e a opção de anular.

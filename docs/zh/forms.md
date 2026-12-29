@@ -27,3 +27,27 @@ Studio 会显示所选服务的周期。如果从服务页面进入表单时周�
 | CRM      | `FORM_CRM_URL`, `FORM_CRM_TOKEN`                                                                                                         |
 
 在服务器设置中配置 `FORM_ADMIN_URL` 及所需渠道。重启 API，向获准的测试收件人试发。重试前检查投递历史。若 CRM 已确认请求但响应丢失，请先核对线索标识。在[数据分析](analytics.md)中比较浏览量、字段填写进度和完成提交数。
+
+## 目录与条款确认
+
+每次请求最多返回 50 个选项。系统会按访客语言搜索已发布的标题，也可以按网址别名搜索。将示例中的 `version` 替换为表单版本。搜索专家时使用 `kind=specialist`。将 `next_cursor` 原样作为 `cursor` 传递。更改搜索词后从头开始。
+
+```http
+GET /api/public/forms/consultation/options?locale=fr&kind=service&version=1&q=maison
+```
+
+发送 `catalog_version=2`，并为选中的每项服务和每位专家提交带签名的值。收到 `409 offer_changed` 时，展示 `detail.option.offer` 中的新旧条款。访客同意后再发送两个签名和 `offers.<key>.confirmed=true`。如果没有对比信息，请重新加载表单。如果提交后工期从 12 周改为 16 周，咨询记录仍保留 12 周。
+
+## 将条款发送到 CRM
+
+默认的 `v1` 会发送回答，不含附件。使用 `v2` 时应填写表单字段的准确键名。`lead.created` 事件保留 `id`、`locale` 和 `form_version`。`values` 只包含允许发送的回答，`offers` 则包含已确认的名称、工期和版本。列表为空时两项内容均为空。文件、签名、旧条款和内部备注均不会发送。
+
+```dotenv
+FORM_CRM_EVENT_VERSION=v2
+FORM_CRM_FIELDS=service,specialist,email
+FORM_CRM_IDEMPOTENT=false
+```
+
+HTTPS 接收方必须在同一事务内保存咨询记录和唯一键 `Idempotency-Key`，该键的值等于 `id`。再次收到同一请求时应返回成功，且不增加记录。请先模拟响应丢失并验证结果，再启用 `FORM_CRM_IDEMPOTENT=true`。
+
+默认情况下，结果不确定时会暂停发送，状态为 `reconcile`。在 CRM 中查找咨询卡片上的 ID。如果已有记录，请确认已收到。只有核实记录不存在后才允许重发。如有疑问，请保留待核对状态。修改地址或设置可能导致无法重发。

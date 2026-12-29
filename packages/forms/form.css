@@ -245,7 +245,54 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.mf-previous {
-  display: block;
-  margin-block-end: 0.25em;
+.mf-catalog {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.45rem;
+}
+.mf-panel .mf-search {
+  min-block-size: 2.6rem;
+  padding-block: 0.45rem;
+}
+.mf-catalog-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.mf-more {
+  padding: 0.3rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--mf-accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.88rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.mf-terms {
+  background: var(--mf-bg);
+  border-inline-start: 3px solid var(--mf-accent);
+  border-radius: var(--mf-radius);
+  padding: 1rem;
+  display: grid;
+  gap: 0.9rem;
+  font-weight: 400;
+}
+.mf-terms dl {
+  display: grid;
+  grid-template-columns: fit-content(35%) 1fr;
+  gap: 0.5em 0.75em;
+  margin: 0.65rem 0 0;
+}
+.mf-terms dt {
+  color: var(--mf-muted);
+}
+.mf-terms dd {
+  margin: 0;
+}
+.mf-terms dd:last-child {
+  font-weight: 600;
 }

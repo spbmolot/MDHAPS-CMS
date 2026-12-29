@@ -130,6 +130,50 @@ def test_sync_lists_installed_plugins_with_load_errors(api, host):
     assert refused.status_code == 409 and "failed to load" in refused.json()["detail"]
 
 
+def test_incompatible_plugin_rejects_entire_sync_before_registry_changes(seo, host):
+    client, admin = seo
+    previous = client.get("/api/plugins", headers=admin).json()
+    for error in (
+        {"requires": {"pluginApi": ">=2.0.0"}},
+        {"requires": {"capabilities": ["pageBlocks"]}},
+        {"errorCode": "extension_incompatible"},
+    ):
+        host.plugins = [
+            {**SEO, "version": "2.0.0"},
+            {**SEO, "slug": "new"},
+            {**SEO, "slug": "candidate", **error},
+        ]
+        response = client.post("/api/plugins/sync", headers=admin)
+        assert response.status_code == 409
+        assert response.json()["detail"]["code"] == "extension_incompatible"
+        assert client.get("/api/plugins", headers=admin).json() == previous
+
+
+def test_plugin_requires_are_rechecked_on_enable(api, host, monkeypatch):
+    from app.config import get_settings
+
+    client, admin = api
+    url = "/api/plugins/check-compatibility"
+    candidate = {
+        "name": "Example",
+        "version": "1.0.0",
+        "slug": "example",
+        "requires": {"api": "^1.8.0", "pluginApi": "^1.2.0", "capabilities": ["routes"]},
+    }
+    response = client.post(url, headers=admin, json=candidate)
+    assert response.status_code == 200
+    assert response.json()["versions"]["pluginApi"] == "1.2.0"
+    assert client.get("/api/plugins", headers=admin).json()["items"] == []
+    host.plugins = [candidate]
+    assert client.post("/api/plugins/sync", headers=admin).status_code == 200
+    monkeypatch.setattr(get_settings(), "api_version", "2.0.0")
+    assert client.post(url, headers=admin, json=candidate).status_code == 409
+    refused = client.post("/api/plugins/example/enable", headers=admin)
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "extension_incompatible"
+    assert not client.get("/api/plugins/example", headers=admin).json()["is_enabled"]
+
+
 def test_plugins_are_admin_only(api, host):
     client, root = api
     ids = ensure_roles(client, root)

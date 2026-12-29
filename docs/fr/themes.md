@@ -70,3 +70,36 @@ Vérifiez `/services/house` et `/specialists/vera`, passez à l’arabe et teste
 4. Sauvegardez le site. Déployez d’abord le nouveau moteur sur un port libre, vérifiez ses capacités puis basculez simultanément paramètres et routage du proxy. Gardez la compilation et la configuration précédentes pour revenir en arrière. Une publication refusée peut signaler que le moteur déployé ne prend pas en charge un bloc demandé.
 
 Les deux thèmes utilisent les langues actives parmi les dix langues intégrées. Vérifiez l’URL sans préfixe pour la langue principale. Si une traduction manque, vérifiez l’original et `canonical`. Seules les versions publiées disponibles doivent figurer dans `hreflang`. Indiquez l’adresse publique dans `NEXT_PUBLIC_SITE_URL`. Comparez les titres et liens avant publication et après retrait d’une traduction.
+
+## Créer un premier site
+
+À la racine du dépôt, choisissez une agence `agency`, une revue `journal` ou un catalogue avec demandes `catalog`. Utilisez un nouveau dossier. Ajoutez `--javascript` pour JavaScript ou `--no-tailwind` pour du CSS classique.
+
+```bash
+pnpm --filter create-cms-theme build
+node packages/create-cms-theme/dist/index.js --defaults my-site --starter agency
+cd my-site
+pnpm install --ignore-workspace
+pnpm dev
+```
+
+Ouvrez `/ru/services` sur le port 3000. Sans API, les exemples sont locaux et les demandes désactivées. Arrêtez le serveur. Utilisez une installation de test vide avec Redis, sans validation obligatoire. Dans le terminal, définissez `MDHAPS_API_URL` avec le suffixe `/api` et un jeton administrateur temporaire `MDHAPS_TOKEN`. Hors de la machine locale, utilisez HTTPS.
+
+```bash
+pnpm cms:check
+pnpm cms:apply
+```
+
+La première commande vérifie `theme.json`, les droits et les conflits sans rien écrire. La seconde crée les modèles, les traductions et le formulaire et publie les exemples. Gardez `.mdhaps-starter.json` hors de Git pour reprendre ou nettoyer. Retirez le jeton. Conservez l’adresse de l’API et indiquez l’origine publique dans `MDHAPS_SITE_URL`.
+
+```bash
+pnpm lint
+pnpm build
+pnpm start
+```
+
+Les pages sont rendues à la demande. Sauvegardez les réglages, videz `THEME_REVALIDATE_URL`, faites pointer `THEME_RUNTIME_URL` vers `/api/theme-runtime` de la nouvelle version et redémarrez l’API avant activation. Pour les limites par IP, dirigez `/api/public/forms/` directement vers l’API via un proxy de confiance.
+
+Publiez un service à une nouvelle adresse. Pour la revue, vérifiez `/ru/articles` et pour le catalogue `/ru/products`. Testez la langue sur mobile, le titre, `canonical`, la réponse 404 et la réception d’une demande. Placez le manifeste dans `themes/my-site/` sur le serveur API, activez le thème et dirigez le trafic vers le processus testé. Lors d’une mise à jour, changez la version du manifeste et répétez le contrôle avant la bascule.
+
+Pour nettoyer le même site de test, rétablissez temporairement le jeton et lancez `pnpm cms:remove`. Examinez les éléments ignorés. Les contenus modifiés ou référencés, les modèles, les langues, le formulaire et les demandes restent en place. Préparez votre accueil avant la suppression.

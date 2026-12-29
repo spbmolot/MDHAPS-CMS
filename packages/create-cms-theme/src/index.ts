@@ -1,436 +1,79 @@
 #!/usr/bin/env node
-/**
- * create-cms-theme
- * CLI для создания тем MDHAPS
- */
 
-import { execSync } from 'child_process';
-import path from 'path';
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 
-import { input, select, confirm } from '@inquirer/prompts';
+import { confirm, input, select } from '@inquirer/prompts';
 import chalk from 'chalk';
-import fs from 'fs-extra';
 
-interface ThemeConfig {
-  name: string;
-  displayName: string;
-  description: string;
-  author: string;
-  license: string;
-  typescript: boolean;
-  tailwind: boolean;
-}
+import {
+  createProject,
+  defaults,
+  isName,
+  parseOptions,
+  starters,
+  type Project,
+} from './project.js';
 
-async function main() {
-  console.log(chalk.bold.cyan('\n🎨 MDHAPS Theme Generator\n'));
-
-  try {
-    if (process.argv[2] === '--defaults') {
-      const name = process.argv[3];
-      if (!name || !/^[a-z0-9][a-z0-9-]*$/.test(name)) throw new Error('Expected theme name');
-      const dir = path.resolve(name);
-      await fs.mkdir(dir);
-      await createThemeStructure(dir, {
-        name,
-        displayName: name,
-        description: 'A new MDHAPS theme',
-        author: '',
-        license: 'MIT',
-        typescript: !process.argv.includes('--javascript'),
-        tailwind: !process.argv.includes('--no-tailwind'),
-      });
-      return;
-    }
-    // Сбор информации о теме
-    const config: ThemeConfig = {
-      name: await input({
-        message: 'Theme name (kebab-case):',
-        validate: (value) => {
-          if (!value) return 'Name is required';
-          if (!/^[a-z0-9-]+$/.test(value)) {
-            return 'Name must be kebab-case (lowercase, numbers, hyphens)';
-          }
-          return true;
-        },
-      }),
-
-      displayName: await input({
-        message: 'Display name:',
-      }),
-
-      description: await input({
-        message: 'Description:',
-        default: 'A beautiful MDHAPS theme',
-      }),
-
-      author: await input({
-        message: 'Author:',
-      }),
-
-      license: await select({
-        message: 'License:',
-        choices: [
-          { name: 'MIT', value: 'MIT' },
-          { name: 'Apache-2.0', value: 'Apache-2.0' },
-          { name: 'GPL-3.0', value: 'GPL-3.0' },
-          { name: 'ISC', value: 'ISC' },
-        ],
-      }),
-
-      typescript: await confirm({
-        message: 'Use TypeScript?',
-        default: true,
-      }),
-
-      tailwind: await confirm({
-        message: 'Use Tailwind CSS?',
-        default: true,
-      }),
-    };
-
-    // Создание директории темы
-    const themePath = path.join(process.cwd(), config.name);
-
-    if (fs.existsSync(themePath)) {
-      const overwrite = await confirm({
-        message: `Directory "${config.name}" already exists. Overwrite?`,
-        default: false,
-      });
-
-      if (!overwrite) {
-        console.log(chalk.yellow('\n❌ Cancelled'));
-        process.exit(0);
-      }
-
-      fs.removeSync(themePath);
-    }
-
-    console.log(chalk.cyan('\n📦 Creating theme structure...\n'));
-
-    // Создание структуры темы
-    await createThemeStructure(themePath, config);
-
-    // Установка зависимостей
-    console.log(chalk.cyan('\n📥 Installing dependencies...\n'));
-
-    process.chdir(themePath);
-    execSync('pnpm install', { stdio: 'inherit' });
-
-    // Успех!
-    console.log(chalk.green('\n✅ Theme created successfully!\n'));
-    console.log(chalk.bold('Next steps:'));
-    console.log(chalk.gray(`  cd ${config.name}`));
-    console.log(chalk.gray('  pnpm dev'));
-    console.log();
-  } catch (error) {
-    if (error instanceof Error) {
-      console.error(chalk.red('\n❌ Error:'), error.message);
-    }
-    process.exit(1);
-  }
-}
-
-async function createThemeStructure(themePath: string, config: ThemeConfig) {
-  const ext = config.typescript ? 'tsx' : 'jsx';
-
-  // Создание директорий
-  const dirs = ['src/app', 'src/components', 'src/layouts', 'src/styles', 'public/assets'];
-
-  dirs.forEach((dir) => {
-    fs.ensureDirSync(path.join(themePath, dir));
+async function promptProject(): Promise<Project> {
+  const starter = await select({
+    message: 'Starting project',
+    choices: starters.map((s) => ({ name: s.title, value: s.id })),
   });
-
-  // package.json
-  const packageJson: { devDependencies: Record<string, string>; [key: string]: unknown } = {
-    name: config.name,
-    version: '0.1.0',
-    description: config.description,
-    author: config.author,
-    license: config.license,
-    private: true,
-    engines: { node: '>=24.24.0 <25' },
-    packageManager: 'pnpm@8.15.0',
-    scripts: {
-      dev: 'next dev --webpack',
-      build: 'next build --webpack',
-      start: 'next start',
-      'build:theme': 'next build --webpack',
-      lint: 'eslint src --ext .ts,.tsx,.jsx,.js',
-    },
-    dependencies: {
-      next: '16.5.3',
-      react: '19.3.1',
-      'react-dom': '19.3.1',
-    },
-    devDependencies: {
-      eslint: '^9.39.0',
-      'eslint-config-next': '16.5.3',
-      ...(config.typescript
-        ? {
-            '@types/node': '^24.0.0',
-            '@types/react': '19.3.4',
-            '@types/react-dom': '19.3.0',
-            typescript: '^5.3.3',
-          }
-        : {}),
-    },
+  const name = await input({
+    message: 'Directory and theme ID',
+    validate: (value) =>
+      isName(value) || 'Use a short lowercase name with letters, digits and hyphens.',
+  });
+  return {
+    ...defaults(name, starter),
+    displayName: await input({ message: 'Display name', default: name }),
+    description: await input({ message: 'Description', default: 'An MDHAPS theme' }),
+    author: await input({ message: 'Author' }),
+    license: await select({
+      message: 'License',
+      choices: ['MIT', 'Apache-2.0', 'GPL-3.0', 'ISC'].map((value) => ({ name: value, value })),
+    }),
+    typescript: await confirm({ message: 'Use TypeScript?', default: true }),
+    tailwind: await confirm({ message: 'Include Tailwind CSS utilities?', default: true }),
   };
-  fs.writeFileSync(
-    path.join(themePath, 'eslint.config.mjs'),
-    "import next from 'eslint-config-next/core-web-vitals';\nexport default [...next];\n"
-  );
+}
 
-  if (config.tailwind) {
-    packageJson.devDependencies = {
-      ...packageJson.devDependencies,
-      tailwindcss: '^3.4.0',
-      autoprefixer: '^10.4.0',
-      postcss: '^8.4.0',
-    };
+async function main(args: string[]) {
+  if (args.includes('--help') || args.includes('-h') || args.includes('--list')) {
+    console.log(
+      'create-cms-theme --defaults <directory> [--starter agency|journal|catalog] [--javascript] [--no-tailwind]'
+    );
+    console.table(starters);
+    console.log(
+      'Without arguments, start an interactive setup. --defaults creates files without installing dependencies.'
+    );
+    return;
   }
-
-  fs.writeJsonSync(path.join(themePath, 'package.json'), packageJson, { spaces: 2 });
-
-  // theme.json
-  const themeJson = {
-    name: config.name,
-    displayName: config.displayName,
-    description: config.description,
-    version: '0.1.0',
-    author: config.author,
-    license: config.license,
-    mdhapsVersion: '^1.0.0',
-    pageBlocks: [],
-    layouts: {
-      default: 'src/layouts/DefaultLayout',
-    },
-    slots: {
-      header: 'src/components/Header',
-      footer: 'src/components/Footer',
-    },
-    tokens: {
-      colors: {
-        primary: '#6366f1',
-        secondary: '#8b5cf6',
-        background: '#ffffff',
-        text: '#1f2937',
-      },
-      typography: {
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: {
-          base: '16px',
-          h1: '2.5rem',
-          h2: '2rem',
-          h3: '1.5rem',
-        },
-      },
-      spacing: {
-        container: '1200px',
-        section: '4rem',
-      },
-    },
-  };
-
-  fs.writeJsonSync(path.join(themePath, 'theme.json'), themeJson, { spaces: 2 });
-
-  // tsconfig.json
-  if (config.typescript) {
-    const tsConfig = {
-      compilerOptions: {
-        target: 'ES2020',
-        lib: ['ES2020', 'DOM', 'DOM.Iterable'],
-        jsx: 'react-jsx',
-        module: 'ESNext',
-        moduleResolution: 'bundler',
-        resolveJsonModule: true,
-        allowImportingTsExtensions: true,
-        isolatedModules: true,
-        noEmit: true,
-        strict: true,
-        skipLibCheck: true,
-        esModuleInterop: true,
-        paths: {
-          '@/*': ['./src/*'],
-        },
-      },
-      include: ['next-env.d.ts', 'src', '.next/types/**/*.ts', '.next/dev/types/**/*.ts'],
-      exclude: ['node_modules', 'dist'],
-    };
-
-    fs.writeJsonSync(path.join(themePath, 'tsconfig.json'), tsConfig, { spaces: 2 });
+  const interactive = args.length === 0;
+  const config = interactive ? await promptProject() : parseOptions(args);
+  const dir = path.resolve(config.name);
+  await createProject(dir, config);
+  console.log(chalk.green('Created ' + config.starter + ' project at ' + dir));
+  if (interactive && (await confirm({ message: 'Install dependencies now?', default: true }))) {
+    // No user-controlled strings are interpolated into the command.
+    const win = process.platform === 'win32';
+    execFileSync(
+      win ? 'cmd.exe' : 'pnpm',
+      win
+        ? ['/d', '/c', 'pnpm', 'install', '--ignore-workspace']
+        : ['install', '--ignore-workspace'],
+      { cwd: dir, stdio: 'inherit' }
+    );
+  } else {
+    console.log('cd ' + config.name + '\npnpm install --ignore-workspace');
   }
-
-  // Tailwind config
-  if (config.tailwind) {
-    const tailwindConfig = `/** @type {import('tailwindcss').Config} */
-module.exports = {
-  content: ['./src/**/*.{js,jsx,ts,tsx}'],
-  theme: {
-    extend: {
-      colors: {
-        primary: '#6366f1',
-        secondary: '#8b5cf6',
-      },
-    },
-  },
-  plugins: [],
-};
-`;
-    fs.writeFileSync(path.join(themePath, 'tailwind.config.js'), tailwindConfig);
-
-    const postcssConfig = `module.exports = {
-  plugins: {
-    tailwindcss: {},
-    autoprefixer: {},
-  },
-};
-`;
-    fs.writeFileSync(path.join(themePath, 'postcss.config.js'), postcssConfig);
-  }
-
-  // README.md
-  const readme = `# ${config.displayName}
-
-${config.description}
-
-## Installation
-
-\`\`\`bash
-pnpm install
-\`\`\`
-
-## Development
-
-\`\`\`bash
-pnpm dev
-\`\`\`
-
-## Build
-
-\`\`\`bash
-pnpm build
-\`\`\`
-
-## Theme Structure
-
-- \`src/components/\` - React components
-- \`src/layouts/\` - Page layouts
-- \`src/styles/\` - Global styles
-- \`theme.json\` - Theme configuration
-
-## License
-
-${config.license}
-`;
-
-  fs.writeFileSync(path.join(themePath, 'README.md'), readme);
-
-  // Создание компонентов из шаблона
-  await createTemplateFiles(themePath, config, ext);
-}
-
-async function createTemplateFiles(themePath: string, config: ThemeConfig, ext: string) {
-  // Header component
-  const headerContent = `export const Header = () => {
-  return (
-    <header className="bg-white shadow">
-      <div className="container mx-auto px-4 py-6">
-        <h1 className="text-2xl font-bold">
-          {${JSON.stringify(config.displayName)}}
-        </h1>
-      </div>
-    </header>
+  console.log(
+    'Run pnpm dev inside the new directory. See README.md for live data and publication.'
   );
-};
-`;
-
-  fs.writeFileSync(path.join(themePath, `src/components/Header.${ext}`), headerContent);
-
-  // Footer component
-  const footerContent = `export const Footer = () => {
-  return (
-    <footer className="bg-gray-100 mt-auto">
-      <div className="container mx-auto px-4 py-6 text-center text-gray-600">
-        <p>© {new Date().getFullYear()} {${JSON.stringify(config.displayName)}}</p>
-      </div>
-    </footer>
-  );
-};
-`;
-
-  fs.writeFileSync(path.join(themePath, `src/components/Footer.${ext}`), footerContent);
-
-  // Default layout
-  const props = config.typescript ? ': { children: import("react").ReactNode }' : '';
-  const layoutContent = `
-import { Header } from '../components/Header';
-import { Footer } from '../components/Footer';
-
-export const DefaultLayout = ({ children }${props}) => {
-  return (
-    <div className="flex flex-col min-h-screen">
-      <Header />
-      <main className="flex-grow container mx-auto px-4 py-8">
-        {children}
-      </main>
-      <Footer />
-    </div>
-  );
-};
-`;
-
-  fs.writeFileSync(path.join(themePath, `src/layouts/DefaultLayout.${ext}`), layoutContent);
-
-  // Global styles
-  const stylesContent = config.tailwind
-    ? `@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-:root {
-  --primary: #6366f1;
-  --secondary: #8b5cf6;
-}
-`
-    : `:root {
-  --primary: #6366f1;
-  --secondary: #8b5cf6;
 }
 
-body {
-  font-family: Inter, system-ui, sans-serif;
-  margin: 0;
-  padding: 0;
-}
-`;
-
-  fs.writeFileSync(path.join(themePath, 'src/styles/globals.css'), stylesContent);
-
-  fs.writeFileSync(
-    path.join(themePath, `src/app/layout.${ext}`),
-    `import '../styles/globals.css';
-import { DefaultLayout } from '../layouts/DefaultLayout';
-
-export default function Layout({children}${props}) {
-  return <html lang="en"><body><DefaultLayout>{children}</DefaultLayout></body></html>;
-}
-`
-  );
-  fs.writeFileSync(
-    path.join(themePath, `src/app/page.${ext}`),
-    `export default function Home() {
-  return <p>{${JSON.stringify(config.description)}}</p>;
-}
-`
-  );
-
-  // Index file
-  const indexContent = `export { Header } from './components/Header';
-export { Footer } from './components/Footer';
-export { DefaultLayout } from './layouts/DefaultLayout';
-`;
-
-  fs.writeFileSync(path.join(themePath, `src/index.${ext === 'tsx' ? 'ts' : 'js'}`), indexContent);
-}
-
-main();
+main(process.argv.slice(2)).catch((error: unknown) => {
+  console.error(chalk.red(error instanceof Error ? error.message : String(error)));
+  process.exitCode = 1;
+});

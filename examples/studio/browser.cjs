@@ -215,6 +215,13 @@ async function check() {
     await expect(direct.locator('h1:visible')).toHaveText('Сад');
     await expect(direct.locator('.hero h2:visible')).toHaveCount(0);
     // Grid geometry and disclosures also work before hydration or without JS.
+    for (const code of ['en', 'ar', 'de', 'es', 'fr', 'hi', 'ja', 'pt', 'zh']) {
+      await direct.goto('/' + code + '/grid-test');
+      const quotes = direct.locator('blockquote p');
+      await expect(quotes).toHaveText(['House', 'Light', 'Garden']);
+      await expect(quotes.first()).toHaveCSS('color', 'rgb(255, 0, 0)');
+      await expect(quotes.last()).toHaveCSS('color', 'rgb(0, 0, 255)');
+    }
     const gridQuery = '?preview_token=' + encodeURIComponent(process.env.GRID_PREVIEW);
     for (const suffix of ['', gridQuery]) {
       await direct.goto('/en/grid-test' + suffix);

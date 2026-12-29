@@ -6,7 +6,8 @@ import { RefreshCw } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api';
 import { invalidatePluginActions } from '@/lib/pluginActions';
-import { richText, useT } from '@/lib/i18n';
+import { richText, useI18n, type LocaleCode } from '@/lib/i18n';
+import { extensionIncompatible } from '@/lib/extensionCompatibility';
 import {
   alertError,
   alertWarning,
@@ -42,13 +43,14 @@ interface PluginList {
   host_configured: boolean;
 }
 
-async function errorText(response: Response, fallback: string) {
+async function errorText(response: Response, fallback: string, locale: LocaleCode) {
   const data = await response.json().catch(() => null);
+  if (data?.detail?.code === 'extension_incompatible') return extensionIncompatible[locale];
   return typeof data?.detail === 'string' ? data.detail : fallback;
 }
 
 export default function PluginsPage() {
-  const t = useT();
+  const { locale, t } = useI18n();
   const [data, setData] = useState<PluginList | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export default function PluginsPage() {
   const load = async () => {
     const response = await apiFetch('/api/plugins');
     if (response.ok) setData(await response.json());
-    else setError(await errorText(response, t('plugins.loadError')));
+    else setError(await errorText(response, t('plugins.loadError'), locale));
   };
 
   useEffect(() => {
@@ -69,7 +71,7 @@ export default function PluginsPage() {
     try {
       const response = await apiFetch(path, { method });
       if (response.ok) invalidatePluginActions();
-      else setError(await errorText(response, t('plugins.actionFailed')));
+      else setError(await errorText(response, t('plugins.actionFailed'), locale));
       if (path === '/api/plugins/sync' && response.ok) setData(await response.json());
       else await load();
     } finally {

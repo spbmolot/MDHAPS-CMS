@@ -23,6 +23,7 @@ import { centerLabels } from '@/components/translation-center/labels';
 import { stateText, type State } from '@/components/translation-center/model';
 import { labels as forms } from '@/components/forms/labels';
 import { labels } from './labels';
+import { formLabels, type FormWarning } from './formLabels';
 
 const icons = {
   sources: Waypoints,
@@ -37,6 +38,10 @@ type Content = { path: string; content_type: string; slug: string; title: string
 type Funnel = {
   slug: string;
   version: number;
+  locale?: string;
+  incomplete?: boolean;
+  unmatched?: number;
+  abandoned?: number;
   opens: number;
   started: number;
   submits: number;
@@ -56,6 +61,7 @@ export type Insights = {
   declines: { path: string; title: string; views: number; previous: number }[];
   gaps: { query: string; locale: string; searches: number }[];
   funnel: Funnel[];
+  form_warnings?: FormWarning[];
   updates: (Content & { age_days: number })[];
   translations: (Content & {
     content_id: string;
@@ -136,17 +142,35 @@ function Steps({ form }: { form: Funnel }) {
   const { locale } = useI18n();
   const l = labels[locale];
   const number = new Intl.NumberFormat(locale).format;
-  const stages = ['opens', 'started', 'submits'] as const;
+  const copy = formLabels[locale];
+  const stages = [
+    [l.opens, form.opens],
+    [l.started, form.started],
+    [l.submits, form.submits],
+    [copy.abandoned, form.abandoned],
+  ] as const;
   const peak = Math.max(...form.fields.map((item) => item.stops), 1);
   return (
     <div className="mt-3 space-y-3">
-      <dl className="grid grid-cols-3 gap-3">
-        {stages.map((step) => (
-          <div key={step} className="flex flex-col">
-            <dt className="text-muted text-xs">{l[step]}</dt>
+      {form.incomplete && (
+        <p className="text-xs text-muted">
+          {copy.incomplete}
+          {!!form.unmatched && ' · ' + copy.unpaired + ' ' + number(form.unmatched)}
+        </p>
+      )}
+      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {stages.map(([label, value]) => (
+          <div key={label} className="flex flex-col">
+            <dt className="text-muted text-xs">{label}</dt>
             <dd className="mt-auto text-lg font-semibold">
-              {number(form[step])}
-              <Meter value={form[step]} max={form.opens} />
+              {form.opens && value != null ? (
+                <>
+                  {number(value)}
+                  <Meter value={value} max={form.opens} />
+                </>
+              ) : (
+                '—'
+              )}
             </dd>
           </div>
         ))}
@@ -203,7 +227,17 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
   const views = (n: number) => t('analytics.colViews') + ' · ' + number(n);
   const rate = (row: { submits: number; opens: number }) =>
     row.opens ? percent(row.submits / row.opens) : '—';
-  const name = (row: Funnel) => row.slug + ' · v' + number(row.version);
+  const warnings = r.form_warnings ?? ['legacy'];
+  const partialSources = warnings.some((key) => ['legacy', 'pending', 'unmatched'].includes(key));
+  const name = (row: Funnel) =>
+    row.slug + ' · v' + number(row.version) + ' · ' + (row.locale?.toUpperCase() || '—');
+  function builder(row: Funnel) {
+    if (!r.can_forms) return;
+    const query = new URLSearchParams({ builder: row.slug, version: String(row.version) });
+    if (row.locale) query.set('locale', row.locale);
+    if (row.fields[0]) query.set('field', row.fields[0].field);
+    return '/forms?' + query;
+  }
   const rows: Record<Kind, Finding[]> = {
     sources: r.sources.map((row) => ({
       name: row.path || l.direct,
@@ -213,7 +247,7 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
           {l.opens} {number(row.opens)} · {l.submits} {number(row.submits)}
         </>
       ),
-      value: rate(row),
+      value: partialSources ? '—' : rate(row),
     })),
     declines: r.declines.map((row) => ({
       name: row.title || row.path,
@@ -251,11 +285,11 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
     })),
     funnel: r.funnel.map((row) => ({
       name: name(row),
-      target: r.can_forms ? '/forms?builder=' + encodeURIComponent(row.slug) : undefined,
+      target: builder(row),
       facts: row.fields.length
         ? l.last + ' · ' + row.fields[0].field + ' × ' + number(row.fields[0].stops)
         : '',
-      value: rate(row),
+      value: row.incomplete || !row.locale ? '—' : rate(row),
       funnel: row,
     })),
   };
@@ -315,6 +349,22 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
             {l.noComparison}
           </p>
         )}
+        {!!warnings.length && (
+          <div
+            role="status"
+            data-testid="analytics-form-coverage"
+            className="mt-4 rounded-xl bg-surface-muted p-3 text-sm"
+          >
+            <strong>
+              {l.funnel} · {formLabels[locale].incomplete}
+            </strong>
+            <ul className="mt-1 space-y-1 text-muted">
+              {warnings.map((key) => (
+                <li key={key}>{formLabels[locale][key]}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="mt-5 grid sm:grid-cols-[auto_1fr] gap-x-8 gap-y-4 items-center border-t border-border pt-4">
           <div>
             <div className="text-sm font-medium text-muted">{t('analytics.pageViews')}</div>
@@ -357,10 +407,13 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
             {r.recommendations.map(({ kind, index }, i) => {
               const item = rows[kind]?.[index];
               if (!item) return null;
+              const target = kind === 'funnel' || kind === 'translations' ? item.target : undefined;
+              const Arrow = target ? ArrowUpRight : ArrowDown;
               return (
                 <li key={kind + index}>
-                  <a
-                    href={'#finding-' + kind + '-' + index}
+                  <Link
+                    prefetch={false}
+                    href={target || '#finding-' + kind + '-' + index}
                     data-testid={'analytics-recommendation-' + kind}
                     className="flex h-full items-start gap-3 rounded-xl bg-surface-muted/60 p-3 text-sm transition-colors hover:bg-primary/10"
                   >
@@ -391,12 +444,12 @@ export function EditorReport({ report: r, weekly }: { report: Insights; weekly: 
                         )}
                       </p>
                     </div>
-                    <ArrowDown
+                    <Arrow
                       size={15}
                       className="shrink-0 mt-1 text-primary print:hidden"
                       aria-hidden
                     />
-                  </a>
+                  </Link>
                 </li>
               );
             })}

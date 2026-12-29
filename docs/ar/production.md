@@ -155,5 +155,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 لبناء صورة الواجهة البرمجية المستقلة نفّذ الأمر من جذر المشروع. يستخدم المثال Python 3.12. خصّص وحدات تخزين دائمة للبيانات والإعدادات والملفات المرفوعة والنسخ الاحتياطية. مرّر إعدادات الاتصال والمفتاحين السريين عبر متغيرات البيئة. يشغّل مثال خدمة Linux الملف `core/api/start.sh` مع `ENVIRONMENT=production`. بعد إعادة التشغيل افحص `GET /api/health/ready`. يُتوقع HTTP 503 عند تعذّر الاتصال بقاعدة البيانات.
 
 ```sh
-docker build -t mdhaps-api:1.3.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
 ```
