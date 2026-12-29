@@ -1,6 +1,6 @@
 # सर्वर पर इंस्टॉलेशन, अपडेट और निगरानी
 
-**`2.0.0-beta.1` अभी प्रकाशित नहीं हुआ है। केवल अलग रखी गई परीक्षण प्रति का इस्तेमाल करें। अपडेट से पहले पुराना कोड सहेजें, डेटा का बैकअप लें और वापस लौटने की प्रक्रिया आज़माएँ।**
+**`2.0.0-beta.2` अभी प्रकाशित नहीं हुआ है। केवल अलग रखी गई परीक्षण प्रति का इस्तेमाल करें। अपडेट से पहले पुराना कोड सहेजें, डेटा का बैकअप लें और वापस लौटने की प्रक्रिया आज़माएँ।**
 
 सेवाओं के इंस्टॉलर ऐसे अलग सर्वर पर चलाएँ जहाँ साइट, सेवा नाम, चुने हुए पोर्ट और प्रॉक्सी का कॉन्फ़िगरेशन MDHAPS के नियंत्रण में हो। वर्कस्टेशन पर [स्थानीय इंस्टॉलर](installation.md) इस्तेमाल करें। मौजूदा इंस्टॉलेशन में बदलाव से पहले रखरखाव का समय तय करें और [जाँचा हुआ बैकअप](recovery.md) तैयार रखें।
 
@@ -144,11 +144,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. तैयारी की जाँच दोहराएँ और वास्तव में साइन इन करें। सुनिश्चित करें कि तय बैकअप और निगरानी फिर शुरू हो गए हैं। अपडेट विफल होने पर ट्रैफ़िक रोककर रखें और [बहाली](recovery.md) की प्रक्रिया अपनाएँ।
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.1 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
 अलग API के लिए प्रोजेक्ट की मूल डायरेक्टरी से इमेज बनाएँ। उदाहरण में Python 3.12 है। डेटा, कॉन्फ़िगरेशन, अपलोड और बैकअप के लिए स्थायी वॉल्यूम लगाएँ। कनेक्शन सेटिंग और दोनों गुप्त कुंजियाँ परिवेश चर से दें। Linux सेवा का उदाहरण `ENVIRONMENT=production` के साथ `core/api/start.sh` चलाता है। पुनः आरंभ के बाद `GET /api/health/ready` जाँचें। डेटाबेस उपलब्ध न होने पर HTTP 503 मिलना चाहिए।
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
 ```

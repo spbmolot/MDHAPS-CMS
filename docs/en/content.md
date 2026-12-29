@@ -34,3 +34,9 @@ In a relation field, search for a service or article by title in the selected la
 Compare the live page and draft at different widths, including mobile. For new material, preview the future page. The theme declares `previewRoutes` in `theme.json`. Use `/[locale]/catalog/[slug]` for a language in the path or `/services/[slug]?lang=[locale]` for a query parameter. Custom types need a page handler in the theme. Forward `preview_token` to the API as `draft_token` with `require_preview=true` and disable caching. Generate fresh preview links after upgrading.
 
 For comparison, allow the admin to embed pages from the theme. Previously scheduled direct publications are paused while independent review is on. Check the calendar before turning it off.
+
+## Editorial queue
+
+In `/content/work` choose a status or select “Assigned to me”. Both filters apply to every task you can open. Use the buttons below the list to browse 30 tasks at a time. Refresh to return to the newest tasks.
+
+Without parameters, `GET /api/editorial` still returns a list of up to 150 records. To page through results, send `paged=true` and `limit=30`. Optionally add `state=review` and `assigned_to_me=true`. Read `items` and pass `next_cursor` as `cursor` with the same filters until it is `null`. Use `offset` separately from the cursor.

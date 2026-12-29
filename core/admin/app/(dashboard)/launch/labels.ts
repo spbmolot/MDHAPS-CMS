@@ -22,6 +22,10 @@ export type Labels = Record<
   | 'translations'
   | 'forms'
   | 'delivery'
+  | 'formHelp'
+  | 'routeHelp'
+  | 'accessHelp'
+  | 'registryError'
   | 'editorial'
   | 'approval'
   | 'extensions'
@@ -66,8 +70,15 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'Ошибки ссылок и проверка перенаправлений на сайте',
     published: 'Опубликованные материалы',
     translations: 'Неготовые переводы опубликованных материалов',
-    forms: 'Пробная заявка в каждой действующей версии формы',
-    delivery: 'Незавершённые отправки заявок',
+    forms: 'Тестовая заявка для каждой версии опубликованной формы',
+    delivery: 'Непроверенные каналы и незавершённые отправки',
+    formHelp:
+      'Проверьте настройки каналов, отправьте заявку и уточните у каждого текущего получателя, дошла ли она.',
+    routeHelp:
+      'Откройте карту перенаправлений. Сверьте адреса с опубликованными страницами активной темы и проверьте ответы сайта.',
+    accessHelp:
+      'После изменения ролей и назначений проверьте под учётной записью клиента, какие проекты и действия ему доступны.',
+    registryError: 'Реестр сайтов недоступен. Проверьте его наличие и права чтения.',
     editorial: 'Редакции на согласовании или доработке',
     approval: 'Независимое согласование публикаций',
     extensions: 'Совместимость темы, блоков и плагинов',
@@ -111,8 +122,14 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'Broken links and live redirect checks',
     published: 'Published items',
     translations: 'Unready translations of published items',
-    forms: 'Test submission for each live form version',
-    delivery: 'Outstanding form deliveries',
+    forms: 'Test submission for each published form version',
+    delivery: 'Unverified channels and outstanding deliveries',
+    formHelp: 'Check the channels, submit a test and confirm receipt with each current recipient.',
+    routeHelp:
+      'Open the redirect map. Match destinations to published pages in the active theme and check live responses.',
+    accessHelp:
+      'After roles or assignments change, sign in as the client and check the available projects and actions.',
+    registryError: 'The site registry is unavailable. Check that it exists and is readable.',
     editorial: 'Revisions in review or awaiting changes',
     approval: 'Independent publication approval',
     extensions: 'Theme, block and plugin compatibility',
@@ -158,7 +175,15 @@ export const labels: Record<LocaleCode, Labels> = {
     published: 'Veröffentlichte Inhalte',
     translations: 'Unfertige Übersetzungen veröffentlichter Inhalte',
     forms: 'Testanfrage für jede aktive Formularversion',
-    delivery: 'Offene Formularzustellungen',
+    delivery: 'Ungeprüfte Kanäle und offene Zustellungen',
+    formHelp:
+      'Prüfen Sie die Kanäle, senden Sie eine Testanfrage und lassen Sie sich den Empfang von allen aktuellen Empfängern bestätigen.',
+    routeHelp:
+      'Öffnen Sie die Weiterleitungsliste. Vergleichen Sie die Ziele mit den veröffentlichten Seiten des aktiven Themes und prüfen Sie die HTTP-Antworten.',
+    accessHelp:
+      'Prüfen Sie nach Änderungen an Rollen oder Zuweisungen die sichtbaren Projekte und Aktionen mit dem Kundenkonto.',
+    registryError:
+      'Das Website-Verzeichnis ist nicht verfügbar. Prüfen Sie, ob es vorhanden und lesbar ist.',
     editorial: 'Entwürfe zur Prüfung oder Überarbeitung',
     approval: 'Unabhängige Freigabe',
     extensions: 'Kompatibilität von Theme, Blöcken und Plugins',
@@ -202,8 +227,16 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'Liens cassés et vérification des redirections actives',
     published: 'Contenus publiés',
     translations: 'Traductions incomplètes de contenus publiés',
-    forms: 'Envoi de test pour chaque version de formulaire en ligne',
-    delivery: 'Envois de formulaires en attente',
+    forms: 'Envoi de test pour chaque version publiée du formulaire',
+    delivery: 'Canaux à vérifier et envois en attente',
+    formHelp:
+      'Vérifiez les canaux, faites un envoi de test et demandez confirmation à chaque destinataire actuel.',
+    routeHelp:
+      'Ouvrez la liste des redirections. Comparez les cibles aux pages publiées du thème actif et vérifiez les réponses du site.',
+    accessHelp:
+      'Après une modification des rôles ou des affectations, vérifiez les projets et les actions accessibles depuis le compte client.',
+    registryError:
+      'Le registre des sites est indisponible. Vérifiez son existence et les droits de lecture.',
     editorial: 'Versions à valider ou corriger',
     approval: 'Validation indépendante des publications',
     extensions: 'Compatibilité du thème, des blocs et des extensions',
@@ -248,8 +281,16 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'Enlaces rotos y verificación de redirecciones reales',
     published: 'Contenidos publicados',
     translations: 'Traducciones pendientes de contenidos publicados',
-    forms: 'Prueba de envío de cada versión de formulario activa',
-    delivery: 'Entregas pendientes',
+    forms: 'Envío de prueba para cada versión publicada del formulario',
+    delivery: 'Canales sin verificar y entregas pendientes',
+    formHelp:
+      'Compruebe los canales, haga un envío de prueba y confirme la recepción con cada destinatario actual.',
+    routeHelp:
+      'Abra el mapa de redirecciones. Compare los destinos con las páginas publicadas del tema activo y compruebe las respuestas del sitio.',
+    accessHelp:
+      'Tras un cambio de roles o asignaciones, compruebe los proyectos y las acciones disponibles desde la cuenta del cliente.',
+    registryError:
+      'El registro de sitios no está disponible. Compruebe que existe y tiene permisos de lectura.',
     editorial: 'Versiones en revisión o corrección',
     approval: 'Aprobación independiente',
     extensions: 'Compatibilidad del tema, bloques y complementos',
@@ -293,8 +334,15 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'Links quebrados e validação de redirecionamentos ativos',
     published: 'Conteúdos publicados',
     translations: 'Traduções pendentes de conteúdos publicados',
-    forms: 'Envio de teste para cada versão de formulário ativa',
-    delivery: 'Entregas pendentes',
+    forms: 'Envio de teste para cada versão publicada do formulário',
+    delivery: 'Canais não verificados e entregas pendentes',
+    formHelp:
+      'Confira os canais, faça um envio de teste e confirme o recebimento com cada destinatário atual.',
+    routeHelp:
+      'Abra o mapa de redirecionamentos. Compare os destinos com as páginas publicadas do tema ativo e verifique as respostas do site.',
+    accessHelp:
+      'Após alterar funções ou atribuições, confira os projetos e as ações disponíveis na conta do cliente.',
+    registryError: 'O registro de sites está indisponível. Verifique se existe e se pode ser lido.',
     editorial: 'Versões em análise ou correção',
     approval: 'Aprovação independente',
     extensions: 'Compatibilidade de tema, blocos e plugins',
@@ -338,8 +386,14 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'الروابط المعطلة واختبار إعادة التوجيه الفعلية',
     published: 'المواد المنشورة',
     translations: 'الترجمات غير الجاهزة للمواد المنشورة',
-    forms: 'طلب تجريبي لكل إصدار نشط من النماذج',
-    delivery: 'طلبات لم تُسلّم بعد',
+    forms: 'طلب تجريبي لكل إصدار منشور من النموذج',
+    delivery: 'قنوات لم تُفحص وعمليات إرسال لم تكتمل',
+    formHelp: 'راجع إعدادات القنوات وأرسل طلبًا تجريبيًا وتأكد من وصوله إلى كل مستلم حالي.',
+    routeHelp:
+      'افتح خريطة إعادة التوجيه وقارن الوجهات بالصفحات المنشورة في القالب النشط ثم تحقق من استجابات الموقع.',
+    accessHelp:
+      'بعد تغيير الأدوار أو تعيين المشاريع، افتح حساب العميل وتحقق من المشاريع والإجراءات المتاحة له.',
+    registryError: 'سجل المواقع غير متاح. تحقق من وجوده وإمكانية قراءته.',
     editorial: 'نسخ تنتظر المراجعة أو التعديل',
     approval: 'موافقة مستقلة على النشر',
     extensions: 'توافق القالب والكتل والإضافات',
@@ -382,8 +436,12 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: '失效链接与实际重定向测试',
     published: '已发布内容',
     translations: '已发布内容中尚未就绪的译文',
-    forms: '每个在用表单版本的测试提交',
-    delivery: '尚未完成的表单投递',
+    forms: '为每个已发布的表单版本提交测试申请',
+    delivery: '未验证的渠道和未完成的投递',
+    formHelp: '检查渠道设置，提交测试申请，并向每位当前收件人确认是否收到。',
+    routeHelp: '打开重定向映射，核对目标地址是否对应当前主题下的已发布页面，并检查网站的实际响应。',
+    accessHelp: '角色或分配发生变化后，请使用客户账号检查可访问的项目和可执行的操作。',
+    registryError: '无法访问站点注册表。请检查文件是否存在并具有读取权限。',
     editorial: '待审核或待修改的版本',
     approval: '独立发布审批',
     extensions: '主题、区块与插件兼容性',
@@ -426,8 +484,16 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'リンク切れと実際のリダイレクト確認',
     published: '公開済みの記事',
     translations: '公開済み記事の未完了の翻訳',
-    forms: '使用中の各フォーム版でのテスト送信',
-    delivery: '未完了のフォーム配信',
+    forms: '公開中の各フォームバージョンでのテスト送信',
+    delivery: '未確認のチャネルと未完了の配信',
+    formHelp:
+      'チャネル設定を確認してテスト送信し、現在の各受信者に届いたかどうか確認してください。',
+    routeHelp:
+      'リダイレクト一覧を開き、転送先を有効なテーマの公開ページと照合し、サイトの応答を確認してください。',
+    accessHelp:
+      'ロールや割り当てを変更したら、顧客のアカウントで利用できるプロジェクトと操作を確認してください。',
+    registryError:
+      'サイトレジストリを利用できません。ファイルの有無と読み取り権限を確認してください。',
     editorial: '審査中または修正待ちの版',
     approval: '独立した公開承認',
     extensions: 'テーマ、ブロック、プラグインの互換性',
@@ -470,8 +536,16 @@ export const labels: Record<LocaleCode, Labels> = {
     redirects: 'टूटे लिंक और रीडायरेक्ट की वास्तविक जाँच',
     published: 'प्रकाशित सामग्री',
     translations: 'प्रकाशित सामग्री के अधूरे अनुवाद',
-    forms: 'हर सक्रिय फ़ॉर्म संस्करण की परीक्षण प्रविष्टि',
-    delivery: 'लंबित फ़ॉर्म वितरण',
+    forms: 'फ़ॉर्म के हर प्रकाशित संस्करण के लिए परीक्षण अनुरोध',
+    delivery: 'बिना जाँच वाले चैनल और अधूरी डिलीवरी',
+    formHelp:
+      'चैनल की सेटिंग जाँचें, परीक्षण अनुरोध भेजें और हर मौजूदा प्राप्तकर्ता से उसके मिलने की पुष्टि करें।',
+    routeHelp:
+      'रीडायरेक्ट सूची खोलें। गंतव्य पतों का मिलान सक्रिय थीम के प्रकाशित पेजों से करें और साइट के जवाब जाँचें।',
+    accessHelp:
+      'भूमिकाएँ या असाइनमेंट बदलने के बाद ग्राहक खाते से उपलब्ध परियोजनाएँ और कार्रवाइयाँ जाँचें।',
+    registryError:
+      'साइट रजिस्ट्री उपलब्ध नहीं है। जाँचें कि फ़ाइल मौजूद है और उसे पढ़ने की अनुमति है।',
     editorial: 'समीक्षा या सुधार की प्रतीक्षा वाले संस्करण',
     approval: 'प्रकाशन की स्वतंत्र स्वीकृति',
     extensions: 'थीम, ब्लॉक और प्लगइन की संगतता',

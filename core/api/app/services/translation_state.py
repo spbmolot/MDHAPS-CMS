@@ -5,6 +5,7 @@ import re
 from collections.abc import Iterator
 from html import unescape
 from typing import Any
+from unicodedata import decimal
 
 from sqlalchemy import (
     ColumnElement,
@@ -408,22 +409,56 @@ def translation_changes(
         yield {**change, "path": path, "translated": target}
 
 
+def _decimal_runs(value: Any) -> Iterator[tuple[str, str]]:
+    """Compare decimal digits across scripts, leaving the editor's spelling intact."""
+    if type(value) not in (str, int, float):
+        return
+    for match in re.finditer(r"\d+", str(value)):
+        raw = match.group()
+        key = raw if raw.isascii() else "".join(str(decimal(c)) for c in raw)
+        yield key, raw
+
+
+def retained_number_checks(
+    old: dict[str, Any], new: dict[str, Any], translated: dict[str, Any],
+    shared: tuple[str, ...] = (),
+) -> Iterator[dict[str, Any]]:
+    """Each field reports only numbers removed from its own source."""
+    seen: set[tuple[str, str]] = set()
+
+    def check(path, before, after, value):
+        removed = {n for n, _ in _decimal_runs(before)} - {n for n, _ in _decimal_runs(after)}
+        numbers = []
+        for key, raw in _decimal_runs(value):
+            if key in removed and (path, raw) not in seen:
+                numbers.append(raw)
+                seen.add((path, raw))
+        if numbers:
+            yield {
+                "field": path, "before": before, "after": after,
+                "translation": value, "numbers": numbers,
+            }
+
+    for path, text in repeated_weeks(old, new, translated, shared):
+        # The duration is a single whole number. Avoid matching the zero in 16.0.
+        current = new.get("minimum_weeks")
+        if isinstance(current, float) and current.is_integer():
+            current = int(current)
+        yield from check(path, int(old["minimum_weeks"]), current, text)
+    for change in translation_changes(old, new, translated, shared):
+        if change["kind"] == "replace":
+            yield from check(
+                ".".join(map(str, change["path"])),
+                change["old"], change["new"], change["translated"],
+            )
+
+
 def retained_numbers(
     old: dict[str, Any], new: dict[str, Any], translated: dict[str, Any],
     shared: tuple[str, ...] = (),
 ) -> list[str]:
-    """Flag only a number removed from the source but still visible in that same field."""
-    def numbers(value: Any) -> set[str]:
-        return set(re.findall(r"\d+", str(value))) if type(value) in (str, int, float) else set()
-
-    affected = [path for path, _ in repeated_weeks(old, new, translated, shared)]
-    for change in translation_changes(old, new, translated, shared):
-        if change["kind"] != "replace":
-            continue
-        value = change["translated"]
-        if (numbers(change["old"]) - numbers(change["new"])) & numbers(value):
-            affected.append(".".join(map(str, change["path"])))
-    return list(dict.fromkeys(affected))
+    checks = retained_number_checks(old, new, translated, shared)
+    return list(dict.fromkeys(item["field"] for item in checks))
 
 
 def _sqlite_helpers(connection: Connection) -> None:

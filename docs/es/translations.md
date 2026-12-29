@@ -45,3 +45,9 @@ python -m scripts.block_identity --apply
 Revisa `unresolved` en el editor. Corrige los registros marcados como `invalid`. Si hay `conflicts`, repite la comprobación. Los primeros 50 casos aparecen en `examples`. Al repetir el proceso se conservan los identificadores asignados.
 
 Si no se pueden vincular automáticamente dos citas, compáralas con el original en el editor de traducciones y elige la sección correspondiente a cada una. Si el original aún no tiene identificadores, guárdalo con permisos de edición o pide al administrador que prepare las páginas antiguas. Comprueba la vista móvil y la función de deshacer antes de publicar.
+
+## Revisión de cifras
+
+Si el plazo cambia de 12 a 16 semanas, revisa cada campo señalado en cada idioma afectado. El sistema también reconoce ١٢, １２ y १२. Corrige la traducción o confirma por separado cada diferencia intencionada. Repite la revisión tras editar.
+
+En `submit`, la respuesta `422` con código `review_numbers` enumera todos los campos afectados en `detail.checks`. Vuelve a enviar la misma revisión con los valores comprobados de `numbers[].id` en `number_confirmations`. El indicador general `confirm_numbers` solo sirve para actualizar directamente una traducción individual. Si recibes `number_review_expired`, cancela la publicación programada si la hay, vuelve a abrir la revisión y envíala a aprobación.

@@ -1,15 +1,15 @@
 # MDHAPS installieren und aktualisieren
 
-**`2.0.0-beta.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-beta.2` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 Nutzen Sie zur Entwicklung auf Ihrem Rechner den lokalen Launcher. Er bindet sich an die Loopback-Schnittstelle und startet Next.js im Entwicklungsmodus. Nutzen Sie für öffentliche Websites den Linux- oder Windows-Server-Installer auf einem dedizierten Server. Die Skripte installieren Pakete, ändern Dienst- und Proxy-Einstellungen und können ein Zertifikat ausstellen lassen.
 
 ## Quellstand auswählen
 
-Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `2.0.0-beta.1` angibt.
+Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `2.0.0-beta.2` angibt.
 
 ```sh
-cd mdhaps-2.0.0-beta.1
+cd mdhaps-2.0.0-beta.2
 node -p "require('./package.json').version"
 ```
 

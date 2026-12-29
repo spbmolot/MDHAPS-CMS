@@ -8,7 +8,9 @@
 
 [Read the manual](docs/en/README.md) · [Server installation](docs/en/production.md) · [Release archives](docs/en/releases.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## MDHAPS 2.0.0-beta.1
+## MDHAPS 2.0.0-beta.2
+
+This beta adds a paged editorial queue, per-field checks of old numbers in translations, and verification of original media in backups. Recheck recipients, redirects and client permissions in the [launch review](docs/en/seo.md) after upgrading. Read the [recovery guide](docs/en/recovery.md) before testing a restore.
 
 This preview is for an isolated site copy. The [launch report](docs/en/seo.md) brings together import, translation, submission, approval, queue, theme and plugin checks. A super administrator can document restore tests and exceptions approved by the owner. Read the [upgrade and rollback guide](docs/en/releases.md) for the paths from 1.3.1 and 1.9.0.
 
@@ -16,7 +18,7 @@ The beta has not been published on GitHub. For a production installation, use th
 
 ## Run locally
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows use an uppercase drive letter in PowerShell. Run the following commands inside the beta source directory or the extracted `mdhaps-2.0.0-beta.1` archive.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows use an uppercase drive letter in PowerShell. Run the following commands inside the beta source directory or the extracted `mdhaps-2.0.0-beta.2` archive.
 
 ```sh
 node install.js --check

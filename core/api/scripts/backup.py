@@ -35,6 +35,7 @@ import sys
 import tarfile
 import tempfile
 import zlib
+from collections.abc import Iterator
 from contextlib import ExitStack, closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -56,6 +57,8 @@ MARKER = ".last-backup.json"
 OFFSITE_MARKER = ".last-offsite-backup.json"
 MOUNT_MARKER = ".mdhaps-offsite"
 KEEP_FILES = {".gitkeep", MARKER, OFFSITE_MARKER}
+# Only this exact, unedited distribution file can be replaced without a safety backup.
+PLUGIN_README_SHA256 = "ec0f2d324fe9b77dbc5d979891e723781fc217abac2e2ebdb162fa3a1cde1311"
 
 
 class BackupError(Exception):
@@ -249,6 +252,88 @@ UPDATE public.media SET storage_path = :'uploads' || replace(substring(url FROM 
     _run_pg_tool(settings, args)
 
 
+def _media_path(uploads: Path, url: str) -> Path:
+    if not isinstance(url, str) or not url.startswith("/uploads/"):
+        raise BackupError("Unsafe or invalid local media URL")
+    relative = url.removeprefix("/uploads/")
+    if (":" in relative or "\\" in relative or "\0" in relative
+            or any(part in {"", ".", ".."} for part in relative.split("/"))):
+        raise BackupError("Unsafe or invalid local media URL")
+    return uploads / relative
+
+
+def _pg_media_rows(settings: Settings, source: Path, table: str,
+                   columns: tuple[str, ...]) -> Iterator[tuple[str, ...]]:
+    """Read only selected fields of pg_dump COPY data without executing SQL or contacting a server."""
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "media.sql"
+        _run_pg_tool(settings, [
+            _pg_tool("pg_restore", None, source), "--data-only", "--schema=public",
+            "--table=" + table, "--file=" + str(script), str(source),
+        ])
+        # Stream one row at a time. Long captions, file paths and variants are not needed.
+        with script.open("rb") as lines:
+            for line in lines:
+                if line.startswith(b"INSERT "):
+                    raise BackupError("Expected PostgreSQL COPY data for media verification")
+                if not line.startswith(b"COPY "):
+                    continue
+                header = re.fullmatch(
+                    rb"COPY (?:public\.)?" + table.encode() + rb" \(([^)]+)\) FROM stdin;",
+                    line.rstrip(b"\r\n"),
+                )
+                if not header:
+                    raise BackupError("Unsupported PostgreSQL media dump")
+                names = header[1].decode("ascii").split(", ")
+                if not all(column in names for column in columns):
+                    raise BackupError("Missing PostgreSQL media columns")
+                indices = [names.index(column) for column in columns]
+                for row in lines:
+                    row = row.rstrip(b"\r\n")
+                    if row == b"\\.":
+                        break
+                    cells = row.split(b"\t")
+                    if len(cells) != len(names):
+                        raise BackupError("Invalid PostgreSQL media row")
+                    # IDs, local URLs, sizes and hexadecimal digests need no COPY escapes.
+                    if any(b"\\" in cells[index] for index in indices):
+                        raise BackupError("Invalid PostgreSQL media field")
+                    yield tuple(cells[index].decode("utf-8") for index in indices)
+                else:
+                    raise BackupError("Truncated PostgreSQL media data")
+
+
+def _verify_original(uploads: Path, url: str, size: int, digest: str | None) -> None:
+    path = _media_path(uploads, url)
+    if not path.is_file() or path.stat().st_size != size:
+        raise BackupError("Missing media original or size mismatch in backup. Stop writes and retry.")
+    if digest is not None:
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise BackupError("Media original checksum mismatch in backup. Check uploads and retry.")
+
+
+def _verify_media(settings: Settings, source: Path, uploads: Path) -> None:
+    """Compare the extracted files with the database snapshot, never with the live site."""
+    if database_kind(settings) == "sqlite":
+        with closing(sqlite3.connect(source.as_uri() + "?mode=ro", uri=True)) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "media" not in tables:  # A safety backup may cover an uninitialized installation.
+                return
+            query = "SELECT url, size, NULL FROM media"
+            if "media_fingerprints" in tables:
+                query = ("SELECT m.url, m.size, f.digest FROM media m "
+                         "LEFT JOIN media_fingerprints f ON f.media_id = m.id")
+            for url, size, digest in db.execute(query):
+                _verify_original(uploads, url, size, digest)
+        return
+
+    # Older releases may have no fingerprint table or only partially indexed media.
+    hashes = dict(_pg_media_rows(settings, source, "media_fingerprints", ("media_id", "digest")))
+    for media_id, url, size in _pg_media_rows(settings, source, "media", ("id", "url", "size")):
+        _verify_original(uploads, url, int(size), hashes.get(media_id))
+
+
 def _rebase_sqlite(source: Path, uploads: Path) -> None:
     # Always operate on the extracted copy, before replacing the site's database.
     with closing(sqlite3.connect(source)) as db, db:
@@ -256,11 +341,7 @@ def _rebase_sqlite(source: Path, uploads: Path) -> None:
             raise BackupError("Invalid SQLite database")
         changes = []
         for media_id, url in db.execute("SELECT id, url FROM media"):
-            relative = url.removeprefix("/uploads/")
-            if (url == relative or ":" in relative or "\\" in relative
-                    or any(part in {"", ".", ".."} for part in relative.split("/"))):
-                raise BackupError("Unsafe or invalid local media URL")
-            changes.append((str(uploads / relative), media_id))
+            changes.append((str(_media_path(uploads, url)), media_id))
         db.executemany("UPDATE media SET storage_path = ? WHERE id = ?", changes)
 
 
@@ -644,7 +725,26 @@ def _unpack(settings: Settings | None, path: Path, destination: Path, verify: bo
         raise BackupError("Database revision differs from the manifest")
     if expected_revision is not None and expected_revision != revision:
         raise BackupError(f"Expected database revision {expected_revision}, got {revision}")
+    _verify_media(settings, source, destination / "uploads")
     return {**manifest, "revision": revision}
+
+
+def _contains_site_data(name: str, folder: Path) -> bool:
+    """Only pristine placeholders are disposable on a first SQLite restore."""
+    if not folder.exists():
+        return False
+    for entry in folder.iterdir():
+        if entry.is_symlink() or not entry.is_file():
+            return True
+        if entry.name == ".gitkeep" and entry.stat().st_size == 0:
+            continue
+        if (name == "plugins" and folder == REPO_ROOT.resolve() / "plugins"
+                and entry.name == "README.md" and entry.stat().st_size <= 1024):
+            body = entry.read_bytes().replace(b"\r\n", b"\n")
+            if hashlib.sha256(body).hexdigest() == PLUGIN_README_SHA256:
+                continue
+        return True
+    return False
 
 
 def restore_backup(settings: Settings, path: Path, safety_dir: Path | None, *,
@@ -663,7 +763,7 @@ def restore_backup(settings: Settings, path: Path, safety_dir: Path | None, *,
         safety = None
         if safety_dir and (database_kind(settings) != "sqlite" or sqlite_path(settings).is_file()):
             safety = create_backup(settings, safety_dir, label="pre-restore", plugins_dir=plugins_dir)
-        elif safety_dir and any(folder.exists() and any(folder.iterdir()) for folder in directories.values()):
+        elif safety_dir and any(_contains_site_data(name, folder) for name, folder in directories.items()):
             raise BackupError("Target database is missing but data directories are not empty")
         with ExitStack() as stack:
             for name, target in directories.items():

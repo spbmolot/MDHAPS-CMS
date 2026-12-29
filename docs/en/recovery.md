@@ -124,3 +124,9 @@ A Git installation uses a previous commit instead of a release directory. Do not
 ## Confirm recovery
 
 Check service access to data directories and protect configuration secrets. Review [server readiness](production.md), administrator sign-in, translated publications, media URLs, plugin approvals, search and the next backup. If search is enabled and was not rebuilt by the updater, run `python scripts/reindex_search.py` from `core/api` with the target environment. Compare data with the last known publication. Record the snapshot time and time to restore before resuming traffic.
+
+## Checking original files
+
+On creation, verification and restore, the system compares original files with media records in the SQLite or PostgreSQL snapshot. It checks existence, size and the `SHA-256` digest when recorded. A mismatch rejects the new backup before rotation. Pause writes, back up again and test restoration separately.
+
+For the first SQLite restore, the default plugins folder can contain the unchanged `plugins/README.md` and empty `.gitkeep` files. If other data exists, choose empty destination directories and preserve the originals.

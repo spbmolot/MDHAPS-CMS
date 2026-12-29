@@ -124,3 +124,9 @@ Una instalación Git usa un commit anterior en lugar de una carpeta de versión.
 ## Confirma la recuperación
 
 Verifica el acceso de los servicios a las carpetas de datos y protege los secretos de configuración. Comprueba la [disponibilidad del servidor](production.md), el acceso de administrador, las publicaciones traducidas, las URL multimedia, las aprobaciones de plugins, la búsqueda y la próxima copia. Si la búsqueda está activa y el actualizador no reconstruyó el índice, ejecuta `python scripts/reindex_search.py` desde `core/api` con el entorno de destino. Compara los datos con la última publicación conocida. Anota la hora de la instantánea y la duración de la restauración antes de reanudar el tráfico.
+
+## Verificación de originales
+
+Al crear, verificar y restaurar el archivo, el sistema compara los originales con los registros multimedia de la instantánea de SQLite o PostgreSQL. Comprueba la presencia, el tamaño y la suma `SHA-256` si está registrada. Una discrepancia detiene la copia nueva antes de la rotación. Pausa las escrituras, repite la copia y prueba la restauración por separado.
+
+Para la primera restauración de SQLite, la carpeta predeterminada de complementos puede contener `plugins/README.md` sin modificar y archivos `.gitkeep` vacíos. Si hay otros datos, consérvalos y elige carpetas de destino vacías.

@@ -1,5 +1,11 @@
 # @mdhaps/admin
 
+## 2.0.0-beta.2
+
+- Browse all accessible editorial tasks by status and assignment.
+- Review every affected language and field before accepting earlier numbers.
+- Refresh launch decisions when delivery routes, page addresses or access change.
+
 ## 2.0.0-beta.1
 
 - Review launch checks, record owner decisions and export a client report.

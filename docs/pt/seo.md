@@ -65,3 +65,7 @@ Na versão beta 2.0, abra `/launch` como administrador em uma cópia isolada. Ve
 Somente um superadministrador pode confirmar uma verificação manual, registrar uma exceção a um aviso aprovada pelo proprietário ou revogar decisões. Guarde os comprovantes separadamente e informe uma referência como `QA-123`. Resolva os bloqueios. Revise as decisões após mudanças. O registro documenta a declaração do operador sem validar o consentimento de forma independente.
 
 Baixe o relatório HTML para o cliente. Ele contém data, versão, estados e quantidades sem links internos, dados das solicitações, registros ou referências. Confira o arquivo antes de enviá-lo. Lançamento, publicação e troca de domínio são ações distintas.
+
+## Quando repetir as verificações de lançamento
+
+Ao mudar o destinatário, faça um envio de teste em cada versão afetada do formulário e confirme o recebimento. Um canal desconectado bloqueia a verificação. Se o endereço de uma página do WordPress ou o tema mudar, teste os redirecionamentos novamente no navegador. Se as funções ou atribuições mudarem, confira o acesso como cliente. Se a confirmação em `/launch` retornar `409`, atualize o relatório e revise os itens afetados.

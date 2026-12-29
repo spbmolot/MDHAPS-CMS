@@ -1,6 +1,6 @@
 # MDHAPS de un vistazo
 
-**`2.0.0-beta.1` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-beta.2` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
@@ -10,10 +10,10 @@
 
 ## Ejecución local
 
-Usa Node.js 24.24.0, pnpm 8.15.0, Python 3.12 y Docker con Compose para Redis. En Windows abre PowerShell en una ruta con la letra de unidad en mayúscula. Verifica la suma de comprobación del archivo local y extráelo en un directorio nuevo. Empieza en el directorio superior. Comprueba que `package.json` indique `2.0.0-beta.1`.
+Usa Node.js 24.24.0, pnpm 8.15.0, Python 3.12 y Docker con Compose para Redis. En Windows abre PowerShell en una ruta con la letra de unidad en mayúscula. Verifica la suma de comprobación del archivo local y extráelo en un directorio nuevo. Empieza en el directorio superior. Comprueba que `package.json` indique `2.0.0-beta.2`.
 
 ```sh
-cd mdhaps-2.0.0-beta.1
+cd mdhaps-2.0.0-beta.2
 node -p "require('./package.json').version"
 node install.js --check
 node install.js
@@ -52,9 +52,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Actualizar a MDHAPS 2.0.0-beta.1
+## Actualizar a MDHAPS 2.0.0-beta.2
 
-El paso de `1.3.1` a `2.0.0-beta.1` requiere la migración `031`. Actualiza la API, el panel de administración y el tema activo a la vez. Cambia la forma de comparar las traducciones en PostgreSQL. La migración deja intactas las páginas existentes. Consulta la [guía de traducciones](translations.md).
+El paso de `1.3.1` a `2.0.0-beta.2` requiere la migración `031`. Actualiza la API, el panel de administración y el tema activo a la vez. Cambia la forma de comparar las traducciones en PostgreSQL. La migración deja intactas las páginas existentes. Consulta la [guía de traducciones](translations.md).
 
 Al actualizar la copia guardada de 1.9.0 se conserva la revisión `031` de la base de datos. Los temas Default y Studio de la beta admiten el intervalo de CMS y API `>=1.8.0 <2.1.0`. La compatibilidad se comprueba con el contrato `2.0.0`. Repite la [comprobación previa](releases.md) con tus propios temas y complementos.
 

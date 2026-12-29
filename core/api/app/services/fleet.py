@@ -186,6 +186,24 @@ def reconcile(root: Path, site_id: str, actor: str, revision: int) -> Site:
         return _display(site, _reserved(db, site.id))
 
 
+def assignments(root: Path) -> list[tuple[str, list[str]]]:
+    """Read the handover scope without creating a registry or recovering busy sites."""
+    path = root / "registry.sqlite3"
+    try:
+        if path.resolve(strict=True) != path or not path.is_file():
+            raise issue(503, "invalid_registry")
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True, timeout=1)) as db:
+            result = []
+            for key, data in db.execute("SELECT id, data FROM projects ORDER BY id"):
+                site = Site.model_validate_json(data)
+                if site.id != key:
+                    raise issue(503, "invalid_registry")
+                result.append((key, sorted(site.client_ids)))
+            return result
+    except (sqlite3.Error, OSError, ValidationError, RuntimeError) as exc:
+        raise issue(503, "registry_unavailable") from exc
+
+
 def projects(root: Path, client_id: str | None = None) -> list[Site]:
     with _registry(root) as db:
         items = []

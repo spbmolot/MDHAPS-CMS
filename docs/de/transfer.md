@@ -1,8 +1,8 @@
 # Import und Testumgebung
 
-**`2.0.0-beta.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-beta.2` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
-[MDHAPS 2.0.0-beta.1](releases.md) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
+[MDHAPS 2.0.0-beta.2](releases.md) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
 
 Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `031` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
 

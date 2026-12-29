@@ -45,3 +45,9 @@ python -m scripts.block_identity --apply
 Prüfen Sie `unresolved` im Editor. Korrigieren Sie Einträge unter `invalid`. Wiederholen Sie die Prüfung bei `conflicts`. Unter `examples` stehen die ersten 50 Fälle. Ein erneuter Lauf erhält die vergebenen IDs.
 
 Falls zwei Zitate nicht eindeutig zugeordnet werden können, vergleichen Sie sie im Übersetzungseditor mit dem Original und wählen Sie das jeweilige Gegenstück. Fehlen dem Original IDs, speichern Sie es zuerst mit Bearbeitungsrechten oder bitten Sie die Administration, ältere Seiten vorzubereiten. Prüfen Sie vor der Veröffentlichung die Mobilansicht und die Rückgängig-Funktion.
+
+## Zahlen bei der Freigabe prüfen
+
+Ändert sich eine Frist von 12 auf 16 Wochen, prüfen Sie jedes markierte Feld in jeder betroffenen Sprache. Auch ١٢, １２ und १२ werden erkannt. Korrigieren Sie die Übersetzung oder bestätigen Sie jede beabsichtigte Abweichung einzeln. Nach Änderungen ist eine neue Prüfung nötig.
+
+Bei `submit` enthält die Antwort `422` mit dem Code `review_numbers` alle betroffenen Felder in `detail.checks`. Reichen Sie dieselbe Fassung mit den geprüften Werten aus `numbers[].id` in `number_confirmations` erneut ein. Das allgemeine Flag `confirm_numbers` gilt nur für die direkte Änderung einer einzelnen Übersetzung. Bei `number_review_expired` brechen Sie eine geplante Veröffentlichung gegebenenfalls ab, öffnen die Fassung erneut zur Bearbeitung und reichen sie wieder ein.

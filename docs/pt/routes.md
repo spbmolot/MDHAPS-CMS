@@ -77,7 +77,7 @@ No ambiente de desenvolvimento, abra `/docs` para conferir o corpo das solicita�
 | `POST` | `/api/editor-discussions/{content_id}` | `—` |
 | `POST` | `/api/editor-discussions/{thread_id}/reply` | `—` |
 | `POST` | `/api/editor-discussions/{thread_id}/resolve` | `—` |
-| `GET` | `/api/editorial` | `—` |
+| `GET` | `/api/editorial` | `state, assigned_to_me, limit, offset, paged, cursor` |
 | `GET` | `/api/editorial/policy` | `—` |
 | `PUT` | `/api/editorial/policy` | `—` |
 | `GET` | `/api/editorial/{kind}/{slug}` | `revision` |

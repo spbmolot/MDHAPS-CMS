@@ -1,6 +1,6 @@
 # التثبيت على الخادم والتحديثات والمراقبة
 
-**لم يُنشر الإصدار `2.0.0-beta.1` بعد. استخدم نسخة اختبار معزولة فقط. احتفظ بالشيفرة السابقة وأنشئ نسخة احتياطية للبيانات وجرّب الرجوع قبل التحديث.**
+**لم يُنشر الإصدار `2.0.0-beta.2` بعد. استخدم نسخة اختبار معزولة فقط. احتفظ بالشيفرة السابقة وأنشئ نسخة احتياطية للبيانات وجرّب الرجوع قبل التحديث.**
 
 استخدم مثبّتات الخدمات على خادم معزول يستطيع فيه MDHAPS التحكم بالموقع وأسماء الخدمات والمنافذ المختارة وإعدادات الوكيل. استخدم [المثبّت المحلي](installation.md) على محطة العمل. حدّد فترة صيانة وجهّز [نسخة احتياطية مجرّبة](recovery.md) قبل تغيير تثبيت قائم.
 
@@ -144,11 +144,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. أعد فحوص الجاهزية وتسجيل الدخول الفعلي. تأكد من استئناف النسخ الاحتياطي المجدول والمراقبة. عند فشل التحديث أبقِ الزيارات معلّقة واتبع [الاستعادة](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.1 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
 لبناء صورة الواجهة البرمجية المستقلة نفّذ الأمر من جذر المشروع. يستخدم المثال Python 3.12. خصّص وحدات تخزين دائمة للبيانات والإعدادات والملفات المرفوعة والنسخ الاحتياطية. مرّر إعدادات الاتصال والمفتاحين السريين عبر متغيرات البيئة. يشغّل مثال خدمة Linux الملف `core/api/start.sh` مع `ENVIRONMENT=production`. بعد إعادة التشغيل افحص `GET /api/health/ready`. يُتوقع HTTP 503 عند تعذّر الاتصال بقاعدة البيانات.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
 ```

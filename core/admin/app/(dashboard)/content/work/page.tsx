@@ -17,7 +17,11 @@ import { editorGrid, editorPanel } from '@/components/ContentSettings';
 import ContentFields, { ContentReadOnly } from '@/components/ContentFields';
 import { Discussions } from '@/components/editor-tools/Discussions';
 import EditorialRecovery from '@/components/EditorialRecovery';
-import { diffLabels } from '@/components/translation-center/DiffLabels';
+import {
+  NumberReview,
+  numberReviewLabels,
+  type NumberCheck,
+} from '@/components/translation-center/NumberReview';
 import TranslationAlert from '@/components/translation-center/TranslationAlert';
 import { announceTranslationChange } from '@/lib/translationUpdates';
 import { staleTranslation, type Draft, type Localized } from '@/lib/editorialDraft';
@@ -124,20 +128,46 @@ function Status({ state }: { state: State }) {
   );
 }
 
+const inboxStates = ['editing', 'review', 'changes', 'approved', 'scheduled'] as const;
+type InboxPage = {
+  items: (Summary & { slug: string; type: string; title: string })[];
+  next_cursor: string | null;
+};
+
 function Inbox() {
   const { t, locale } = useI18n();
   const { account } = useAccess();
-  const [items, setItems] = useState<(Summary & { slug: string; type: string; title: string })[]>();
+  const [state, setState] = useState('');
+  const [mine, setMine] = useState(false);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const [result, setResult] = useState<InboxPage>();
   const [failed, setFailed] = useState(false);
+  const [reload, setReload] = useState(0);
+  const cursor = cursors.at(-1);
   useEffect(() => {
-    apiFetch('/api/editorial', { cache: 'no-store' })
+    const controller = new AbortController();
+    const params = new URLSearchParams({ paged: 'true', limit: '30' });
+    if (cursor) params.set('cursor', cursor);
+    if (state) params.set('state', state);
+    if (mine) params.set('assigned_to_me', 'true');
+    setFailed(false);
+    setResult(undefined);
+    apiFetch('/api/editorial?' + params, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw Error();
         return r.json();
       })
-      .then(setItems)
-      .catch(() => setFailed(true));
-  }, []);
+      .then((page: InboxPage) => {
+        if (!Array.isArray(page.items)) throw Error();
+        if (!controller.signal.aborted) setResult(page);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [state, mine, cursor, reload]);
+  const items = result?.items;
+  const next = result?.next_cursor;
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -146,6 +176,48 @@ function Inbox() {
           <ArrowLeft size={16} className="rtl:rotate-180" aria-hidden />
           {t('content.title')}
         </Link>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          {t('content.colStatus')}
+          <select
+            className={inputClass + ' sm:w-auto'}
+            value={state}
+            onChange={(e) => {
+              setState(e.target.value);
+              setCursors([]);
+            }}
+          >
+            <option value="">{t('media.filterAll')}</option>
+            {inboxStates.map((s) => (
+              <option key={s} value={s}>
+                {t(`editorial.${s}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex cursor-pointer items-center gap-2 py-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-primary"
+            checked={mine}
+            onChange={(e) => {
+              setMine(e.target.checked);
+              setCursors([]);
+            }}
+          />
+          {t('editorial.mine')}
+        </label>
+        <button
+          type="button"
+          className={btnSecondary + ' sm:ms-auto'}
+          onClick={() => {
+            setCursors([]);
+            setReload((n) => n + 1);
+          }}
+        >
+          {t('dashboard.refresh')}
+        </button>
       </div>
       <div className={cardClass + ' divide-y divide-border'}>
         {items?.map((r) => (
@@ -173,10 +245,37 @@ function Inbox() {
             <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <InboxIcon aria-hidden size={30} />
             </span>
-            {failed ? t('editorial.failed') : items ? t('editorial.empty') : t('common.loading')}
+            {failed
+              ? t('contentForm.loadError')
+              : items
+                ? t('editorial.empty')
+                : t('common.loading')}
           </p>
         )}
       </div>
+      {(cursors.length > 0 || next) && (
+        <nav aria-label={t('editorial.inbox')} className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!cursors.length}
+            onClick={() => setCursors(cursors.slice(0, -1))}
+          >
+            {t('common.previous')}
+          </button>
+          <span className="text-sm tabular-nums text-muted" aria-live="polite">
+            {(cursors.length + 1).toLocaleString(locale)}
+          </span>
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={!next}
+            onClick={() => next && setCursors([...cursors, next])}
+          >
+            {t('common.next')}
+          </button>
+        </nav>
+      )}
     </div>
   );
 }
@@ -202,6 +301,7 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
   const [when, setWhen] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [numberChecks, setNumberChecks] = useState<NumberCheck[]>();
   const inFlight = useRef(false);
   const editor = can('content:publish');
   const translate = can('translations:write');
@@ -245,11 +345,15 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     return data;
   }
 
+  // A new translation inherits only fields from the loaded schema. Do not
+  // repopulate it when changing the interface language reloads that schema.
+  const schemaReady = !!schema;
   useEffect(() => {
+    if (!schemaReady) return;
     load('', search.get('translation') || '')
       .then(recovery.checkLocal)
       .catch((e) => setError(e.message));
-  }, [path]);
+  }, [path, schemaReady]);
 
   async function run(action: string, extra: Record<string, unknown> = {}) {
     if (!view || inFlight.current) return;
@@ -279,13 +383,11 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
               }
             : {}
         );
-      const send = (data: typeof body & { confirm_numbers?: boolean }) =>
-        apiFetch(path, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(data),
-        });
-      let response = await send(body);
+      const response = await apiFetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
       if (response.status === 422 && action === 'submit') {
         const detail = (
           await response
@@ -293,17 +395,23 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
             .json()
             .catch(() => null)
         )?.detail;
-        if (detail?.code === 'review_numbers') {
-          if (!window.confirm(detail.locale + ' · ' + diffLabels[locale].numbers)) return;
-          response = await send({ ...body, confirm_numbers: true });
+        if (detail?.code === 'review_numbers' && detail.checks?.length) {
+          setNumberChecks(detail.checks);
+          return;
         }
       }
       if (response.status === 409 && action === 'save' && recovery.saveBase()) {
         recovery.conflict(await load());
         return;
       }
-      if (!response.ok)
-        throw Error((await parseApiErrorResponse(response, t('editorial.failed'))).message);
+      if (!response.ok) {
+        const failure = await parseApiErrorResponse(response, t('editorial.failed'));
+        throw Error(
+          failure.code === 'number_review_expired'
+            ? numberReviewLabels[locale].expired
+            : failure.message
+        );
+      }
       const done: Summary = await response.json();
       const current = await load('', action === 'save' ? lang : '', stamp, done);
       if (action === 'publish') {
@@ -389,6 +497,21 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
           {kind} / {slug} · {t('editorial.source')} v{view.base_version}
         </p>
       </header>
+      {numberChecks && (
+        <NumberReview
+          checks={numberChecks}
+          languages={view.languages}
+          onCancel={() => setNumberChecks(undefined)}
+          onEdit={(code) => {
+            setNumberChecks(undefined);
+            populate(view, code);
+          }}
+          onSubmit={(ids) => {
+            setNumberChecks(undefined);
+            void run('submit', { number_confirmations: ids });
+          }}
+        />
+      )}
       {!!published && canVisit('/translations') && !history && (
         <TranslationAlert key={published} publishedId={view.content_id} />
       )}

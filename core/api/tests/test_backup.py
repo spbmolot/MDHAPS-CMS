@@ -152,6 +152,117 @@ def test_media_library_survives_restore_with_virtual_folder(api, settings, tmp_p
     assert batch(api, [key], "webp").json()["processed"] == 1
 
 
+def test_deleted_original_after_snapshot_stops_before_success_and_rotation(api, settings, offsite, monkeypatch):
+    local, remote, key = offsite
+    client, headers = api
+    media = client.post("/api/media/upload", headers=headers,
+                        files={"file": ("pic.png", PNG, "image/png")}).json()
+    previous = backup.create_backup(settings, local, keep=1, offsite=remote, key_file=key)
+    markers = [settings.config_dir / name for name in (backup.MARKER, backup.OFFSITE_MARKER)]
+    before = [path.read_bytes() for path in markers]
+    dump = backup.dump_database
+
+    def snapshot_then_delete(*args):
+        result = dump(*args)
+        assert client.delete(f"/api/media/{media['id']}", headers=headers).status_code == 204
+        assert client.get(media["url"]).status_code == 404
+        return result
+
+    monkeypatch.setattr(backup, "dump_database", snapshot_then_delete)
+    with pytest.raises(backup.BackupError, match="Missing media original"):
+        backup.create_backup(settings, local, keep=1, offsite=remote, key_file=key)
+    assert backup.list_backups(local) == [previous]
+    assert list(remote.glob("*.enc")) == [remote / (previous.name + ".enc")]
+    assert [path.read_bytes() for path in markers] == before
+
+
+@pytest.mark.parametrize("replacement", [None, b"short", b"x" * len(PNG)])
+def test_damaged_original_rejected_offline_and_before_restore(api, settings, tmp_path, monkeypatch, replacement):
+    client, headers = api
+    media = client.post("/api/media/upload", headers=headers, data={"folder": "photos"},
+                        files={"file": ("cover.png", PNG, "image/png")}).json()
+    original = backup.create_backup(settings, tmp_path)
+    damaged = tmp_path / "damaged.tar.gz"
+    with tarfile.open(original) as src, tarfile.open(damaged, "w:gz") as dst:
+        for member in src:
+            data = src.extractfile(member)
+            if member.name == media["url"].removeprefix("/"):
+                if replacement is None:
+                    continue
+                member.size = len(replacement)
+                data = io.BytesIO(replacement)
+            dst.addfile(member, data)
+    monkeypatch.setattr(backup, "create_backup", lambda *_a, **_kw: pytest.fail("unexpected safety backup"))
+    monkeypatch.setattr(backup, "_restore_tree", lambda *_a: pytest.fail("files replaced"))
+    monkeypatch.setattr(backup, "load_database", lambda *_a, **_kw: pytest.fail("database replaced"))
+    with pytest.raises(backup.BackupError, match="(?i)media original"):
+        with backup._open_backup(None, damaged, verify=True, match_release=True):
+            pytest.fail("offline verification accepted an inconsistent backup")
+    with pytest.raises(backup.BackupError, match="(?i)media original"):
+        backup.restore_backup(settings, damaged, tmp_path)
+    assert client.get(media["url"]).content == PNG
+
+
+def test_restore_into_unpacked_distribution_only_replaces_pristine_placeholders(api, settings, tmp_path):
+    if backup.database_kind(settings) != "sqlite":
+        pytest.skip("Missing database file is specific to SQLite")
+    site = tmp_path / "site"
+    client, headers = api
+    media = client.post("/api/media/upload", headers=headers,
+                        files={"file": ("pic.png", PNG, "image/png")}).json()
+    saved = backup.create_backup(settings, tmp_path)
+    target = settings.model_copy(update={
+        "database_url": f"sqlite+aiosqlite:///{(site / 'data' / 'new.db').as_posix()}",
+        "config_dir": site / "config", "uploads_dir": site / "uploads",
+    })
+    for path in [target.config_dir, target.uploads_dir]:
+        path.mkdir(parents=True)
+        (path / ".gitkeep").touch()
+    plugins = backup.REPO_ROOT / "plugins"
+    plugins.mkdir()
+    readme = plugins / "README.md"
+    shipped = (Path(__file__).resolve().parents[3] / "plugins/README.md").read_bytes()
+    readme.write_bytes(shipped)
+    other = site / "my-plugins"
+    other.mkdir()
+    (other / "README.md").write_bytes(shipped)
+    with pytest.raises(backup.BackupError, match="not empty"):
+        backup.restore_backup(target, saved, tmp_path, plugins_dir=other)
+    for path in (readme, plugins / "local.js", target.config_dir / ".gitkeep", target.uploads_dir / "file"):
+        path.write_bytes(b"private data")
+        with pytest.raises(backup.BackupError, match="not empty"):
+            backup.restore_backup(target, saved, tmp_path)
+        assert path.read_bytes() == b"private data"
+        assert not backup.sqlite_path(target).exists()
+        path.unlink()
+        readme.write_bytes(shipped)
+    assert backup.restore_backup(target, saved, tmp_path, match_release=True) is None
+    assert backup.sqlite_path(target).is_file()
+    assert (target.uploads_dir / media["url"].removeprefix("/uploads/")).read_bytes() == PNG
+
+
+def test_pg_media_copy_respects_columns_and_rejects_truncation(settings, tmp_path, monkeypatch):
+    dump = tmp_path / "database.dump"
+    dump.write_bytes(b"test")
+    payload = (b"COPY public.media (size, caption, url, id) FROM stdin;\r\n"
+               b"123\tmixed\\tcaption\\nlines\t/uploads/image.png\timg-1\r\n")
+
+    def tool(_, args):
+        assert "--data-only" in args and "--table=media" in args
+        assert not any(arg.startswith("--dbname") for arg in args)
+        path = Path(next(arg[7:] for arg in args if arg.startswith("--file=")))
+        path.write_bytes(payload)
+
+    monkeypatch.setattr(backup, "_run_pg_tool", tool)
+    columns = ("id", "url", "size")
+    with pytest.raises(backup.BackupError, match="Truncated"):
+        list(backup._pg_media_rows(settings, dump, "media", columns))
+    payload += b"\\.\r\n"
+    assert list(backup._pg_media_rows(settings, dump, "media", columns)) == [
+        ("img-1", "/uploads/image.png", "123"),
+    ]
+
+
 def test_old_backups_are_pruned(api, settings, tmp_path):
     made = [backup.create_backup(settings, tmp_path, keep=2) for _ in range(3)]
     assert backup.list_backups(tmp_path) == [made[2], made[1]]
@@ -483,6 +594,8 @@ def test_pg_different_revision_stops_before_files_or_safety_backup(monkeypatch, 
 
     monkeypatch.setattr(backup, "dump_database", dump)
     monkeypatch.setattr(backup, "_dump_revision", lambda *_args, **_kw: "015")
+    # This synthetic revision-only dump contains no readable PostgreSQL tables.
+    monkeypatch.setattr(backup, "_verify_media", lambda *_args: None)
     saved = backup.create_backup(settings, tmp_path)
     current = settings.config_dir / "local.json"
     current.write_text("unchanged")

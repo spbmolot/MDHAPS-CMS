@@ -45,3 +45,9 @@ python -m scripts.block_identity --apply
 Examinez `unresolved` dans l’éditeur. Corrigez les entrées signalées par `invalid`. Si `conflicts` indique des conflits, relancez la vérification. Les 50 premiers cas figurent dans `examples`. Les identifiants attribués sont conservés lors des exécutions suivantes.
 
 Si deux citations ne peuvent pas être associées automatiquement, comparez-les à l’original dans l’éditeur de traduction et choisissez la source de chacune. Si les identifiants manquent dans l’original, enregistrez-le avec les droits de modification ou demandez à un administrateur de préparer les anciennes pages. Avant de publier, testez l’affichage mobile et l’annulation.
+
+## Vérification des nombres
+
+Si le délai passe de 12 à 16 semaines, vérifiez chaque champ signalé dans chaque langue concernée. Le contrôle reconnaît aussi ١٢, １２ et १२. Corrigez la traduction ou confirmez chaque écart volontaire séparément. Recommencez après toute modification.
+
+Pour `submit`, la réponse `422` portant le code `review_numbers` énumère tous les champs concernés dans `detail.checks`. Renvoyez la même révision avec les valeurs vérifiées de `numbers[].id` dans `number_confirmations`. L’option générale `confirm_numbers` s’applique uniquement à la mise à jour directe d’une traduction. En cas de `number_review_expired`, annulez toute publication programmée, rouvrez la révision et soumettez-la à nouveau.

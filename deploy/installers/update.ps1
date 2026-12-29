@@ -288,7 +288,7 @@ try {
     if ($stopped -and -not $updating) {
         foreach ($svc in $services) { Start-Service -Name $svc -ErrorAction Continue }
     } elseif ($stopped) {
-        Write-Host "  Сохраните текущее состояние и выполните откат по docs\operations.md" -ForegroundColor White
+        Write-Host "  Сохраните текущее состояние и выполните откат по docs\ru\recovery.md" -ForegroundColor White
         Write-Host "    Stop-Service -Name $($services -join ', ')"
         if ($backupFile) {
             if ((Read-EnvValue "DATABASE_URL") -like "postgresql*") {

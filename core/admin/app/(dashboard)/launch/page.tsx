@@ -52,6 +52,14 @@ const badge: Record<State, string> = {
   warning: 'text-amber-700 dark:text-amber-300',
 };
 
+function nextStep(row: Item, l: Labels) {
+  if (row.state !== 'manual' && row.state !== 'blocker') return undefined;
+  if (row.code === 'forms') return l.formHelp;
+  if (row.code === 'redirects') return l.routeHelp;
+  if (row.code === 'access') return row.state === 'blocker' ? l.registryError : l.accessHelp;
+  return undefined;
+}
+
 function download(data: Review, l: Labels, locale: Parameters<typeof isRtl>[0]) {
   // Build a new document with an explicit allowlist. Never copy the operator's DOM.
   const doc = document.implementation.createHTMLDocument(l.title);
@@ -244,6 +252,7 @@ export default function Launch() {
               const act =
                 row.state in action ? action[row.state as keyof typeof action] : undefined;
               const caption = act ? l[`${act}Action`] : null;
+              const hint = nextStep(row, l);
               return (
                 <section key={row.code} data-check={row.code} className="px-4 py-3">
                   <div className="flex gap-x-5 gap-y-2 items-center justify-between flex-wrap">
@@ -259,6 +268,7 @@ export default function Launch() {
                         {row.decided_at &&
                           ' · ' + new Date(row.decided_at).toLocaleDateString(locale)}
                       </p>
+                      {hint && <p className="mt-1 text-sm text-muted">{hint}</p>}
                     </div>
                     {act && data.can_decide && (
                       <button
@@ -289,7 +299,11 @@ export default function Launch() {
                     ) : (
                       row.state !== 'na' && (
                         <Link
-                          href={links[row.code]}
+                          href={
+                            row.code === 'access' && row.state === 'blocker'
+                              ? '/sites'
+                              : links[row.code]
+                          }
                           className="text-sm inline-flex gap-1 items-center text-muted hover:text-primary"
                           aria-label={l.detail + ' · ' + l[row.code]}
                         >

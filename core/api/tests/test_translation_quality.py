@@ -107,7 +107,9 @@ def test_new_working_translation_cannot_silently_repeat_old_shared_weeks(api):
     blocked = action("submit")
     assert blocked.status_code == 422
     assert blocked.json()["detail"]["fields"] == ["summary"]
-    assert action("submit", confirm_numbers=True).is_success
+    check = blocked.json()["detail"]["checks"][0]
+    assert check["before"] == 12 and check["after"] == 16
+    assert action("submit", number_confirmations=[check["numbers"][0]["id"]]).is_success
     assert action("approve").is_success
     assert action("publish").is_success
 

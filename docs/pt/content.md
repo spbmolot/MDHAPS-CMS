@@ -34,3 +34,9 @@ No campo de relação, procure serviços ou artigos pelo título no idioma escol
 Compare a página publicada com o rascunho também na tela de celular. Para conteúdo novo veja a página futura. O tema declara `previewRoutes` em `theme.json`. Use `/[locale]/catalog/[slug]` para o idioma no caminho ou `/services/[slug]?lang=[locale]` como parâmetro. Tipos personalizados precisam de uma página no tema. Encaminhe `preview_token` à API como `draft_token` com `require_preview=true` e desative o cache. Gere novos links de prévia após atualizar.
 
 Para comparar, permita a incorporação das páginas do tema no painel. As publicações diretas já agendadas ficam suspensas durante a revisão independente. Confira o calendário antes de desativá-la.
+
+## Fila editorial
+
+Em `/content/work`, escolha um estado ou mostre apenas as tarefas atribuídas a você. Os dois filtros abrangem todas as tarefas acessíveis. Use os botões abaixo da lista para navegar de 30 em 30 tarefas. Atualize a lista para voltar às mais recentes.
+
+Sem parâmetros, `GET /api/editorial` continua devolvendo até 150 registros. Para paginar, envie `paged=true` e `limit=30`. Se quiser, acrescente `state=review` e `assigned_to_me=true`. Leia `items` e envie `next_cursor` como `cursor` com os mesmos filtros até obter `null`. Use `offset` separadamente.

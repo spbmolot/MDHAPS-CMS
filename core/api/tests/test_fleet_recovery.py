@@ -85,8 +85,12 @@ def test_private_recovery_probes_and_corrupt_upload_fail_closed(source):
     assert hashlib.sha256(db.read_bytes()).digest() == before
     assert str(db) not in json.dumps(result)
     # Same byte count, wrong contents. Archive format and tar checksum still pass.
-    (settings.uploads_dir / "file.txt").write_bytes(b"change")
-    different = backup.create_backup(settings, settings.backups_dir)
+    # Simulate corruption after creation, since the backup writer also verifies originals.
+    different = settings.backups_dir / "altered.tar.gz"
+    with tarfile.open(archive) as src, tarfile.open(different, "w:gz") as dst:
+        for member in src:
+            data = io.BytesIO(b"change") if member.name == "uploads/file.txt" else src.extractfile(member)
+            dst.addfile(member, data)
     with pytest.raises(recovery.FleetError, match="^recovery_failed$"):
         recovery.verify(different)
     assert hashlib.sha256(db.read_bytes()).digest() == before

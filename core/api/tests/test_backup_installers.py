@@ -30,6 +30,7 @@ def test_local_install_update_and_rollback_are_separate_from_site_data(tmp_path)
     personal = ["core/api/.env", "core/api/.env.backup.2026", "core/api/venv/bin/python",
                 "content/uploads/private.png", "plugins/custom/index.py", "backups/old.tar.gz",
                 "core/api/content/cache/file", "core/admin/.next/config.js", "config/site-settings.json",
+                "core/api/.mypy_cache/3.12/app.meta.json",
                 "e2e-data/uploads/private.png", "data/mdhaps.db", "core/api/local.db"]
     for path in personal:
         write(source, path, "private")
@@ -149,3 +150,4 @@ def test_deployment_requires_ready_instead_of_liveness(name):
         assert text.index(stop) < text.index("create --label before-update") < text.index("pip install")
         hint = text[text.index("PostgreSQL: при смене схемы"):text.index("backup.py restore")]
         assert "DATABASE_URL" in hint and "пустой БД" in hint
+        assert "docs/ru/recovery.md" in text.replace("\\", "/")

@@ -65,3 +65,7 @@ Dans la bêta 2.0, ouvrez `/launch` comme administrateur sur une copie isolée. 
 Seul le superadministrateur peut confirmer un contrôle manuel, consigner une exception autorisée par le propriétaire pour un avertissement ou révoquer une décision. Conservez la preuve séparément et saisissez une référence comme `QA-123`. Corrigez les blocages. Réexaminez les décisions après modification. Le journal consigne la déclaration de l’opérateur sans vérifier le consentement de manière indépendante.
 
 Téléchargez le rapport HTML client. Il contient date, version, états et quantités sans liens internes, données de demandes, journaux ni références. Relisez-le avant transmission. Lancement, publication et changement de domaine se font séparément.
+
+## Quand répéter les contrôles de mise en ligne
+
+Après un changement de destinataire, envoyez un essai pour chaque version concernée du formulaire et confirmez sa réception. Un canal déconnecté bloque la validation. Après une modification de l’adresse d’une page WordPress ou du thème, testez les redirections dans le navigateur. Si les rôles ou les affectations changent, vérifiez les accès du point de vue du client. Si la confirmation dans `/launch` renvoie `409`, actualisez le rapport et revoyez les points concernés.

@@ -34,3 +34,9 @@
 可以在手机等不同屏幕宽度下比较已发布页面和草稿。新内容可以预览待发布页面。主题在配置项 `previewRoutes` 中声明路由，该配置项位于 `theme.json`。`/[locale]/catalog/[slug]` 在路径中指定语言，`/services/[slug]?lang=[locale]` 使用查询参数。自定义类型需要主题提供相应页面。将 `preview_token` 作为 `draft_token` 连同 `require_preview=true` 一起传给 API，并关闭缓存。升级后请重新生成预览链接。
 
 要比较页面，请允许管理后台嵌入主题页面。独立审核启用期间，此前排定的直接发布任务将暂停。关闭审核前请检查日历。
+
+## 编辑队列
+
+在 `/content/work` 中选择状态，或仅显示分配给自己的任务。这两个条件都适用于你有权打开的全部任务。用列表下方的按钮翻页，每页 30 条。刷新后回到最新任务。
+
+不带参数的 `GET /api/editorial` 仍返回最多 150 条记录。分页时传入 `paged=true` 和 `limit=30`，还可以添加 `state=review` 和 `assigned_to_me=true`。读取 `items`，保持筛选条件不变，把 `next_cursor` 的值作为下一次请求的 `cursor`，直到该值为 `null`。请单独使用 `offset`，不要与游标同时使用。

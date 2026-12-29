@@ -1,13 +1,14 @@
 """Private editorial snapshots with optimistic workflow transitions."""
 from copy import deepcopy
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.api.content import (
@@ -31,6 +32,7 @@ from app.db.session import get_session, get_session_context
 from app.security.auth import TokenData, require_human_user
 from app.security.permissions import role_permissions
 from app.services.audit import record_audit
+from app.services.editorial_numbers import submission_evidence, verify_numbers
 from app.services.editorial_policy import require_review
 from app.services.events import emit_content_event
 from app.services.plugins import Caller
@@ -42,7 +44,7 @@ from app.services.publication import (
 from app.services.scheduling import Effects, process_candidates, scheduled_effects
 from app.services.themes import check_page_release
 from app.services.translation_state import (
-    retained_numbers,
+    retained_number_checks,
     same_translation_fields,
     shared_names,
     translation_progress,
@@ -77,7 +79,9 @@ class Change(BaseModel):
     locale: str | None = None
     translation_id: str | None = None
     translation_version: int | None = None
-    confirm_numbers: bool = Field(False, strict=True)
+    number_confirmations: list[Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]] = Field(
+        default_factory=list
+    )
     assignee: str | None = None
     note: str | None = Field(None, max_length=2000)
     publish_at: datetime | None = None
@@ -277,27 +281,66 @@ async def change_policy(
 
 @router.get("")
 async def inbox(
-    session: AsyncSession = Depends(get_session), user: TokenData = Depends(require_human_user)
+    session: AsyncSession = Depends(get_session),
+    user: TokenData = Depends(require_human_user),
+    state: Literal["editing", "review", "changes", "approved", "scheduled"] | None = None,
+    assigned_to_me: bool = False,
+    limit: int = Query(150, ge=1, le=150),
+    offset: int = Query(0, ge=0, le=2_147_483_647),
+    paged: bool = False,
+    cursor: str | None = Query(None, max_length=160),
 ):
+    """Keep the legacy list by default. Paged clients can continue across new submissions."""
     require(user.can("content:read"))
+    # Keep the same visibility as can_open, before pagination. Avoid loading snapshots
+    # of full pages, translations and the live copy just to show a title.
     query = (
-        select(Revision, Content)
+        select(
+            Revision,
+            Content.content_type_id,
+            Content.slug,
+            Revision.data[("fields", "title")].label("title"),
+        )
+        .options(defer(Revision.data))
         .join(Content, Content.id == Revision.content_id)
         .where(Revision.state.not_in(CLOSED))
-        .order_by(Revision.created_at.desc())
+        .order_by(Revision.created_at.desc(), Revision.id.desc())
     )
     if not user.can("content:publish"):
         query = query.where((Revision.author == user.user_id) | (Revision.assignee == user.user_id))
-    return [
-        {
-            **summary(row),
-            "type": c.content_type_id,
-            "slug": c.slug,
-            "title": row.data["fields"].get("title") or c.slug,
-        }
-        for row, c in await session.execute(query.limit(150))
-        if can_open(user, c)
+    if not (user.can("content:write") or user.can("translations:write") or user.can("content:preview")):
+        if not user.can("content:write:own"):
+            return {"items": [], "next_cursor": None} if paged else []
+        query = query.where(Content.created_by == user.user_id)
+    if assigned_to_me:
+        query = query.where(Revision.assignee == user.user_id)
+    if state:
+        query = query.where(Revision.state == state)
+    if cursor is not None:
+        try:
+            timestamp, key = cursor.split("/", 1)
+            at = datetime.fromisoformat(timestamp)
+            if offset or not key or "\x00" in key or at.tzinfo is None:
+                raise ValueError
+            at = normalize_datetime_to_utc(at)
+        except (ValueError, OverflowError) as exc:
+            raise HTTPException(422, "Invalid editorial cursor or offset") from exc
+        query = query.where(
+            (Revision.created_at < at)
+            | ((Revision.created_at == at) & (Revision.id < key))
+        )
+    rows = (await session.execute(query.offset(offset).limit(limit + int(paged)))).all()
+    items = [
+        {**summary(row), "type": kind, "slug": slug, "title": title or slug}
+        for row, kind, slug, title in rows[:limit]
     ]
+    if not paged:
+        return items
+    next_cursor = None
+    if len(rows) > limit:
+        last = items[-1]
+        next_cursor = f"{last['created_at'].isoformat()}/{last['id']}"
+    return {"items": items, "next_cursor": next_cursor}
 
 
 @router.get("/{kind}/{slug}")
@@ -556,10 +599,11 @@ def translation_snapshot(t, loc, fields, data, user, *, status="published", meta
     }
 
 
-async def validate(session, c, row, *, check_numbers=False):
+async def validate(session, c, row, *, confirmed: list[str] | None = None):
     ensure(c.version == row.base_version)
     definition = await content_type_definition(session, get_settings(), c.content_type_id)
     validate_fields_or_422(definition, row.data["fields"])
+    checks = []
     for code, part in row.data["translations"].items():
         ensure(
             same_translation_fields(
@@ -573,21 +617,19 @@ async def validate(session, c, row, *, check_numbers=False):
             "Translation changed: " + code,
         )
         translated = validate_fields_or_422(definition, part["fields"], translation=True)
-        if check_numbers:
-            original = c.fields
-            if t and t.source_version and t.source_version != c.version:
-                original = await session.scalar(select(ContentVersion.fields).where(
-                    ContentVersion.content_id == c.id,
-                    ContentVersion.version == t.source_version,
-                )) or c.fields
-            paths = retained_numbers(
+        original = c.fields
+        if t and t.source_version and t.source_version != c.version:
+            original = await session.scalar(select(ContentVersion.fields).where(
+                ContentVersion.content_id == c.id,
+                ContentVersion.version == t.source_version,
+            )) or c.fields
+        checks.extend(
+            {"locale": code, **item}
+            for item in retained_number_checks(
                 original, row.data["fields"], translated, shared_names(definition["fields"])
             )
-            if paths:
-                raise HTTPException(422, detail={
-                    "code": "review_numbers", "fields": paths[:20], "locale": code,
-                    "message": "Review numbers from the previous source before submitting.",
-                })
+        )
+    await verify_numbers(session, row, checks, confirmed)
     await check_page_release(
         session, c.content_type_id, row.data["fields"], c.id, row.data["translations"], slug=c.slug
     )
@@ -716,7 +758,7 @@ async def transition(session, c, row, user, change, background):
     elif action == "submit":
         require(contributor)
         ensure(row.state in ("editing", "changes"))
-        await validate(session, c, row, check_numbers=not change.confirm_numbers)
+        await validate(session, c, row, confirmed=change.number_confirmations)
         row.state = "review"
     elif action in ("approve", "request_changes"):
         require(editor and (not row.assignee or user.user_id == row.assignee))
@@ -798,13 +840,16 @@ async def change_revision(
     except (StaleDataError, IntegrityError) as exc:
         raise version_conflict() from exc
     if change.action not in ("save", "publish"):
+        payload = {"revision": row.number, "assignee": row.assignee, "state": row.state}
+        if change.action == "submit" and change.number_confirmations:
+            payload.update(submission_evidence(change.number_confirmations, change.expected_lock))
         record_audit(
             session,
             user,
             "editorial." + change.action,
             "content",
             c.id,
-            {"revision": row.number, "assignee": row.assignee, "state": row.state},
+            payload,
         )
     return summary(row)
 

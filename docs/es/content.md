@@ -34,3 +34,9 @@ En el campo de relación busca servicios o artículos por su título en el idiom
 Compara la página publicada y el borrador también en la vista móvil. Para contenido nuevo verás la futura página. El tema declara `previewRoutes` en `theme.json`. Usa `/[locale]/catalog/[slug]` para indicar el idioma en la ruta o `/services/[slug]?lang=[locale]` como parámetro. Los tipos propios requieren una página en el tema. Envía `preview_token` a la API como `draft_token` con `require_preview=true` y desactiva la caché. Tras actualizar genera enlaces de vista previa nuevos.
 
 Para comparar, permite que el panel incorpore páginas del tema. Las publicaciones directas ya programadas se suspenden mientras la revisión independiente esté activa. Consulta el calendario antes de desactivarla.
+
+## Cola editorial
+
+En `/content/work` elige un estado o muestra solo las tareas que tienes asignadas. Ambos filtros se aplican a todas las tareas que puedes abrir. Usa los botones de abajo para avanzar o retroceder de 30 en 30. Actualiza la lista para volver a las más recientes.
+
+Sin parámetros, `GET /api/editorial` sigue devolviendo hasta 150 registros. Para paginar, envía `paged=true` y `limit=30`. Puedes añadir `state=review` y `assigned_to_me=true`. Lee `items` y pasa `next_cursor` como `cursor` con los mismos filtros hasta que su valor sea `null`. Usa `offset` por separado.

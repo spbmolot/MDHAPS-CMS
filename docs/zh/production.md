@@ -1,6 +1,6 @@
 # 服务器安装、更新与监控
 
-**`2.0.0-beta.1` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+**`2.0.0-beta.2` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
 
 在隔离的服务器上运行服务安装程序，让 MDHAPS 独立管理站点、服务名称、所选端口和代理配置。工作站请用[本地安装程序](installation.md)。更改已有安装前安排维护窗口，准备[验证过的备份](recovery.md)。
 
@@ -144,11 +144,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. 重复就绪检查并实际登录。确认定时备份与监控已恢复。若更新失败，保持流量暂停并按[恢复指南](recovery.md)操作。
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.1 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
 单独部署 API 时，请在项目根目录构建镜像。下例使用 Python 3.12。为数据、配置、上传文件和备份挂载持久卷。通过环境变量传入连接参数和两个密钥。Linux 服务示例用 `ENVIRONMENT=production` 运行 `core/api/start.sh`。重启后检查 `GET /api/health/ready`。数据库不可用时应返回 HTTP 503。
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
 ```

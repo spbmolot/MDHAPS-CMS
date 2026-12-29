@@ -36,7 +36,7 @@ def test_version_ranges_match_plugin_host(case):
     assert satisfies(target, requirement) is expected
 
 
-@pytest.mark.parametrize("version", ["1.8.0", "1.9.0", "2.0.0-beta.1", "2.0.0-rc.1", "2.0.0"])
+@pytest.mark.parametrize("version", ["1.8.0", "1.9.0", "2.0.0-beta.1", "2.0.0-beta.2", "2.0.0-rc.1", "2.0.0"])
 def test_bundled_manifests_cover_upgrade_sources_and_target(version):
     base = {"cms": version, "api": version}
     for name in ("default", "studio"):

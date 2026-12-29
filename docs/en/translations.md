@@ -45,3 +45,9 @@ python -m scripts.block_identity --apply
 Review `unresolved` in the editor. Correct entries flagged as `invalid`. If there are `conflicts`, run the check again. The first 50 cases appear in `examples`. Reruns preserve assigned IDs.
 
 If two quotes cannot be matched automatically, compare them with the original in the translation editor and select a source for each. If the source has no IDs yet, save it first with editing rights or ask an administrator to prepare existing pages. Test the mobile layout and undo before publishing.
+
+## Reviewing numbers
+
+When a deadline changes from 12 to 16 weeks, check each flagged language and field. The check also recognises ١٢, １２ and १२. Fix the translation or confirm each intentional difference separately. Repeat the review after editing.
+
+For `submit`, a `422` response with code `review_numbers` lists all affected fields in `detail.checks`. Resubmit the same revision with the reviewed `numbers[].id` values in `number_confirmations`. The blanket `confirm_numbers` flag only applies to direct updates of a single translation. On `number_review_expired`, cancel any scheduled release, reopen the revision and submit it again.

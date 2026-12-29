@@ -7,10 +7,11 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app import __version__
 from app.config import Settings
-from app.db.core_models import Content
+from app.db.core_models import Content, Role, User
 from app.db.models import (
     AuditLog,
     CatalogChange,
@@ -24,7 +25,7 @@ from app.db.models import (
     WordPressJob,
     WordPressRecord,
 )
-from app.services import wp_reports
+from app.services import fleet, form_channels, wp_reports
 from app.services.extension_contract import PLUGIN_API_VERSION, SDK_VERSION
 from app.services.themes import check_site, verify_runtime
 from app.services.translation_state import translation_cells
@@ -48,7 +49,7 @@ def result(code, count=0, *, state=None, context=None):
     }
 
 
-async def migration(session: AsyncSession):
+async def migration(session: AsyncSession, cfg: Settings):
     # A newer import of the same source/type supersedes its previous review.
     latest = {}
     for job in await session.scalars(
@@ -61,13 +62,20 @@ async def migration(session: AsyncSession):
         return [result("import", state="na"), result("redirects", state="na")]
 
     counts = Counter()
+    locales = await session.execute(
+        select(Locale.code, Locale.is_default)
+        .where(Locale.is_active.is_(True))
+        .order_by(Locale.code)
+    )
+    languages = [tuple(row) for row in locales]
     revisions = []
     for job in latest.values():
-        revisions.append((job.id, job.revision))
+        graph = await wp_reports.routes(session, job, launch=cfg)
+        revisions.append((job.id, job.revision, graph.snapshot))
         if job.status != "completed":
             counts["import"] += 1
         # Reuse the importer's treatment of aliases, media and internal links.
-        async for entry in wp_reports.entries(session, job, "all"):
+        async for entry in wp_reports.entries(session, job, "all", graph=graph):
             state = entry["state"]
             if entry["kind"] == "image":
                 counts["import"] += state != "imported"
@@ -85,7 +93,7 @@ async def migration(session: AsyncSession):
                 Content.id.is_(None),
             )
         )
-        async for entry in wp_reports.entries(session, job, "all", redirects=True):
+        async for entry in wp_reports.entries(session, job, "all", redirects=True, graph=graph):
             counts["redirects"] += entry["state"] not in ("linked", "external")
     return [
         result("import", counts["import"], context=revisions),
@@ -93,46 +101,108 @@ async def migration(session: AsyncSession):
             "redirects",
             counts["redirects"],
             state="blocker" if counts["redirects"] else "manual",
-            context=revisions,
+            context=(languages, revisions),
         ),
     ]
 
 
-async def submissions(session: AsyncSession):
-    current = (
-        await session.execute(
-            select(Form.id, Form.version).where(Form.published.is_(True)).order_by(Form.id)
-        )
-    ).all()
-    received = (
+async def submissions(session: AsyncSession, cfg: Settings):
+    # The form revision alone says nothing about server-side recipient changes.
+    # Correlated checks use the existing lead and delivery indexes, returning
+    # one row per active form without reading submitted values or credentials.
+    destinations = form_channels.destinations(cfg)
+    # Do not combine receipts from different tests. In particular, moving
+    # A -> B -> A must not count an old receipt from A while B received the
+    # last submission. An ordinary new submission need not change the scope.
+    latest = (
         select(Lead.id)
         .where(Lead.form_id == Form.id, Lead.form_version == Form.version, Lead.status != "spam")
+        .order_by(Lead.created_at.desc(), Lead.id.desc())
+        .limit(1)
+        .correlate(Form)
+        .scalar_subquery()
+    )
+    sent = [
+        select(FormDelivery.id)
+        .where(
+            FormDelivery.lead_id == latest,
+            FormDelivery.channel == channel,
+            FormDelivery.destination == recipient,
+            FormDelivery.status == "sent",
+        )
         .exists()
+        for channel, recipient in destinations.items()
+    ]
+    current = await session.execute(
+        select(Form.id, Form.version, Form.channels, latest.is_not(None), *sent)
+        .where(Form.published.is_(True))
+        .order_by(Form.id)
     )
-    missing = await session.scalar(
-        select(func.count()).select_from(Form).where(Form.published.is_(True), ~received)
-    )
+    scope = []
+    missing = unverified = 0
+    for key, version, channels, received, *receipts in current:
+        proof = dict(zip(destinations, receipts, strict=True))
+        routes = [(channel, destinations.get(channel)) for channel in sorted(channels)]
+        scope.append((key, version, routes))
+        missing_channels = sum(not proof.get(channel) for channel in channels)
+        unverified += missing_channels
+        if not received or missing_channels:
+            missing += 1
     outstanding = await session.scalar(
         select(func.count())
         .select_from(FormDelivery)
         .join(Lead, Lead.id == FormDelivery.lead_id)
         .where(Lead.status != "spam", FormDelivery.status.in_(("pending", "failed", "reconcile")))
     )
-    if not current:
+    if not scope:
         return [
             result("forms", state="na"),
             result("delivery", outstanding, state="blocker" if outstanding else "na"),
         ]
-    # Existing leads prove intake, not that an intended recipient saw a test.
+    # A successful dispatch still requires the operator to verify actual receipt.
     return [
-        result(
-            "forms",
-            missing,
-            state="blocker" if missing else "manual",
-            context=[tuple(row) for row in current],
-        ),
-        result("delivery", outstanding),
+        result("forms", missing, state="blocker" if missing else "manual", context=scope),
+        result("delivery", outstanding + unverified),
     ]
+
+
+async def access(session: AsyncSession, cfg: Settings):
+    assignments = None
+    if cfg.fleet_dir:
+        try:
+            assignments = await run_in_threadpool(fleet.assignments, cfg.fleet_dir)
+        except HTTPException:
+            return result("access", 1)
+    # Compare effective inputs, not general user.updated_at (profile and login
+    # events must not revoke a review). Audit changes also cover A -> B -> A.
+    roles = await session.execute(select(Role.id, Role.name, Role.permissions).order_by(Role.id))
+    members = await session.execute(select(User.id, User.role_id, User.is_active).order_by(User.id))
+    changes = AuditLog.payload["changes"]
+    last_change = await session.scalar(
+        select(AuditLog.id)
+        .where(
+            AuditLog.action.in_(
+                ("user.create", "user.delete", "role.create", "role.delete", "fleet.access")
+            )
+            | (
+                (AuditLog.action == "user.update")
+                & (
+                    changes["role_id"].as_string().is_not(None)
+                    | changes["is_active"].as_string().is_not(None)
+                )
+            )
+            | ((AuditLog.action == "role.update") & changes["permissions"].as_string().is_not(None))
+        )
+        .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+        .limit(1)
+    )
+    context = (
+        [(key, name, sorted(permissions)) for key, name, permissions in roles],
+        [tuple(member) for member in members],
+        last_change,
+        assignments,
+    )
+    return result("access", state="manual", context=context)
 
 
 async def extensions(session, cfg):
@@ -181,7 +251,7 @@ async def extensions(session, cfg):
 
 
 async def checks(session: AsyncSession, cfg: Settings):
-    rows = await migration(session)
+    rows = await migration(session, cfg)
     active = Content.status == "published"
     count = await session.scalar(select(func.count(Content.id)).where(active))
     rows.append(result("published", count, state="ok" if count else "blocker"))
@@ -204,7 +274,7 @@ async def checks(session: AsyncSession, cfg: Settings):
             context=(by_state, tuple(journal)),
         )
     )
-    rows.extend(await submissions(session))
+    rows.extend(await submissions(session, cfg))
     policy = await session.get(EditorialPolicy, 1)
     review = await session.scalar(
         select(func.count(EditorialRevision.id)).where(
@@ -230,7 +300,7 @@ async def checks(session: AsyncSession, cfg: Settings):
     rows.append(result("queue", await session.scalar(select(func.count(SyncJob.id)))))
     rows.extend(
         [
-            result("access", state="manual"),
+            await access(session, cfg),
             result("restore", state="manual"),
             result("capacity", state="manual"),
         ]

@@ -107,7 +107,10 @@ def test_editorial_review_keeps_old_numbers_visible_until_confirmed(api):
     error = act(c, h, "submit", 422)
     assert error["detail"]["code"] == "review_numbers"
     assert error["detail"]["locale"] == "ru"
-    act(c, h, "submit", confirm_numbers=True)
+    check = error["detail"]["checks"][0]
+    assert (check["field"], check["numbers"][0]["value"]) == ("title", "12")
+    act(c, h, "submit", 422, confirm_numbers=True)
+    act(c, h, "submit", number_confirmations=[check["numbers"][0]["id"]])
 
 
 def test_schedule_pin_and_cancel(api):

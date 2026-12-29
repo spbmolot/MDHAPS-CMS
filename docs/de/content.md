@@ -34,3 +34,9 @@ Suchen Sie im Verknüpfungsfeld nach dem Titel einer Leistung oder eines Beitrag
 Vergleichen Sie die veröffentlichte Seite mit dem Entwurf auch auf einem schmalen Bildschirm. Bei neuen Inhalten sehen Sie die künftige Seite. Das Theme definiert `previewRoutes` in `theme.json`. `/[locale]/catalog/[slug]` verwendet die Sprache im Pfad, `/services/[slug]?lang=[locale]` als Parameter. Für eigene Typen braucht das Theme eine passende Seite. Übergeben Sie `preview_token` als `draft_token` mit `require_preview=true` an die API und deaktivieren Sie das Caching. Erstellen Sie nach dem Update neue Vorschaulinks.
 
 Erlauben Sie für den Vergleich die Einbettung der Themenseiten in die Verwaltung. Bereits geplante direkte Veröffentlichungen pausieren bei aktiver unabhängiger Prüfung. Prüfen Sie den Kalender vor dem Abschalten.
+
+## Redaktionsliste
+
+Wählen Sie unter `/content/work` einen Status oder „Mir zugewiesen“. Beide Filter gelten für alle zugänglichen Aufgaben. Mit den Schaltflächen unten blättern Sie durch jeweils 30 Aufgaben. Aktualisieren Sie die Liste, um wieder die neuesten zu sehen.
+
+Ohne Parameter liefert `GET /api/editorial` weiterhin bis zu 150 Einträge. Verwenden Sie für die seitenweise Abfrage `paged=true` und `limit=30`, optional auch `state=review` und `assigned_to_me=true`. Lesen Sie `items` und übergeben Sie `next_cursor` als `cursor` mit denselben Filtern, bis der Wert `null` ist. Nutzen Sie `offset` getrennt vom Cursor.

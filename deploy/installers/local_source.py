@@ -22,7 +22,7 @@ ROOT_FILES = (".node-version", ".eslintrc.json", ".prettierrc.json", "package.js
 REQUIRED = ("package.json", "pnpm-lock.yaml", "core/api/app/db/init_db.py",
             "core/admin/package.json", "core/plugin-host/package.json", "themes/default/package.json")
 SKIP = {"node_modules", "venv", ".venv", ".git", ".next", ".turbo", "dist", "__pycache__",
-        ".pytest_cache", ".ruff_cache", "coverage", "test-results", "playwright-report"}
+        ".pytest_cache", ".ruff_cache", ".mypy_cache", "coverage", "test-results", "playwright-report"}
 
 
 def files(folder: Path) -> dict[str, Path]:

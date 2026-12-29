@@ -1,6 +1,6 @@
 # Instalación, actualización y supervisión del servidor
 
-**`2.0.0-beta.1` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-beta.2` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
 Usa los instaladores de servicios en un servidor aislado donde MDHAPS pueda controlar el sitio, los nombres de servicios, los puertos elegidos y la configuración del proxy. En una estación de trabajo usa el [instalador local](installation.md). Antes de cambiar una instalación existente, programa una ventana de mantenimiento y prepara una [copia de seguridad probada](recovery.md).
 
@@ -144,11 +144,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. Repite las pruebas de disponibilidad y un inicio de sesión real. Confirma que se reanudaron las copias programadas y la supervisión. Si falla la actualización, mantén el tráfico en pausa y sigue [Recuperación](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.1 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ Si la instalación sigue Git directamente, elimina la variable `MDHAPS_SOURCE_DI
 Para la API independiente, cree la imagen desde la raíz del proyecto. El ejemplo usa Python 3.12. Monte volúmenes persistentes para datos, configuración, archivos subidos y copias. Pase los datos de conexión y ambas claves secretas por variables de entorno. El servicio de ejemplo para Linux ejecuta `core/api/start.sh` con `ENVIRONMENT=production`. Tras reiniciar compruebe `GET /api/health/ready`. Si la base no responde, se espera HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.1 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
 ```

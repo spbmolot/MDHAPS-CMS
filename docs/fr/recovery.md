@@ -124,3 +124,9 @@ Une installation Git utilise un commit précédent au lieu d’un dossier de ver
 ## Confirmer la restauration
 
 Contrôlez l’accès des services aux dossiers de données et protégez les secrets de configuration. Vérifiez la [disponibilité du serveur](production.md), la connexion administrateur, les publications traduites, les URL des médias, les approbations des extensions, la recherche et la prochaine sauvegarde. Si la recherche est active et que l’outil de mise à jour n’a pas reconstruit l’index, exécutez `python scripts/reindex_search.py` depuis `core/api` dans l’environnement cible. Comparez les données à la dernière publication connue. Notez l’heure de l’instantané et la durée de restauration avant de rétablir le trafic.
+
+## Vérification des originaux
+
+À la création, à la vérification et à la restauration de l’archive, le système compare les fichiers aux entrées de la médiathèque dans l’instantané SQLite ou PostgreSQL. Il vérifie leur présence, leur taille et, si elle a été enregistrée, leur empreinte `SHA-256`. Tout écart entraîne le rejet de la sauvegarde avant la rotation. Suspendez les écritures, relancez la sauvegarde et testez la restauration séparément.
+
+Pour une première restauration SQLite, le répertoire par défaut des extensions peut contenir le fichier `plugins/README.md` intact et des fichiers `.gitkeep` vides. En présence d’autres données, conservez les originaux et choisissez des répertoires de destination vides.

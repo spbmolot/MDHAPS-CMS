@@ -65,3 +65,7 @@ Bei 236.280 Vorgängen traten keine Fehler auf. 97.233 Änderungen und 1.081 Anf
 Nur ein Superadministrator kann manuelle Prüfungen bestätigen, vom Inhaber genehmigte Ausnahmen für Warnungen erfassen oder Entscheidungen widerrufen. Bewahren Sie Nachweise getrennt auf und geben Sie eine Nummer wie `QA-123` ein. Blockaden müssen behoben werden. Prüfen Sie Entscheidungen nach Änderungen erneut. Das Protokoll erfasst die Aussage des Betreibers und prüft die Zustimmung nicht selbstständig.
 
 Laden Sie den HTML-Kundenbericht herunter. Er enthält Zeit, Version, Status und Zahlen ohne interne Links, Anfragedaten, Protokolle oder Belegnummern. Prüfen Sie ihn vor der Weitergabe. Start, Veröffentlichung und Domainwechsel erfolgen separat.
+
+## Startprüfung wiederholen
+
+Senden Sie nach einem Empfängerwechsel jede betroffene Formularversion probeweise ab und lassen Sie sich den Empfang bestätigen. Ein nicht eingerichteter Kanal blockiert die Prüfung. Prüfen Sie nach einer Änderung der WordPress-Seitenadresse oder des Themes die Weiterleitungen im Browser erneut. Kontrollieren Sie nach Änderungen an Rollen oder Zuweisungen den Zugriff aus Kundensicht. Meldet `/launch` beim Bestätigen `409`, aktualisieren Sie den Bericht und prüfen Sie die betroffenen Punkte.

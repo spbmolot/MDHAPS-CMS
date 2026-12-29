@@ -34,3 +34,9 @@ Dans le champ de relation, recherchez un service ou un article par son titre dan
 Comparez la page publiée et le brouillon, y compris sur mobile. Pour un nouveau contenu, consultez la future page. Le thème déclare `previewRoutes` dans `theme.json`. Utilisez `/[locale]/catalog/[slug]` pour la langue dans le chemin ou `/services/[slug]?lang=[locale]` pour un paramètre. Les types personnalisés exigent une page dans le thème. Transmettez `preview_token` à l’API sous le nom `draft_token` avec `require_preview=true` et désactivez le cache. Après mise à jour, générez de nouveaux liens d’aperçu.
 
 Pour comparer les versions, autorisez l’intégration des pages du thème dans l’administration. Les publications directes déjà programmées sont suspendues pendant la relecture indépendante. Vérifiez le calendrier avant de désactiver ce mode.
+
+## File de rédaction
+
+Dans `/content/work`, choisissez un état ou les tâches qui vous sont attribuées. Les deux filtres portent sur toutes les tâches accessibles. Les boutons en bas de liste permettent de parcourir les tâches par groupes de 30. Actualisez la liste pour retrouver les plus récentes.
+
+Sans paramètres, `GET /api/editorial` renvoie toujours une liste de 150 éléments au maximum. Pour la pagination, envoyez `paged=true` et `limit=30`, avec éventuellement `state=review` et `assigned_to_me=true`. Lisez `items` et transmettez `next_cursor` dans `cursor` en conservant les filtres jusqu’à obtenir `null`. Utilisez `offset` séparément du curseur.

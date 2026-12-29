@@ -65,3 +65,7 @@ In the 2.0 beta open `/launch` as an administrator on an isolated copy. Review t
 Only a super administrator can attest a manual check, record an owner-approved exception to a warning or revoke a decision. Keep proof separately and enter a record ID such as `QA-123`. Blockers must be fixed. Revisit decisions after changes. The audit trail records an operator’s statement and cannot independently establish consent.
 
 Download the client HTML report. It includes time, version, statuses and counts without internal links, lead details, logs or ticket IDs. Review the file before sharing it. Launch, publishing and domain changes are separate actions.
+
+## When to repeat launch checks
+
+After a recipient changes, send a fresh test submission for each affected form version and confirm receipt. A disconnected channel blocks the check. After a WordPress page address or theme changes, test redirects again in a browser. When roles or assignments change, check access as the client. If confirming in `/launch` returns `409`, refresh the report and review the affected items.

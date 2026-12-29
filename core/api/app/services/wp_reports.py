@@ -1,22 +1,29 @@
 """Private, bounded reports. No request follows a URL discovered in imported content."""
 
 import csv
+import hashlib
 import io
+import json
 from collections import Counter, defaultdict
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import Response
+from fastapi import HTTPException, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import Settings, get_settings
+from app.db.catalog_changes import CatalogChange
+from app.db.core_models import Content
 from app.db.models.wp_jobs import WordPressBatch, WordPressJob, WordPressRecord
 from app.db.session import get_session_context
+from app.services.cms_migration import target_url
 from app.services.migration_article import canonical
+from app.services.themes import block_support, get_active_manifest, preview_routes
 
 FIELDS = ("kind", "wp_id", "source_url", "target_url", "state", "reason", "content_id", "version")
 Entry = dict[str, Any]
@@ -54,6 +61,7 @@ class Routes:
     host: str
     targets: dict[str, str]
     issues: dict[str, str]
+    snapshot: str = ""
 
     def link(self, url: str) -> tuple[str, str, str]:
         if urlsplit(url).netloc != self.host:
@@ -65,22 +73,65 @@ class Routes:
         return ("linked", target, "") if target else ("not_found", "", "not_found")
 
 
-async def routes(session: AsyncSession, job: WordPressJob) -> Routes:
+async def routes(
+    session: AsyncSession, job: WordPressJob, *, launch: Settings | None = None
+) -> Routes:
+    """Resolve imported IDs against the current site. Keep planned URLs during import."""
     targets: dict[str, str] = {}
+    fingerprint = hashlib.sha256()
+    current = launch is not None or job.status == "completed"
+    if current:
+        try:
+            name, manifest = get_active_manifest(launch or get_settings())
+        except HTTPException:
+            name, manifest = "", None
+        theme = block_support(name, manifest)
+        paths = preview_routes(manifest)
+        reserved = set(theme.reservedSlugs + theme.locales)
+        fingerprint.update(json.dumps([theme.model_dump(), paths], sort_keys=True).encode())
     destinations: Counter[str] = Counter()
-    rows = await session.stream(
-        select(
-            WordPressRecord.source_url,
-            WordPressRecord.alias,
-            WordPressRecord.target_url,
-            WordPressRecord.state,
-            WordPressRecord.reason,
-            WordPressRecord.baseline,
+    query = select(
+        WordPressRecord.source_url,
+        WordPressRecord.alias,
+        WordPressRecord.target_url,
+        WordPressRecord.state,
+        WordPressRecord.reason,
+        WordPressRecord.baseline,
+    ).where(WordPressRecord.job_id == job.id)
+    if current:
+        query = (
+            query.add_columns(
+                WordPressRecord.kind,
+                WordPressRecord.content_id,
+                Content.content_type_id,
+                Content.slug,
+                Content.status,
+                CatalogChange.revision,
+            )
+            .outerjoin(Content, WordPressRecord.content_id == Content.id)
+            .outerjoin(CatalogChange, Content.id == CatalogChange.content_id)
+            .order_by(WordPressRecord.kind, WordPressRecord.wp_id)
         )
-        .where(WordPressRecord.job_id == job.id)
-        .execution_options(yield_per=256)
-    )
-    async for url, alias, target, state, reason, base in rows:
+    rows = await session.stream(query.execution_options(yield_per=256))
+    async for url, alias, target, state, reason, base, *live in rows:
+        if current and state in {"created", "updated", "unchanged"}:
+            kind, key, actual, slug, status, revision = live
+            # These are specifically the clean default-language paths supported
+            # by the WordPress importer. Do not guess custom-theme routes.
+            expected = "/blog/[slug]" if kind == "post" else "/[slug]"
+            if (
+                not key
+                or not slug
+                or actual != kind
+                or (launch is not None and status != "published")
+                or (kind == "page" and slug in reserved)
+                or paths.get(kind, "").removeprefix("/[locale]") != expected
+            ):
+                target = ""
+            else:
+                target = target_url(name, kind, slug) or ""
+            binding = [url, alias, base.get("previous_urls"), key, status, revision, target]
+            fingerprint.update(json.dumps(binding).encode())
         if state in {"missing", "skipped"} or reason in {
             "duplicate",
             "missing",
@@ -96,13 +147,21 @@ async def routes(session: AsyncSession, job: WordPressJob) -> Routes:
     targets = {k: v if destinations[v] == 1 else "" for k, v in targets.items()}
     # A permalink that already matches the new path needs no redirect at all.
     edges = {key: value for key, value in targets.items() if key != value}
-    return Routes(urlsplit(job.site).netloc, targets, redirect_issues(edges))
+    return Routes(
+        urlsplit(job.site).netloc, targets, redirect_issues(edges), fingerprint.hexdigest()
+    )
 
 
 async def entries(
-    session: AsyncSession, job: WordPressJob, kind: str, *, redirects: bool = False
+    session: AsyncSession,
+    job: WordPressJob,
+    kind: str,
+    *,
+    redirects: bool = False,
+    graph: Routes | None = None,
 ) -> AsyncIterator[Entry]:
-    graph = await routes(session, job) if kind in ("all", "link") or redirects else None
+    if graph is None and (kind in ("all", "link") or redirects):
+        graph = await routes(session, job)
     stmt = select(WordPressRecord).where(WordPressRecord.job_id == job.id)
     if kind in ("page", "post"):
         stmt = stmt.where(WordPressRecord.kind == kind)
