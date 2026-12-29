@@ -18,6 +18,7 @@ from installation_probe import (
     publish,
     require_local_origin,
     verify,
+    version_number,
 )
 
 
@@ -50,6 +51,25 @@ class InstallationTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.record("restored", "1.9.0", self.new)
         self.record("restored", "1.3.1", self.new)
+
+    def test_prereleases_are_distinct_from_the_stable_release(self):
+        sequence = [
+            "1.9.0",
+            "2.0.0-beta.1",
+            "2.0.0-beta.2",
+            "2.0.0-beta.10",
+            "2.0.0-rc.1",
+            "2.0.0",
+        ]
+        for previous, target in zip(sequence, sequence[1:], strict=False):
+            self.assertLess(version_number(previous), version_number(target))
+        for bad in ("2.0.0-", "2.0.0-beta.01", "2.0.0-beta..1", "2.0.0-rc.", "02.0.0", None):
+            with self.assertRaises(RuntimeError):
+                version_number(bad)
+        self.record("installed", "2.0.0-beta.1", self.vm)
+        self.record("rebooted", "2.0.0-beta.1", self.new)
+        self.record("upgraded", "2.0.0", self.new)
+        self.record("restored", "2.0.0-beta.1", self.new)
 
     def test_machine_evidence_stable_without_reboot(self):
         first = machine_boot()

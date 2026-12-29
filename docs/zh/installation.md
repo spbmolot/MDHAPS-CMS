@@ -1,14 +1,16 @@
 # 安装与更新 MDHAPS
 
+**`2.0.0-beta.1` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+
 在开发工作站使用本地启动器。它绑定回环接口，以开发模式运行 Next.js。公开站点请在专用服务器上使用 Linux 或 Windows Server 安装程序。脚本会安装软件包、更改服务和代理设置，还可能申请证书。
 
 ## 选择源码
 
-下载[发行包](https://github.com/spbmolot/MDHAPS-CMS/releases)并在解压前核对校验和，或克隆仓库。服务器请使用经过审核的发行标签。在仓库根目录或解压后包含 `package.json` 的目录执行以下命令。切勿将新版直接解压到正在运行的站点上。
+核对本地压缩包的校验和，解压到新目录。从它的上级目录开始，确认 `package.json` 中的版本为 `2.0.0-beta.1`。
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-2.0.0-beta.1
+node -p "require('./package.json').version"
 ```
 
 ## 本地环境要求

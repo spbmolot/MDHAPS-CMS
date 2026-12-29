@@ -73,7 +73,7 @@ function requirements(value: unknown, error: ErrorReporter) {
     } else if (!['cms', 'mdhaps', 'api', 'sdk'].includes(key)) {
       error(path, 'Unknown theme requirement');
     } else if (!range(item)) {
-      error(path, 'Expected a stable version or comparators such as >=1.8.0 <2.0.0');
+      error(path, 'Expected a stable version or comparators such as >=1.8.0 <2.1.0');
     }
   }
 }

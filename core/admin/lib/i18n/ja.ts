@@ -22,6 +22,7 @@ export const ja: Dictionary = {
   },
   nav: {
     calendar: 'カレンダー',
+    launch: '公開前チェック',
     seoAudit: 'SEO 監査',
     dependencies: '依存関係',
     transfer: 'インポート',

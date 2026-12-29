@@ -25,7 +25,23 @@ _VERSION = re.compile(rf"{_PART}\.{_PART}\.{_PART}")
 _COMPARATOR = re.compile(r"(>=|<=|>|<|=|\^|~)?" + _VERSION.pattern)
 
 
+_TWO_PREVIEW = re.compile(r"2\.0\.0-(?:beta|rc)\.[1-9][0-9]{0,8}")
+
+
+def contract_version(component: str, actual: str) -> str:
+    """Only the named CMS/API previews implement the 2.0.0 extension contract.
+
+    Build identifiers remain unchanged in diagnostics. SDK, Plugin API and
+    manifest comparators still require stable versions.
+    """
+    if component in ("cms", "api") and isinstance(actual, str) and _TWO_PREVIEW.fullmatch(actual):
+        return "2.0.0"
+    return actual
+
+
 def _version(text: str) -> Version | None:
+    if not isinstance(text, str):
+        return None
     match = _VERSION.fullmatch(text)
     if not match:
         return None
@@ -89,13 +105,17 @@ def validate_requirements(kind: Kind, manifest: dict[str, Any], versions: dict[s
     supported = CAPABILITIES[kind]
     for key, requirement in required.items():
         if key == "capabilities":
-            if not isinstance(requirement, list) or any(item not in supported for item in requirement):
+            if not isinstance(requirement, list) or any(
+                item not in supported for item in requirement
+            ):
                 raise incompatible(f"Unsupported {kind} capability in requires.capabilities")
             continue
         name = "cms" if key == "mdhaps" else key
         if name not in versions:
             raise incompatible(f"Unknown {kind} requirement")
-        if not satisfies(versions[name], requirement):
+        if not satisfies(contract_version(name, versions[name]), requirement):
             raise incompatible(f"requires.{key} is incompatible with {versions[name]}")
-    if "mdhapsVersion" in manifest and not satisfies(versions["cms"], manifest["mdhapsVersion"]):
+    if "mdhapsVersion" in manifest and not satisfies(
+        contract_version("cms", versions["cms"]), manifest["mdhapsVersion"]
+    ):
         raise incompatible(f"mdhapsVersion is incompatible with {versions['cms']}")

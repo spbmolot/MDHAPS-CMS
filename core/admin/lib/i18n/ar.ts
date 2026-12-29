@@ -22,6 +22,7 @@ export const ar: Dictionary = {
   },
   nav: {
     calendar: 'التقويم',
+    launch: 'مراجعة الإطلاق',
     seoAudit: 'تدقيق SEO',
     dependencies: 'خريطة العلاقات',
     transfer: 'استيراد',

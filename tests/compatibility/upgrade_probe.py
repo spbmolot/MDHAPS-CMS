@@ -239,10 +239,12 @@ def main():
             ).raise_for_status()
             submit(client, count)
         if action == "rollback":
-            require(
-                client.get("/api/content/post/upgrade-1").status_code == 404,
-                "Post-backup write leaked into rollback",
-            )
+            require(request["excluded"] > 0, "Missing rollback scope")
+            for i in range(1, request["excluded"] + 1):
+                require(
+                    client.get(f"/api/content/post/upgrade-{i}").status_code == 404,
+                    "Post-backup write leaked into rollback",
+                )
         after = snapshot(client, headers, media, count) if action == "upgrade" else before
     result = {
         "version": __version__,

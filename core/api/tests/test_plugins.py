@@ -154,6 +154,8 @@ def test_plugin_requires_are_rechecked_on_enable(api, host, monkeypatch):
 
     client, admin = api
     url = "/api/plugins/check-compatibility"
+    # Sync on a supported 1.x HTTP API, then attempt activation after upgrading.
+    monkeypatch.setattr(get_settings(), "api_version", "1.9.0")
     candidate = {
         "name": "Example",
         "version": "1.0.0",
@@ -166,7 +168,7 @@ def test_plugin_requires_are_rechecked_on_enable(api, host, monkeypatch):
     assert client.get("/api/plugins", headers=admin).json()["items"] == []
     host.plugins = [candidate]
     assert client.post("/api/plugins/sync", headers=admin).status_code == 200
-    monkeypatch.setattr(get_settings(), "api_version", "2.0.0")
+    monkeypatch.setattr(get_settings(), "api_version", "2.0.0-beta.1")
     assert client.post(url, headers=admin, json=candidate).status_code == 409
     refused = client.post("/api/plugins/example/enable", headers=admin)
     assert refused.status_code == 409

@@ -57,3 +57,11 @@ Der Rechner mit Windows Server 2022 hatte 36 logische CPUs und 63,8 GiB RAM. Im 
 | 64 | 280,32 | 239,98 | 248,72 | 1047,34 | 5532,20 | 444 | 13,149 |
 
 Bei 236.280 Vorgängen traten keine Fehler auf. 97.233 Änderungen und 1.081 Anfragen wurden ohne Verluste und Duplikate geprüft. Ein einzelner Client lud HTML nacheinander ohne weitere Browserressourcen. Die Auswahl benachbarter und verwandter Beiträge muss optimiert werden. Die maximale Kapazität ist damit nicht bestimmt.
+
+## Website vor dem Start prüfen
+
+Öffnen Sie in der Beta 2.0 als Administrator `/launch` auf einer isolierten Kopie. Prüfen Sie den letzten nicht abgebrochenen WordPress-Import je Quelle und Typ, Medien, Links, Übersetzungen, Formularversionen, Zustellung, Freigaben, Theme, Plugins, Warteschlange und manuelle Schritte. Öffnen Sie den Bereich und prüfen Sie nach der Korrektur erneut. Testen Sie Weiterleitungen, senden Sie jede aktive Formularversion ab, prüfen Sie Empfang und Kundenrechte und stellen Sie eine Kopie wieder her.
+
+Nur ein Superadministrator kann manuelle Prüfungen bestätigen, vom Inhaber genehmigte Ausnahmen für Warnungen erfassen oder Entscheidungen widerrufen. Bewahren Sie Nachweise getrennt auf und geben Sie eine Nummer wie `QA-123` ein. Blockaden müssen behoben werden. Prüfen Sie Entscheidungen nach Änderungen erneut. Das Protokoll erfasst die Aussage des Betreibers und prüft die Zustimmung nicht selbstständig.
+
+Laden Sie den HTML-Kundenbericht herunter. Er enthält Zeit, Version, Status und Zahlen ohne interne Links, Anfragedaten, Protokolle oder Belegnummern. Prüfen Sie ihn vor der Weitergabe. Start, Veröffentlichung und Domainwechsel erfolgen separat.

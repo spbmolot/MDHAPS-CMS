@@ -1,14 +1,16 @@
 # Instalação e atualização do MDHAPS
 
+**A versão `2.0.0-beta.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+
 Para desenvolver em uma estação de trabalho, use o inicializador local. Ele escuta na interface de loopback e executa o Next.js em modo de desenvolvimento. Para um site público, use o instalador de Linux ou Windows Server em um servidor dedicado. Esses scripts instalam pacotes, alteram configurações de serviços e do proxy e podem emitir um certificado.
 
 ## Escolha a origem do código
 
-Baixe uma [versão](https://github.com/spbmolot/MDHAPS-CMS/releases) e verifique a soma de verificação antes de extrair o arquivo. Outra opção é clonar o repositório. No servidor, use uma tag de versão revisada. Execute os comandos a seguir na raiz do repositório ou na pasta extraída que contém `package.json`. Nunca extraia uma nova versão sobre um site em execução.
+Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-beta.1`.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-2.0.0-beta.1
+node -p "require('./package.json').version"
 ```
 
 ## Requisitos locais

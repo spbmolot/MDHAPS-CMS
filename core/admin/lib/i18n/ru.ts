@@ -22,6 +22,7 @@ export const ru: Dictionary = {
   },
   nav: {
     calendar: 'Календарь',
+    launch: 'Проверка запуска',
     seoAudit: 'SEO-аудит',
     dependencies: 'Карта связей',
     transfer: 'Импорт',

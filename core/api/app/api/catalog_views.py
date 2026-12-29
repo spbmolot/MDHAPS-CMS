@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.datetimes import normalize_datetime_to_utc, utc_now
@@ -148,70 +148,149 @@ async def service_cards(data: ServiceSelection, session: Session) -> ServiceCard
     return ServiceCards(items=[cards.get(slug) for slug in data.slugs])
 
 
+_PUBLISHED_POST = and_(Content.content_type_id == "post", Content.status == "published")
+_TAG_BATCH = 128
+
+
+def _post_order(date, created, key, newer=False):
+    if newer:
+        return date.asc(), created.asc(), key.desc()
+    return date.desc(), created.desc(), key.asc()
+
+
+def _post_slice(size, *, anchor=None, newer=False):
+    """Merge two bounded index ranges in COALESCE(published_at, created_at) order."""
+    # A single ORDER BY COALESCE cannot seek on either timestamp index.
+    # A post without a publication date belongs to the created_at range only.
+    branches = []
+    for missing in (False, True):
+        date = Content.created_at if missing else Content.published_at
+        rows = select(Content.id, date.label("date"), Content.created_at).where(
+            _PUBLISHED_POST,
+            Content.published_at.is_(None) if missing else Content.published_at.is_not(None),
+        )
+        if anchor is not None:
+            # Include the boundary date in the index lookup, then resolve ties
+            # in the opposite directions for created_at and the stable ID.
+            if newer:
+                boundary = date >= anchor.c.date
+                tie = or_(
+                    Content.created_at > anchor.c.created_at,
+                    and_(Content.created_at == anchor.c.created_at, Content.id < anchor.c.id),
+                )
+            else:
+                boundary = date <= anchor.c.date
+                tie = or_(
+                    Content.created_at < anchor.c.created_at,
+                    and_(Content.created_at == anchor.c.created_at, Content.id > anchor.c.id),
+                )
+            rows = rows.where(boundary, or_(date != anchor.c.date, tie))
+        order = _post_order(date, Content.created_at, Content.id, newer)
+        branch = rows.order_by(*(order[1:] if missing else order)).limit(size).subquery()
+        branches.append(select(branch))
+    merged = union_all(*branches).subquery()
+    order = _post_order(merged.c.date, merged.c.created_at, merged.c.id, newer)
+    return select(merged.c.id).order_by(*order).limit(size)
+
+
+def _localized_tags(row):
+    return tags(
+        overlay_translation_fields({"tags": row.original}, {"tags": row.translated})["tags"]
+    )
+
+
+async def _related(session, candidates, anchor):
+    shared = _localized_tags(anchor)
+    if not shared:
+        return []
+
+    ranked = []
+
+    def consider(row, position):
+        if score := len(shared & _localized_tags(row)):
+            insort(ranked, (-score, position, row.id))
+            del ranked[3:]
+
+    # Apply the limit to IDs before joining translations or extracting JSON.
+    # Fetch one extra ID in case the anchor is among the newest articles.
+    recent = (await session.execute(_post_slice(_TAG_BATCH + 1))).scalars().all()
+    positions = {key: i for i, key in enumerate(recent) if key != anchor.id}
+    if positions:
+        rows = await session.execute(candidates.where(Content.id.in_(list(positions))))
+        for row in rows:
+            consider(row, positions[row.id])
+
+    # Only a perfect top three can rule out a better match in the archive.
+    if len(recent) > _TAG_BATCH and (len(ranked) < 3 or -ranked[-1][0] < len(shared)):
+        # One linear pass, with publication ranks computed on narrow keys.
+        # Never paginate with OFFSET or sort the joined translation payload.
+        older = (
+            select(
+                Content.id,
+                func.row_number()
+                .over(
+                    order_by=_post_order(
+                        func.coalesce(Content.published_at, Content.created_at),
+                        Content.created_at,
+                        Content.id,
+                    )
+                )
+                .label("position"),
+            )
+            .where(_PUBLISHED_POST, Content.id != anchor.id, Content.id.not_in(recent))
+            .subquery()
+        )
+        rows = await session.stream(
+            candidates.join(older, older.c.id == Content.id)
+            .add_columns(older.c.position)
+            .execution_options(yield_per=512)
+        )
+        try:
+            async for row in rows:
+                consider(row, len(recent) + row.position)
+        finally:
+            await rows.close()
+    return [key for _, _, key in ranked]
+
+
 @router.get("/content/post/{slug}/navigation")
 async def navigation(slug: str, session: Session, locale: str = Query("", max_length=10)) -> dict:
     """Resolve a post's neighbours and three related articles in publication order."""
     if "\0" in slug or "\0" in locale:
         raise HTTPException(422, "Invalid slug or locale")
-    visible = (Content.content_type_id == "post", Content.status == "published")
     translated = _live_translation(locale)
-    order = (
-        func.coalesce(Content.published_at, Content.created_at).desc(),
-        Content.created_at.desc(),
-        Content.id,
-    )
     candidates = (
-        select(Content.id, Content.fields["tags"], ContentTranslation.fields["tags"])
-        .select_from(Content)
-        .outerjoin(ContentTranslation, translated)
-        .where(*visible)
-    )
-    anchor = (await session.execute(candidates.where(Content.slug == slug))).one_or_none()
-    if anchor is None:
-        raise HTTPException(404, "Post not found")
-
-    def localized_tags(row):
-        return tags(overlay_translation_fields({"tags": row[1]}, {"tags": row[2]})["tags"])
-
-    # Stable even for simultaneous releases. The window sees every published
-    # article, but only the current row and its two adjacent IDs cross the wire.
-    positions = (
         select(
             Content.id,
-            func.lag(Content.id).over(order_by=order).label("newer"),
-            func.lead(Content.id).over(order_by=order).label("older"),
+            Content.fields["tags"].label("original"),
+            ContentTranslation.fields["tags"].label("translated"),
         )
-        .where(*visible)
-        .subquery()
+        .select_from(Content)
+        .outerjoin(ContentTranslation, translated)
+        .where(_PUBLISHED_POST)
     )
-    position = (
-        await session.execute(select(positions).where(positions.c.id == anchor.id))
-    ).one_or_none()
-    if position is None:
-        raise HTTPException(404, "Post not found")
-    newer, older = position.newer, position.older
-    shared = localized_tags(anchor)
-    ranked = []
-    if shared:
-        # Retain only the best three matches. Once they match all tags, no
-        # older post can outrank them. Untagged articles skip this query.
-        rows = await session.stream(
-            candidates.where(Content.id != anchor.id)
-            .order_by(*order)
-            .execution_options(yield_per=128)
+    current = (
+        candidates.where(Content.slug == slug)
+        .add_columns(
+            func.coalesce(Content.published_at, Content.created_at).label("date"),
+            Content.created_at,
         )
-        try:
-            i = 0
-            async for row in rows:
-                i += 1
-                if score := len(shared & localized_tags(row)):
-                    insort(ranked, (-score, i, row.id))
-                    del ranked[3:]
-                    if len(ranked) == 3 and -ranked[-1][0] == len(shared):
-                        break
-        finally:
-            await rows.close()
-    related = [key for _, _, key in ranked]
+        .cte()
+    )
+    # Keep comparison in SQL, including SQLite timestamps with mixed precision.
+    anchor = (
+        await session.execute(
+            select(
+                current,
+                _post_slice(1, anchor=current, newer=True).scalar_subquery().label("newer"),
+                _post_slice(1, anchor=current).scalar_subquery().label("older"),
+            )
+        )
+    ).one_or_none()
+    if anchor is None:
+        raise HTTPException(404, "Post not found")
+    newer, older = anchor.newer, anchor.older
+    related = await _related(session, candidates, anchor)
     ids = set(related) | {x for x in (older, newer) if x}
     cards = {}
     if ids:
@@ -225,7 +304,7 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
             )
             .select_from(Content)
             .outerjoin(ContentTranslation, translated)
-            .where(*visible, Content.id.in_(ids))
+            .where(_PUBLISHED_POST, Content.id.in_(ids))
         )
         for key, name, date, original, overlay in rows:
             fields = overlay_translation_fields(original, overlay)
@@ -240,6 +319,7 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
                 "published_at": date,
                 "fields": {field: fields[field] for field in names if field in fields},
             }
+
     def neighbour(key):
         if key not in cards:
             return None

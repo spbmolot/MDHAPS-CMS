@@ -28,20 +28,25 @@ jobs:
             sudo apt-get install -y -qq postgresql-16
           fi
           python -m pip install -r core/api/requirements-dev.txt
-          python -m pytest -q tests/compatibility/test_upgrade_path.py
-          latest=$(python - <<'PY'
-          import json, pathlib, re, subprocess
-          current = tuple(map(int,json.loads(pathlib.Path('package.json').read_text())['version'].split('-', 1)[0].split('.')))
-          tags = subprocess.check_output(["git","tag","--list","v1.*"],text=True).splitlines()
-          releases = {tuple(map(int,t[1:].split('.'))):t for t in tags if re.fullmatch(r"v1\.[0-9]+\.[0-9]+",t)}
-          print(releases[max(v for v in releases if v < current)])
+          python -m pytest -q tests/compatibility/test_upgrade_path.py tests/compatibility/test_pilot_readiness.py
+          # Always collect the real baseline drill, even if the latest 1.x
+          # source is not tagged yet. Only the complete 2.x matrix can pass.
+          python tests/compatibility/upgrade_path.py --latest-published --engine both --redis-docker --direct --report upgrade-path.json
+      - name: Verify the last 1.x release is represented in a complete 2.x matrix
+        run: |
+          python - <<'PY'
+          import json, os, pathlib
+          report = json.loads(pathlib.Path("upgrade-path.json").read_text())
+          if report["candidate"].startswith("2.") and not report["two_ready"]:
+              message = (
+                  f"Latest available 1.x tag is v{report['latest_1x']}. "
+                  "A separate stable 1.x tag (at least v1.9.0) and six successful "
+                  "SQLite/PostgreSQL routes are required before releasing 2.x."
+              )
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as output:
+                  print(message, file=output)
+              raise SystemExit(message)
           PY
-          )
-          extra=()
-          if [[ $(python -c 'import json; print(json.load(open("package.json"))["version"])') = 2.* ]]; then
-            extra+=(--require-2)
-          fi
-          python tests/compatibility/upgrade_path.py --latest-ref "$latest" --engine both --redis-docker --direct --report upgrade-path.json "${extra[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ranges from '../../../tests/compatibility/extension-ranges.json';
-import { satisfies } from '../src/compatibility';
+import { contractVersion, satisfies } from '../src/compatibility';
 import { loadPlugins, parseManifest } from '../src/loader';
 import { PluginRunner } from '../src/runner';
 import { describe as describePlugin } from '../src/server';
@@ -42,28 +42,45 @@ afterEach(() => {
 
 describe('extension compatibility', () => {
   it('shares version range semantics with the API', () => {
-    for (const [actual, requirement, expected] of ranges) {
-      expect(satisfies(String(actual), requirement)).toBe(expected);
+    for (const [actual, requirement, expected, component] of ranges) {
+      const value = contractVersion(String(component), String(actual));
+      expect(satisfies(value, requirement)).toBe(expected);
     }
   });
 
   it.each([
-    { requires: { cms: '>=2.0.0' } },
+    { requires: { cms: '<2.0.0' } },
+    { requires: { cms: '>=2.1.0' } },
+    { requires: { mdhaps: '^1.8.0' } },
     { requires: { api: '<1.0.0' } },
     { requires: { pluginApi: '^2.0.0' } },
     { requires: { capabilities: ['hooks', 'unsupported'] } },
     { requires: { capabilities: 'hooks' } },
     { requires: { sdk: '^1.0.0' } },
     { requires: { constructor: '1.8.0' } as Record<string, unknown> },
-    { mdhapsVersion: '>=2.0.0' },
+    { mdhapsVersion: '<2.0.0' },
+    { mdhapsVersion: '>=2.1.0' },
     { requires: null },
   ])('rejects incompatible or unknown declarations (%#)', (extra) => {
     expect(() => parseManifest({ ...allowed, name: 'test', ...extra }, 'allowed')).toThrow();
   });
 
+  it('checks the API contract independently from the build identifier', () => {
+    const candidate = {
+      ...allowed,
+      name: 'Test',
+      mdhapsVersion: '>=2.0.0',
+      requires: { cms: '^2.0.0', api: '2.0.0' },
+    };
+    vi.stubEnv('API_VERSION', '2.0.0-beta.1');
+    expect(() => parseManifest(candidate, 'allowed')).not.toThrow();
+    vi.stubEnv('API_VERSION', '1.9.0');
+    expect(() => parseManifest(candidate, 'allowed')).toThrow();
+  });
+
   it('forwards requirements to the API when reporting installed plugins', async () => {
     const dir = plugin('allowed');
-    const requires = { cms: '^1.8.0', pluginApi: '^1.2.0', capabilities: ['hooks'] };
+    const requires = { cms: '^2.0.0', pluginApi: '^1.2.0', capabilities: ['hooks'] };
     writeFileSync(
       path.join(dir, 'plugin.json'),
       JSON.stringify({ ...allowed, name: 'test', requires })

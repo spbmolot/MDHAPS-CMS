@@ -25,7 +25,7 @@ from app.services.content_types import (
     get_content_types_file,
     validate_type_definition,
 )
-from app.services.extension_contract import satisfies, validate_requirements
+from app.services.extension_contract import contract_version, satisfies, validate_requirements
 from app.services.plugins import _manifest_error
 from app.services.themes import block_support, load_theme_settings, preview_routes, themes_dir
 
@@ -82,7 +82,9 @@ def extension(report, kind, name, data, active, version):
                         mismatches.append(
                             key if key in {*target, "capabilities", "mdhaps"} else "unknown"
                         )
-            if "mdhapsVersion" in data and not satisfies(target["cms"], data["mdhapsVersion"]):
+            if "mdhapsVersion" in data and not satisfies(
+                contract_version("cms", target["cms"]), data["mdhapsVersion"]
+            ):
                 mismatches.append("mdhapsVersion")
         else:
             if not ({"cms", "mdhaps"} & required.keys() or "mdhapsVersion" in data):

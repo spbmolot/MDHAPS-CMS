@@ -1,13 +1,13 @@
 {
   "name": "MDHAPS Default Theme",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Стандартная тема MDHAPS CMS с блогом и страницами",
   "author": "MDHAPS Team",
   "license": "MIT",
   "screenshot": "screenshot.png",
   "requires": {
-    "cms": ">=1.8.0 <2.0.0",
-    "api": ">=1.8.0 <2.0.0",
+    "cms": ">=1.8.0 <2.1.0",
+    "api": ">=1.8.0 <2.1.0",
     "sdk": ">=1.0.0 <2.0.0",
     "capabilities": ["content", "i18n", "pageBlocks", "forms", "previewRoutes", "menus"]
   },

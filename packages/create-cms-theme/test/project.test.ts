@@ -57,6 +57,11 @@ describe('create-cms-theme', () => {
         expect(fixture.type).toEqual(kind);
         expect(manifest.locales).toHaveLength(10);
         expect(manifest.previewRoutes[kind]).toBe('/[locale]/' + route + '/[slug]');
+        expect(manifest.requires).toMatchObject({
+          cms: '>=1.8.0 <2.1.0',
+          api: '>=1.8.0 <2.1.0',
+          sdk: '>=1.0.0 <2.0.0',
+        });
         expect(manifest.requires.capabilities).toContain('forms');
         expect(read('README.md')).not.toContain('__STARTER__');
         expect(read('tools/starter.mjs')).toContain('apply');

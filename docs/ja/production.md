@@ -1,5 +1,7 @@
 # サーバーへのインストール、更新、監視
 
+**`2.0.0-beta.1` はまだ公開されていません。隔離されたテスト用コピーだけで使用してください。更新前に以前のコードを保存し、データをバックアップして、元に戻せることを確認します。**
+
 サイト、サービス名、選んだポート、プロキシ設定を MDHAPS が専有できる隔離サーバーでサービス用インストーラーを使います。ワークステーションでは[ローカルインストーラー](installation.md)を使います。既存環境の変更前に保守時間を確保し、[復元テスト済みのバックアップ](recovery.md)を用意します。
 
 ## 事前準備
@@ -142,11 +144,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. 準備確認と実際のログインを繰り返します。定期バックアップと監視の再開を確認します。更新失敗時は通信を止めたまま[復元手順](recovery.md)に従います。
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-next bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.1 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.1'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -155,5 +157,5 @@ Git を直接追跡する場合は `MDHAPS_SOURCE_DIR` を解除し、同じ更�
 API を単独で稼働させるには、プロジェクトのルートでイメージをビルドします。以下の例は Python 3.12 を使います。データ、設定、アップロード、バックアップには永続ボリュームを用意し、接続情報と 2 つの秘密鍵を環境変数で渡します。Linux サービスの例は `ENVIRONMENT=production` で `core/api/start.sh` を起動します。再起動後に `GET /api/health/ready` を確認してください。データベースが利用できないときは HTTP 503 が返ります。
 
 ```sh
-docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.1 -f core/api/Dockerfile .
 ```

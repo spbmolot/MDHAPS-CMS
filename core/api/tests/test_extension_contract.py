@@ -7,7 +7,13 @@ import pytest
 
 from app import __version__
 from app.config import get_settings
-from app.services.extension_contract import PLUGIN_API_VERSION, SDK_VERSION, satisfies
+from app.services.extension_contract import (
+    PLUGIN_API_VERSION,
+    SDK_VERSION,
+    contract_version,
+    satisfies,
+    validate_requirements,
+)
 from tests.test_api_keys import auth_key, create_key
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -23,9 +29,28 @@ def test_api_reports_versions_from_the_same_release():
         assert json.loads((ROOT / package).read_text("utf-8"))["version"] == version
 
 
-@pytest.mark.parametrize("actual, requirement, expected", json.loads(RANGES.read_text("utf-8")))
-def test_version_ranges_match_plugin_host(actual, requirement, expected):
-    assert satisfies(actual, requirement) is expected
+@pytest.mark.parametrize("case", json.loads(RANGES.read_text("utf-8")))
+def test_version_ranges_match_plugin_host(case):
+    actual, requirement, expected, *component = case
+    target = contract_version(component[0], actual) if component else actual
+    assert satisfies(target, requirement) is expected
+
+
+@pytest.mark.parametrize("version", ["1.8.0", "1.9.0", "2.0.0-beta.1", "2.0.0-rc.1", "2.0.0"])
+def test_bundled_manifests_cover_upgrade_sources_and_target(version):
+    base = {"cms": version, "api": version}
+    for name in ("default", "studio"):
+        folder = ROOT / "themes" / name
+        manifest = json.loads((folder / "theme.json").read_text("utf-8"))
+        assert (
+            manifest["version"]
+            == json.loads((folder / "package.json").read_text("utf-8"))["version"]
+        )
+        validate_requirements("theme", manifest, {**base, "sdk": SDK_VERSION})
+    plugin = ROOT / "examples/plugins/reading-time/plugin.json"
+    validate_requirements(
+        "plugin", json.loads(plugin.read_text("utf-8")), {**base, "pluginApi": PLUGIN_API_VERSION}
+    )
 
 
 def test_theme_preflight_is_read_only_and_accepts_content_reader(api, monkeypatch, tmp_path):
@@ -35,16 +60,22 @@ def test_theme_preflight_is_read_only_and_accepts_content_reader(api, monkeypatc
     reader = auth_key(create_key(client, admin, ["read:content"])["key"])
     url = "/api/themes/check-compatibility"
     assert client.post(url, json={}).status_code in (401, 403)
-    assert client.post("/api/plugins/check-compatibility", headers=reader, json={}).status_code == 403
+    assert (
+        client.post("/api/plugins/check-compatibility", headers=reader, json={}).status_code == 403
+    )
     for name in ("default", "studio"):
         candidate = json.loads((ROOT / "themes" / name / "theme.json").read_text("utf-8"))
         response = client.post(url, headers=reader, json=candidate)
         assert response.status_code == 200, response.text
         result = response.json()
         assert result["compatible"] is True
-        assert result["versions"] == {"cms": __version__, "api": settings.api_version, "sdk": "1.0.0"}
+        assert result["versions"] == {
+            "cms": __version__,
+            "api": settings.api_version,
+            "sdk": "1.0.0",
+        }
         assert set(candidate["requires"]["capabilities"]) <= set(result["capabilities"])
-    for candidate in ({}, {"requires": {"mdhaps": ">=1.0.0"}}, {"mdhapsVersion": "^1.0.0"}):
+    for candidate in ({}, {"requires": {"mdhaps": ">=1.0.0"}}, {"mdhapsVersion": "^2.0.0"}):
         assert client.post(url, headers=reader, json=candidate).status_code == 200
     assert not (tmp_path / "theme-settings.json").exists()
 
@@ -59,7 +90,9 @@ def test_incompatible_theme_never_replaces_settings(api, monkeypatch, tmp_path):
     theme = tmp_path / "candidate"
     theme.mkdir()
     for extra in (
-        {"requires": {"cms": ">=2.0.0"}},
+        {"requires": {"cms": "<2.0.0"}},
+        {"requires": {"cms": ">=2.1.0"}},
+        {"requires": {"api": "^1.8.0"}},
         {"requires": {"api": "<1.0.0"}},
         {"requires": {"sdk": ">=2.0.0"}},
         {"requires": {"pluginApi": "^1.0.0"}},
@@ -69,7 +102,8 @@ def test_incompatible_theme_never_replaces_settings(api, monkeypatch, tmp_path):
         {"requires": {"capabilities": "content"}},
         {"requires": []},
         {"requires": None},
-        {"mdhapsVersion": ">=2.0.0"},
+        {"mdhapsVersion": "<2.0.0"},
+        {"mdhapsVersion": ">=2.1.0"},
     ):
         candidate = {"name": "Test", "version": "1.0.0", **extra}
         (theme / "theme.json").write_text(json.dumps(candidate), encoding="utf-8")

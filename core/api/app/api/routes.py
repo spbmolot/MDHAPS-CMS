@@ -20,6 +20,7 @@ from app.api import (
     geo,
     health,
     i18n,
+    launch,
     media,
     plugin_routes,
     plugins,
@@ -41,6 +42,7 @@ from app.config import get_settings
 from app.graphql.router import create_graphql_router
 
 api_router = APIRouter()
+api_router.include_router(launch.router, prefix="/launch", tags=["Launch review"])
 api_router.include_router(starters.router, prefix="/starters", tags=["Starters"])
 api_router.include_router(catalog_views.router, tags=["Catalog"])
 api_router.include_router(site_audit.router, prefix="/site-audit", tags=["Site audit"])

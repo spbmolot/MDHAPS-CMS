@@ -1,5 +1,7 @@
 # MDHAPS at a glance
 
+**`2.0.0-beta.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
 **Molotilo Digital Headless CMS** combines a FastAPI content API with a Next.js editorial workspace and two themes, Default and Studio. Run a single publication or manage separate client installations.
@@ -8,11 +10,11 @@
 
 ## Run locally
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it and skip the first two commands.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. Verify the local archive checksum and extract it into a new directory. Start in its parent directory. Check that `package.json` reports `2.0.0-beta.1`.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-2.0.0-beta.1
+node -p "require('./package.json').version"
 node install.js --check
 node install.js
 node start.js --check
@@ -50,9 +52,13 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Upgrading to MDHAPS 1.9.0
+## Upgrading to MDHAPS 2.0.0-beta.1
 
-Upgrading from `1.3.1` to `1.9.0` requires migration `031`. Update the API, admin and active theme together. PostgreSQL changes how it compares translations. The migration leaves existing pages untouched. See [translation checks](translations.md).
+Upgrading from `1.3.1` to `2.0.0-beta.1` requires migration `031`. Update the API, admin and active theme together. PostgreSQL changes how it compares translations. The migration leaves existing pages untouched. See [translation checks](translations.md).
+
+Upgrading the saved 1.9.0 snapshot keeps database revision `031`. The beta bundles Default and Studio with the CMS and API range `>=1.8.0 <2.1.0`. Compatibility checks use the `2.0.0` contract. Repeat the [preflight check](releases.md) for your own themes and plugins.
+
+A release candidate requires three pilots with permission from their owners. On a services site, a publication and a catalogue, test migration, access handover, an enquiry or publication, upgrade and recovery. A stable release requires 30 days of observation for each project with no open critical bugs, lost acknowledged data or unexplained gaps. The 1.x support period is undecided.
 
 Before updating an existing site, [back it up and test restoration](recovery.md). [Update the server](production.md) with the API, admin panel and active theme from the same release. Upgrading from `1.0.1` to `1.2.0` moves the database from revision `027` to `028`. The new table records which drafts came from each source. Downgrading the schema removes this history but keeps the drafts and uploaded files.
 

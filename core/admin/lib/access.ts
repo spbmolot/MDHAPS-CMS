@@ -59,6 +59,7 @@ export function accessFor(account: Account) {
       can('settings:manage') || can('operations:read') || Object.values(settings).some(can),
     '/content/new': canCreate,
     '/calendar': can('content:read'),
+    '/launch': ['super_admin', 'admin'].includes(account.role) && can('settings:manage'),
     '/audit': can('content:read') && can('translations:read') && can('versions:read'),
     '/dependencies': can('content:read') && can('translations:read') && can('versions:read'),
     '/transfer': can('content:write'),

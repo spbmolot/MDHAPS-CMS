@@ -22,6 +22,7 @@ export const hi: Dictionary = {
   },
   nav: {
     calendar: 'कैलेंडर',
+    launch: 'लॉन्च की जाँच',
     seoAudit: 'SEO जाँच',
     dependencies: 'निर्भरता मानचित्र',
     transfer: 'आयात',

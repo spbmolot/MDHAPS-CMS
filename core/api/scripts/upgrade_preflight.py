@@ -18,7 +18,12 @@ from app import __version__
 from app.config import Settings
 from app.db.base import Base
 from app.db.models import APIKey, Form, FormDelivery, Lead, SyncJob, Webhook, WebhookDelivery
-from app.services.extension_contract import PLUGIN_API_VERSION, SDK_VERSION, satisfies
+from app.services.extension_contract import (
+    PLUGIN_API_VERSION,
+    SDK_VERSION,
+    contract_version,
+    satisfies,
+)
 from app.services.form_channels import destinations
 from scripts.upgrade_inventory import inspect_content, inspect_extensions
 
@@ -217,7 +222,10 @@ async def inspect_integrations(conn, cfg, usable, report):
 
 
 async def examine(cfg: Settings, target: dict[str, str]) -> dict:
-    if not all(satisfies(value, value) for value in target.values()):
+    versions = [contract_version(key, value) for key, value in target.items()]
+    if set(target) != {"cms", "api", "sdk", "pluginApi"} or not all(
+        satisfies(value, value) for value in versions
+    ):
         raise DiagnosticFailure("invalid_target_version")
     report = {
         "format": 1,

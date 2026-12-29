@@ -2,6 +2,7 @@
 
 import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,9 @@ def test_baseline_only_ci_must_never_appear_twice():
         ([], CANDIDATE, CANDIDATE),
         ([], LAST, LAST),
         ([], LAST, release("3.0.0")),
+        ([], release("1.9.0-rc.1"), CANDIDATE),
+        ([release("1.5.0-beta.1")], LAST, CANDIDATE),
+        ([], LAST, release("2.0.0-beta.01")),
     ],
 )
 def test_paths_reject_duplicate_or_descending_versions(via, last, target):
@@ -124,8 +128,9 @@ def test_diff_rejects_changed_ids_and_fields_without_dumping_values():
 def test_preflight_keeps_only_diagnostic_codes(monkeypatch):
     raw = {
         "format": 1,
-        "target": {"cms": "2.0.0"},
-        "database": {"revision": "028"},
+        "tool_version": CANDIDATE.version,
+        "target": {"cms": CANDIDATE.version, "api": CANDIDATE.version},
+        "database": {"revision": "028", "read_only": True},
         "status": "blocked",
         "warnings": [],
         "blockers": [{"code": "schema_upgrade_required", "text": "private"}],
@@ -135,6 +140,18 @@ def test_preflight_keeps_only_diagnostic_codes(monkeypatch):
     result = runner.preflight(CANDIDATE, {})
     assert result["blockers"] == ["schema_upgrade_required"]
     assert "private" not in str(result)
+    assert result["target"] == CANDIDATE.version
+    for container, key, value in [
+        (raw, "tool_version", "2.0.0"),
+        (raw["target"], "cms", "2.0.0"),
+        (raw["target"], "api", "2.0.0"),
+        (raw["database"], "read_only", False),
+    ]:
+        previous = container[key]
+        container[key] = value
+        with pytest.raises(RuntimeError, match="mismatch"):
+            runner.preflight(CANDIDATE, {})
+        container[key] = previous
     with pytest.raises(RuntimeError, match="mismatch"):
         runner.preflight(LAST, {})
 
@@ -146,3 +163,82 @@ def test_checkpoints_require_new_report_file(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         runner.main()
     assert report.read_text() == "previous"
+
+
+def test_published_source_never_treats_beta_or_current_as_the_previous_release():
+    tags = ["v1.3.1", "v1.9.0-beta.1", "v1.9.0-rc.1", "v1.09.0", "v2.0.0"]
+    assert runner.published_source("2.0.0-beta.1", tags) == "v1.3.1"
+    tags.extend(["v1.9.1", "v1.10.0", "v1.9.0"])
+    assert runner.published_source("2.0.0", tags) == "v1.10.0"
+    assert runner.published_source("1.9.1", tags) == "v1.9.0"
+    with pytest.raises(RuntimeError, match="trusted"):
+        runner.published_source("2.0.0", ["v1.9.0"])
+
+
+def test_require_2_rejects_earlier_1x_even_if_distinct(monkeypatch, capsys):
+    releases = iter((BASE, release("1.8.0"), CANDIDATE))
+    monkeypatch.setattr(runner, "release", lambda *args: next(releases))
+    monkeypatch.setattr(sys, "argv", ["upgrade_path.py", "--latest-1x", "unused", "--require-2"])
+    with pytest.raises(SystemExit) as stopped:
+        runner.main()
+    assert stopped.value.code == 2
+    assert "at least 1.9.0" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "latest,strict,expected",
+    [
+        ("1.3.1", False, False),
+        ("1.8.0", False, False),
+        ("1.9.0", False, True),
+        ("1.9.0", True, True),
+    ],
+)
+def test_two_ready_requires_the_last_1x_and_all_routes(
+    monkeypatch, tmp_path, latest, strict, expected
+):
+    # Exercise CLI orchestration with disposable substitutes. A real drill
+    # performs the same ordered calls on both database engines.
+    tag = "v" + latest
+    candidate = release("2.0.0-beta.1")
+    (tmp_path / "package.json").write_text(json.dumps({"version": candidate.version}))
+    report = tmp_path / "drill.json"
+    args = ["upgrade_path.py", "--candidate", str(tmp_path), "--report", str(report)]
+    args += (
+        ["--latest-ref", tag, "--require-2", "--parallel"]
+        if strict
+        else ["--latest-published", "--direct"]
+    )
+    monkeypatch.setattr(sys, "argv", args)
+    monkeypatch.setattr(runner, "run", lambda *a, **kw: "v1.3.1\n" + tag)
+    monkeypatch.setattr(
+        runner,
+        "release",
+        lambda source, folder: candidate if source == tmp_path else release(source[1:]),
+    )
+    monkeypatch.setattr(runner, "database_cluster", lambda *a: nullcontext({}))
+    monkeypatch.setattr(runner, "redis_server", lambda *a: nullcontext(None))
+
+    def exercise(work, engine, pg, route, redis):
+        return {
+            "engine": engine,
+            "route": [r.version for r in route],
+            "preflight_after": {"status": "no_blockers_found", "blockers": [], "unknowns": []},
+        }
+
+    monkeypatch.setattr(runner, "exercise", exercise)
+    runner.main()
+    data = json.loads(report.read_text())
+    assert data["two_ready"] is expected
+    assert data["coverage"]["parallel_engines"] is strict
+    assert data["candidate"] == candidate.version
+    assert data["latest_1x"] == latest
+    for name in ("postgresql", "sqlite"):
+        routes = [r["route"] for r in data["runs"] if r["engine"] == name]
+        assert ["1.3.1", candidate.version] in routes
+        if latest == "1.3.1":
+            assert len(routes) == 1
+        else:
+            assert len(routes) == 3
+            assert ["1.3.1", latest, candidate.version] in routes
+            assert [latest, candidate.version] in routes

@@ -8,23 +8,17 @@
 
 [Read the manual](docs/en/README.md) · [Server installation](docs/en/production.md) · [Release archives](docs/en/releases.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-**New in 1.9.0.** The [load rehearsal](docs/en/seo.md) measures 32 and 64 editors, publishing and queue recovery. The [read-only upgrade check](docs/en/releases.md) reports incompatible extensions before migration.
+## MDHAPS 2.0.0-beta.1
 
-**New in 1.8.0.** The [theme generator](docs/en/themes.md) creates a service agency, a publication or a catalog with inquiries. The CMS checks extension compatibility before installation.
+This preview is for an isolated site copy. The [launch report](docs/en/seo.md) brings together import, translation, submission, approval, queue, theme and plugin checks. A super administrator can document restore tests and exceptions approved by the owner. Read the [upgrade and rollback guide](docs/en/releases.md) for the paths from 1.3.1 and 1.9.0.
 
-## Download MDHAPS 1.9.0
-
-[Windows ZIP](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.9.0/mdhaps-1.9.0.zip) · [Linux tar.gz](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.9.0/mdhaps-1.9.0.tar.gz) · [Offline manual in ten languages](https://github.com/spbmolot/MDHAPS-CMS/releases/download/v1.9.0/mdhaps-1.9.0-docs.zip) · [Checksums and release notes](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0)
-
-Both system archives contain the same source code and installation scripts. [Verify the download](docs/en/releases.md) before extracting it. Installation requires an internet connection. To read the manual offline, extract the entire documentation archive and open `index.html`.
+The beta has not been published on GitHub. For a production installation, use the [published releases](https://github.com/spbmolot/MDHAPS-CMS/releases). Test upgrades on a separate database and file copy after verifying that you can restore them.
 
 ## Run locally
 
-For local development, use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. If you have a source archive, extract it, enter the `mdhaps-1.9.0` directory and skip the first two commands.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows use an uppercase drive letter in PowerShell. Run the following commands inside the beta source directory or the extracted `mdhaps-2.0.0-beta.1` archive.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
 node install.js --check
 node install.js
 node start.js --check

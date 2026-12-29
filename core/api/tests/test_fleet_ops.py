@@ -131,15 +131,22 @@ def test_installation_and_maintenance_are_isolated(tmp_path, monkeypatch):
     assert current["restart_required"]
     current = ops.execute(tmp_path, a, "update_plugins")
     assert "seo 2.0.1" in current["plugins_version"]
-    # The installed extensions support 1.x only. A major upgrade must be rejected
-    # before the backup / migration path, even if the controller is still on 1.x.
-    with pytest.raises(ops.FleetError, match="extension_incompatible"):
-        ops.execute(tmp_path, a, "update_cms")
-    assert ops.execute(tmp_path, a, "check") == current
+    # Preserve the 1.x rejection case explicitly, even when the bundled
+    # theme now supports 2.0. Also test the new exclusive upper bound.
+    installed = one / "themes/default/theme.json"
+    theme = ops._read(installed)
     cms = source / "package.json"
-    ops._write(cms, {**ops._read(cms), "version": "1.9.1"})
+    candidate = ops._read(cms)
+    legacy = {**theme, "requires": {**theme["requires"], "cms": ">=1.8.0 <2.0.0"}}
+    for manifest, target in [(legacy, "2.0.1"), (theme, "2.1.0")]:
+        ops._write(installed, manifest)
+        ops._write(cms, {**candidate, "version": target})
+        with pytest.raises(ops.FleetError, match="extension_incompatible"):
+            ops.execute(tmp_path, a, "update_cms")
+        assert ops.execute(tmp_path, a, "check") == current
+    ops._write(cms, candidate)
     current = ops.execute(tmp_path, a, "update_cms")
-    assert current["cms_version"] == "1.9.1"
+    assert current["cms_version"] == "2.0.1"
     assert current["backup_count"] == 4
     assert not (one / "core/api/credentials.json").exists()
     assert dotenv_values(one / "core/api/.env") == env1

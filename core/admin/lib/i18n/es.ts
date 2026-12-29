@@ -22,6 +22,7 @@ export const es: Dictionary = {
   },
   nav: {
     calendar: 'Calendario',
+    launch: 'Revisión del lanzamiento',
     seoAudit: 'Auditoría SEO',
     dependencies: 'Dependencias',
     transfer: 'Importación',

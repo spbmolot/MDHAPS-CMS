@@ -1,5 +1,7 @@
 # Visão geral do MDHAPS
 
+**A versão `2.0.0-beta.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
 O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com um espaço de trabalho editorial em Next.js e dois temas, Default e Studio. Você pode gerenciar uma única publicação ou instalações separadas para diferentes clientes.
@@ -8,11 +10,11 @@ O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com 
 
 ## Execução local
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Se tiver um pacote de código-fonte, extraia-o e pule os dois primeiros comandos.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-beta.1`.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-2.0.0-beta.1
+node -p "require('./package.json').version"
 node install.js --check
 node install.js
 node start.js --check
@@ -50,9 +52,13 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Atualizar para o MDHAPS 1.9.0
+## Atualizar para o MDHAPS 2.0.0-beta.1
 
-A atualização de `1.3.1` para `1.9.0` requer a migração `031`. Atualize a API, o painel e o tema ativo em conjunto. A comparação das traduções muda no PostgreSQL. A migração mantém as páginas existentes intactas. Consulte o [guia de traduções](translations.md).
+A atualização de `1.3.1` para `2.0.0-beta.1` requer a migração `031`. Atualize a API, o painel e o tema ativo em conjunto. A comparação das traduções muda no PostgreSQL. A migração mantém as páginas existentes intactas. Consulte o [guia de traduções](translations.md).
+
+Ao atualizar a cópia salva de 1.9.0, o banco permanece na revisão `031`. Os temas Default e Studio incluídos na beta declaram o intervalo `>=1.8.0 <2.1.0` para o CMS e a API. A compatibilidade é verificada com o contrato `2.0.0`. Repita a [verificação prévia](releases.md) para seus próprios temas e plugins.
+
+A versão candidata exige três projetos-piloto com autorização dos proprietários. Em um site de serviços, uma publicação e um catálogo, teste a migração, a entrega dos acessos, uma solicitação ou publicação, a atualização e a restauração. A versão estável exige 30 dias de observação por projeto sem erros críticos em aberto, perda de dados confirmados ou lacunas sem explicação. O prazo de suporte da linha 1.x ainda não foi definido.
 
 Antes de atualizar um site existente, [faça um backup e teste a restauração](recovery.md). Ao [atualizar o servidor](production.md), use a API, o painel de administração e o tema ativo da mesma versão. Na atualização de `1.0.1` para `1.2.0`, o banco de dados passa da revisão `027` para a `028`. Uma nova tabela vincula os rascunhos às respectivas fontes. A reversão do esquema remove esses vínculos, mas mantém os rascunhos e os arquivos enviados.
 

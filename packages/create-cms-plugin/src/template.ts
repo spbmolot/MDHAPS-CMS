@@ -66,8 +66,8 @@ export function renderPlugin(options: PluginOptions): Record<string, string> {
     author,
     main: 'index.js',
     requires: {
-      cms: '>=1.8.0 <2.0.0',
-      api: '>=1.8.0 <2.0.0',
+      cms: '>=1.8.0 <2.1.0',
+      api: '>=1.8.0 <2.1.0',
       pluginApi: '>=1.2.0 <2.0.0',
       capabilities: [
         ...(hooks.length ? ['hooks'] : []),
@@ -129,16 +129,7 @@ ${withRoute ? `\nМаршрут: \`GET /api/ext/${slug}/hello\`.\n` : ''}`
     private: true,
     description,
     main: 'index.js',
-    requires: {
-      cms: '>=1.8.0 <2.0.0',
-      api: '>=1.8.0 <2.0.0',
-      pluginApi: '>=1.2.0 <2.0.0',
-      capabilities: [
-        ...(hooks.length ? ['hooks'] : []),
-        ...(withRoute ? ['routes'] : []),
-        ...(withSettings ? ['settings'] : []),
-      ],
-    },
+    requires: manifest.requires,
     license: 'MIT',
   }
 

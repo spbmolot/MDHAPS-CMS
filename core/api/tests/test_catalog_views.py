@@ -2,9 +2,11 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import event, select, update
 
-from app.db.core_models import Content
+from app.api.catalog_views import _TAG_BATCH, navigation
+from app.db.core_models import Content, User
+from app.db.models.translation import ContentTranslation
 from app.db.session import get_session_context
 from tests.test_i18n import create_locale, create_post, create_translation
 from tests.test_permissions import as_user, create_role
@@ -124,3 +126,121 @@ def test_public_neighbours_include_old_posts_and_only_live_accurate_translations
     assert [item["slug"] for item in view("middle", "de").json()["related"]] == ["first"]
     assert view("first", "ru").json()["older"] is None
     assert view("further", "ru").json()["newer"] is None
+
+
+def test_navigation_orders_legacy_missing_dates_and_simultaneous_publications(api):
+    # Mixed rows may have equal effective dates but different creation dates.
+    client, _ = api
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    # In expected order. Negative offsets distinguish creation time from release time.
+    rows = [
+        ("recent", -3, 1),
+        ("a", 0, 0),
+        ("b", 0, None),
+        ("c", 0, 0),
+        ("before", -1, 0),
+        ("old", -1, None),
+    ]
+
+    async def seed():
+        async with get_session_context() as session:
+            owner = await session.scalar(select(User.id))
+            for key, created, published in rows:
+                session.add(
+                    Content(
+                        id=key,
+                        content_type_id="post",
+                        slug=key,
+                        status="published",
+                        fields={"title": key},
+                        created_by=owner,
+                        updated_by=owner,
+                        created_at=base + timedelta(minutes=created),
+                        published_at=(
+                            base + timedelta(minutes=published) if published is not None else None
+                        ),
+                    )
+                )
+            await session.commit()
+
+    asyncio.run(seed())
+    for i, (slug, _, _) in enumerate(rows):
+        response = client.get(f"/api/content/post/{slug}/navigation")
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert (data["newer"] or {}).get("slug") == (rows[i - 1][0] if i else None)
+        assert (data["older"] or {}).get("slug") == (rows[i + 1][0] if i + 1 < len(rows) else None)
+        assert data["related"] == []
+
+
+def test_related_matches_beyond_recent_batch_preserve_order_and_translation_visibility(api):
+    client, admin = api
+    locale = create_locale(client, admin)
+    base = datetime(2026, 1, 1, tzinfo=UTC)
+    last = _TAG_BATCH + 22
+
+    async def seed():
+        async with get_session_context() as session:
+            owner = await session.scalar(select(User.id))
+            for i in range(last + 1):
+                key = f"item-{i}"
+                date = base + timedelta(minutes=i)
+                # Only old articles match both tags. Ignore perfect matches in
+                # drafts and other content types even when they are more recent.
+                values = ["park", " park ", "garden"] if i in (0, 2, 3, 4, last) else ["park"]
+                session.add(
+                    Content(
+                        id=key,
+                        content_type_id="page" if i == 4 else "post",
+                        slug=key,
+                        status="draft" if i == 2 else "published",
+                        fields={"title": key, "tags": values},
+                        created_by=owner,
+                        updated_by=owner,
+                        created_at=date,
+                        published_at=date if i % 2 == 0 else None,
+                    )
+                )
+            await session.flush()
+            for i, values, state in [
+                (1, "park, garden", "published"),
+                (3, "  ", "published"),
+                (5, "park, garden", "draft"),
+            ]:
+                session.add(
+                    ContentTranslation(
+                        content_id=f"item-{i}",
+                        locale_id=locale["id"],
+                        fields={"title": f"ru-{i}", "tags": values},
+                        status=state,
+                    )
+                )
+            await session.commit()
+
+    async def related(slug, language, expected_queries):
+        async with get_session_context() as session:
+            connection = (await session.connection()).sync_connection
+            statements = []
+
+            def record(conn, cursor, statement, parameters, context, executemany):
+                statements.append(statement)
+
+            event.listen(connection, "before_cursor_execute", record)
+            try:
+                data = await navigation(slug, session, language)
+            finally:
+                event.remove(connection, "before_cursor_execute", record)
+            assert len(statements) == expected_queries
+            return [item["fields"]["title"] for item in data["related"]]
+
+    asyncio.run(seed())
+    # The third exact match is the oldest article. With no live translation
+    # on item-1 the best partial match must come from the recent batch.
+    assert asyncio.run(related(f"item-{last}", "ru", 5)) == ["ru-3", "ru-1", "item-0"]
+    assert asyncio.run(related(f"item-{last}", "de", 5)) == ["item-3", "item-0", f"item-{last - 1}"]
+    # A complete match in the recent batch must not scan the archive.
+    assert asyncio.run(related("item-5", "ru", 4)) == [
+        f"item-{last}",
+        f"item-{last - 1}",
+        f"item-{last - 2}",
+    ]

@@ -49,7 +49,7 @@ jobs:
         working-directory: downloads
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[1-9][0-9]*)?$ ]]
           cmp mdhaps-source-Linux/manifest.json mdhaps-source-Windows/manifest.json
           jq -e --arg sha "$GITHUB_SHA" --arg tag "$GITHUB_REF_NAME" \
             '.commit == $sha and ("v" + .version) == $tag' mdhaps-source-Linux/manifest.json
@@ -65,7 +65,9 @@ jobs:
           tag="$GITHUB_REF_NAME"
           name="mdhaps-${tag#v}"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq '.sha')" = "$GITHUB_SHA"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+          flags=()
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" "${flags[@]}" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "MDHAPS $tag" --generate-notes \
             "mdhaps-source-Linux/$name.tar.gz" "mdhaps-source-Linux/$name.zip" \
             mdhaps-source-Linux/manifest.json mdhaps-source-Linux/SHA256SUMS \

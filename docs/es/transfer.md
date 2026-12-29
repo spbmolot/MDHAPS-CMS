@@ -1,6 +1,8 @@
 # Importaciones y entorno de pruebas
 
-[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
+**`2.0.0-beta.1` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+
+[MDHAPS 2.0.0-beta.1](releases.md) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
 
 Haz una copia de seguridad y aplica las migraciones hasta la `031` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
 

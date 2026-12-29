@@ -163,7 +163,12 @@ async function connected(browser, cwd, starter, route, sitePort, apiUrl, api, to
   const snapshot = () =>
     Promise.all(['/themes', '/content-types', '/forms', '/i18n/locales'].map((path) => api(path)));
   const before = await snapshot();
-  for (const bad of [{ cms: '>=99.0.0' }, { capabilities: ['futureFeature'] }]) {
+  for (const bad of [
+    { cms: '>=99.0.0' },
+    { cms: '<2.0.0' },
+    { api: '^1.8.0' },
+    { capabilities: ['futureFeature'] },
+  ]) {
     writeFileSync(file, JSON.stringify({ ...theme, requires: { ...theme.requires, ...bad } }));
     const result = run('apply');
     assert.equal(result.status, 1);

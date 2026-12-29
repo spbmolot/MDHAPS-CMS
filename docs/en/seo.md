@@ -57,3 +57,11 @@ The Windows Server 2022 host had 36 logical CPUs and 63.8 GiB of RAM. The stack 
 | 64 | 280.32 | 239.98 | 248.72 | 1047.34 | 5532.20 | 444 | 13.149 |
 
 No errors occurred in 236,280 operations. We verified 97,233 changes and 1,081 submissions with no losses or duplicates. A single sequential client loaded HTML without browser assets. Selecting adjacent and related posts needs optimization. These measurements do not establish maximum capacity.
+
+## Review a site before launch
+
+In the 2.0 beta open `/launch` as an administrator on an isolated copy. Review the latest non-cancelled WordPress import per source and type, media and link issues, translations, form versions, deliveries, editorial review, theme and plugin compatibility, the queue and manual checks. Open a section, fix issues and check again. Manually test live redirects, submit each active form version and confirm receipt, verify client permissions and restore a backup.
+
+Only a super administrator can attest a manual check, record an owner-approved exception to a warning or revoke a decision. Keep proof separately and enter a record ID such as `QA-123`. Blockers must be fixed. Revisit decisions after changes. The audit trail records an operator’s statement and cannot independently establish consent.
+
+Download the client HTML report. It includes time, version, statuses and counts without internal links, lead details, logs or ticket IDs. Review the file before sharing it. Launch, publishing and domain changes are separate actions.

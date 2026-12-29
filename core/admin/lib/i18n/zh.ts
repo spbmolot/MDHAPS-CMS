@@ -22,6 +22,7 @@ export const zh: Dictionary = {
   },
   nav: {
     calendar: '发布日历',
+    launch: '上线检查',
     seoAudit: 'SEO 审核',
     dependencies: '依赖关系',
     transfer: '内容导入',

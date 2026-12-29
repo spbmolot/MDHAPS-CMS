@@ -1,5 +1,9 @@
 # @mdhaps/admin
 
+## 2.0.0-beta.1
+
+- Review launch checks, record owner decisions and export a client report.
+
 ## 1.9.0
 
 - Verify concurrent editorial work, publishing and recovery on isolated multilingual sites.

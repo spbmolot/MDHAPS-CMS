@@ -1,5 +1,11 @@
 # @mdhaps/theme-default
 
+## 1.2.1
+
+### Patch Changes
+
+- Declare support for the CMS and HTTP API 2.0 contract in the bundled theme, retaining support for 1.8 and 1.9. The SDK requirement remains 1.x.
+
 ## 1.2.0
 
 ### Minor Changes

@@ -57,3 +57,11 @@ Le serveur Windows Server 2022 disposait de 36 processeurs logiques et de 63,8 G
 | 64 | 280,32 | 239,98 | 248,72 | 1047,34 | 5532,20 | 444 | 13,149 |
 
 Aucune erreur sur 236 280 opérations. Les 97 233 modifications et les 1 081 demandes ont été vérifiées sans perte ni doublon. Un seul client a chargé le HTML en série sans les ressources du navigateur. La sélection des articles voisins et similaires reste à optimiser. Ces mesures ne déterminent pas la capacité maximale.
+
+## Contrôle avant la mise en ligne
+
+Dans la bêta 2.0, ouvrez `/launch` comme administrateur sur une copie isolée. Vérifiez le dernier import WordPress non annulé par source et type, les médias, liens, traductions, versions des formulaires, livraisons, validations, thème, extensions, file et contrôles manuels. Corrigez dans la rubrique indiquée puis relancez. Testez les redirections, envoyez chaque version active de formulaire, confirmez la réception, contrôlez les droits du client et restaurez une sauvegarde.
+
+Seul le superadministrateur peut confirmer un contrôle manuel, consigner une exception autorisée par le propriétaire pour un avertissement ou révoquer une décision. Conservez la preuve séparément et saisissez une référence comme `QA-123`. Corrigez les blocages. Réexaminez les décisions après modification. Le journal consigne la déclaration de l’opérateur sans vérifier le consentement de manière indépendante.
+
+Téléchargez le rapport HTML client. Il contient date, version, états et quantités sans liens internes, données de demandes, journaux ni références. Relisez-le avant transmission. Lancement, publication et changement de domaine se font séparément.

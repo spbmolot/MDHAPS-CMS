@@ -1,6 +1,8 @@
 # Imports and sandbox
 
-[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
+**`2.0.0-beta.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+
+[MDHAPS 2.0.0-beta.1](releases.md) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
 
 Back up the site and apply migrations through `031` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
 

@@ -57,3 +57,11 @@ A máquina Windows Server 2022 tinha 36 processadores lógicos e 63,8 GiB de RAM
 | 64 | 280,32 | 239,98 | 248,72 | 1047,34 | 5532,20 | 444 | 13,149 |
 
 Não houve erros em 236.280 operações. Foram conferidas 97.233 alterações e 1.081 solicitações sem perdas ou duplicatas. Um único cliente carregou HTML em sequência sem recursos do navegador. É preciso otimizar a seleção dos artigos vizinhos e relacionados. Os dados não definem a capacidade máxima.
+
+## Revisão antes do lançamento
+
+Na versão beta 2.0, abra `/launch` como administrador em uma cópia isolada. Verifique a última importação WordPress não cancelada por origem e tipo, mídia, links, traduções, versões de formulários, entregas, aprovações, tema, plugins, fila e verificações manuais. Corrija na seção indicada e repita o teste. Teste os redirecionamentos, envie cada versão ativa do formulário, confirme o recebimento, confira as permissões do cliente e restaure um backup.
+
+Somente um superadministrador pode confirmar uma verificação manual, registrar uma exceção a um aviso aprovada pelo proprietário ou revogar decisões. Guarde os comprovantes separadamente e informe uma referência como `QA-123`. Resolva os bloqueios. Revise as decisões após mudanças. O registro documenta a declaração do operador sem validar o consentimento de forma independente.
+
+Baixe o relatório HTML para o cliente. Ele contém data, versão, estados e quantidades sem links internos, dados das solicitações, registros ou referências. Confira o arquivo antes de enviá-lo. Lançamento, publicação e troca de domínio são ações distintas.

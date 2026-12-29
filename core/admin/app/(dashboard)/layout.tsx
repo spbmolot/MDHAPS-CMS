@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Network,
   SearchCheck,
+  ClipboardCheck,
   FileText,
   ClipboardList,
   Image as ImageIcon,
@@ -50,6 +51,7 @@ const MAIN_NAV: NavItem[] = [
   { href: '/forms', labelKey: 'nav.forms', icon: ClipboardList },
   { href: '/media', labelKey: 'nav.media', icon: ImageIcon },
   { href: '/analytics', labelKey: 'nav.analytics', icon: BarChart3 },
+  { href: '/launch', labelKey: 'nav.launch', icon: ClipboardCheck },
   { href: '/audit', labelKey: 'nav.seoAudit', icon: SearchCheck },
   { href: '/dependencies', labelKey: 'nav.dependencies', icon: Network },
 ];

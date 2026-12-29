@@ -397,6 +397,8 @@ def main():
         help="Use an isolated Redis protocol emulator on runners without Linux containers",
     )
     args = parser.parse_args()
+    if args.output.exists():
+        parser.error("The installation report already exists")
     sys.path.insert(0, str(ROOT / "deploy/installers"))
     from local_source import files, copy_files
     from recovery_baseline import export_previous

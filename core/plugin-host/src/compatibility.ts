@@ -20,6 +20,17 @@ function version(value: string) {
   return stable.exec(value)?.slice(1).map(Number);
 }
 
+// Map only the CMS and HTTP API previews implementing this release's
+// contract. Keep the SDK, Plugin API and manifest comparators stable-only.
+export function contractVersion(component: string, actual: string): string {
+  if (
+    (component === 'cms' || component === 'api') &&
+    /^2\.0\.0-(?:beta|rc)\.[1-9][0-9]{0,8}$/.test(actual)
+  )
+    return '2.0.0';
+  return actual;
+}
+
 export function satisfies(actual: string, requirement: unknown): boolean {
   const current = version(actual);
   if (
@@ -67,7 +78,7 @@ export function assertCompatible(manifest: Record<string, unknown>): void {
   if (!requires || typeof requires !== 'object' || Array.isArray(requires)) {
     throw new CompatibilityError('Expected an object in requires');
   }
-  if (mdhapsVersion !== undefined && !satisfies(cms, mdhapsVersion)) {
+  if (mdhapsVersion !== undefined && !satisfies(contractVersion('cms', cms), mdhapsVersion)) {
     throw new CompatibilityError('Incompatible mdhapsVersion');
   }
   for (const [key, value] of Object.entries(requires)) {
@@ -81,10 +92,10 @@ export function assertCompatible(manifest: Record<string, unknown>): void {
     switch (key) {
       case 'cms':
       case 'mdhaps':
-        actual = cms;
+        actual = contractVersion('cms', cms);
         break;
       case 'api':
-        actual = process.env.API_VERSION ?? cms;
+        actual = contractVersion('api', process.env.API_VERSION ?? cms);
         break;
       case 'pluginApi':
         actual = pluginApi;

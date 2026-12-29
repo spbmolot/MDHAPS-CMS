@@ -28,6 +28,7 @@ export const en = {
   },
   nav: {
     calendar: 'Calendar',
+    launch: 'Launch review',
     seoAudit: 'SEO audit',
     dependencies: 'Dependencies',
     transfer: 'Import',

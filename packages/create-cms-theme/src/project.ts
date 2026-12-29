@@ -176,8 +176,8 @@ async function populate(dir: string, config: Project) {
     license: config.license,
     version: '0.1.0',
     requires: {
-      cms: '>=1.8.0 <2.0.0',
-      api: '>=1.8.0 <2.0.0',
+      cms: '>=1.8.0 <2.1.0',
+      api: '>=1.8.0 <2.1.0',
       sdk: '>=1.0.0 <2.0.0',
       capabilities: ['content', 'i18n', 'forms', 'previewRoutes'],
     },

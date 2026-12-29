@@ -1,10 +1,10 @@
 {
   "name": "Бюро «Форма»",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Каталог услуг со страницами специалистов",
   "requires": {
-    "cms": ">=1.8.0 <2.0.0",
-    "api": ">=1.8.0 <2.0.0",
+    "cms": ">=1.8.0 <2.1.0",
+    "api": ">=1.8.0 <2.1.0",
     "sdk": ">=1.0.0 <2.0.0",
     "capabilities": ["content", "i18n", "pageBlocks", "forms", "previewRoutes", "menus"]
   },

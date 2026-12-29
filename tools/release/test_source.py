@@ -97,6 +97,20 @@ class ReleaseTests(unittest.TestCase):
                 tar.getmember("mdhaps-1.2.3/deploy/installers/install.sh").mode, 0o755
             )
 
+    def test_numbered_prereleases_only(self):
+        _, files = source.snapshot(self.repo)
+        for suffix in ("-beta.1", "-rc.12", "-beta", "-beta.0", "-rc.01", "+local", "-beta.1/other"):
+            version = "1.2.3" + suffix
+            inputs = files.copy()
+            for name in ("package.json", "core/api/pyproject.toml", "core/api/app/__init__.py"):
+                data, mode = files[name]
+                inputs[name] = (data.replace(b"1.2.3", version.encode()), mode)
+            if suffix in ("-beta.1", "-rc.12"):
+                self.assertEqual(source.validate_versions(inputs, "v" + version)[0], version)
+            else:
+                with self.assertRaises(ValueError):
+                    source.validate_versions(inputs, None)
+
     def test_versions(self):
         with self.assertRaisesRegex(ValueError, "Expected release tag"):
             source.release(self.repo, self.output, "v1.2.4", build=True)

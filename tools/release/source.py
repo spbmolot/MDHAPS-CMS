@@ -263,8 +263,8 @@ def validate_versions(files, tag):
         read("core/api/app/__init__.py"),
         re.M,
     )
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
-        raise ValueError("Expected a stable x.y.z release version")
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-(?:beta|rc)\.[1-9][0-9]*)?", version):
+        raise ValueError("Expected x.y.z, x.y.z-beta.N or x.y.z-rc.N")
     if project["version"] != version or not api or api[1] != version:
         raise ValueError("Root package and API versions must match")
     if tag is not None and tag != f"v{version}":

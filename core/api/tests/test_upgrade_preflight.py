@@ -27,7 +27,13 @@ from app.db.models import (
     Section,
     Webhook,
 )
-from scripts.upgrade_preflight import DiagnosticSettings, examine, main, read_only
+from scripts.upgrade_preflight import (
+    DiagnosticFailure,
+    DiagnosticSettings,
+    examine,
+    main,
+    read_only,
+)
 
 API = Path(__file__).resolve().parents[1]
 TARGET = {"cms": "2.0.0", "api": "2.0.0", "sdk": "1.0.0", "pluginApi": "1.2.0"}
@@ -87,6 +93,24 @@ async def test_snapshot_rejects_writes_and_does_not_initialize_defaults(site, tm
         assert await conn.scalar(select(func.count()).select_from(ContentType)) == 0
         assert await conn.scalar(text("SELECT COUNT(*) FROM alembic_version")) == 1
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == before
+
+
+async def test_forecast_preserves_build_id_and_rejects_1x_only_manifest(site, tmp_path):
+    cfg, _ = site
+    target = dict(TARGET, cms="2.0.0-beta.1", api="2.0.0-beta.1")
+    report = await examine(cfg, target)
+    assert report["status"] == "no_blockers_found"
+    assert report["target"]["cms"] == report["target"]["api"] == "2.0.0-beta.1"
+    write_json(
+        tmp_path / "themes/default/theme.json",
+        {"version": "1.0.0", "mdhapsVersion": "^1.8.0", "requires": {"api": "^1.8.0"}},
+    )
+    report = await examine(cfg, target)
+    assert "theme_incompatible" in codes(report)
+    assert set(report["themes"][0]["mismatches"]) == {"mdhapsVersion", "api"}
+    for name in ("sdk", "pluginApi"):
+        with pytest.raises(DiagnosticFailure, match="invalid_target_version"):
+            await examine(cfg, {**target, name: "2.0.0-beta.1"})
 
 
 async def test_forecast_manifests_and_missing_requirements(site, tmp_path):
@@ -313,18 +337,26 @@ async def test_legacy_schema_and_inactive_files_are_read_without_installation(
         assert await conn.scalar(select(func.count()).select_from(Plugin)) == 0
 
 
-def test_cli_old_revision_does_not_create_files_or_change_snapshot(tmp_path):
+@pytest.mark.parametrize("legacy_theme", [True, False])
+def test_cli_old_revision_does_not_create_files_or_change_snapshot(tmp_path, legacy_theme):
+    themes = API.parents[1] / "themes"
+    if legacy_theme:
+        themes = tmp_path / "themes"
+        write_json(
+            themes / "default/theme.json",
+            {"version": "1.2.0", "requires": {"cms": ">=1.8.0 <2.0.0", "api": ">=1.8.0 <2.0.0"}},
+        )
     path = tmp_path / "site data.db"
     with sqlite3.connect(path) as db:
         db.executescript(
             "CREATE TABLE alembic_version(version_num TEXT); INSERT INTO alembic_version VALUES ('028');"
         )
     db.close()
-    before = path.read_bytes()
+    before = {p: p.read_bytes() if p.is_file() else None for p in tmp_path.rglob("*")}
     env = {
         **os.environ,
         "DATABASE_URL": "sqlite+aiosqlite:///" + path.as_posix(),
-        "THEMES_DIR": str(API.parents[1] / "themes"),
+        "THEMES_DIR": str(themes),
         "CONFIG_DIR": str(tmp_path / "empty"),
     }
     env.pop("PLUGINS_DIR", None)
@@ -345,9 +377,8 @@ def test_cli_old_revision_does_not_create_files_or_change_snapshot(tmp_path):
     assert report["database"]["head"] == "031"
     assert report["target"] == TARGET
     assert "schema_upgrade_required" in codes(report)
-    assert "theme_incompatible" in codes(report)
-    assert path.read_bytes() == before
-    assert list(tmp_path.iterdir()) == [path]
+    assert ("theme_incompatible" in codes(report)) is legacy_theme
+    assert {p: p.read_bytes() if p.is_file() else None for p in tmp_path.rglob("*")} == before
 
 
 def test_invalid_parameters_missing_database_and_wal_fail_closed(tmp_path, monkeypatch, capsys):

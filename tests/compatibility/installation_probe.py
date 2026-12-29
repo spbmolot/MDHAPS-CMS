@@ -177,9 +177,22 @@ def machine_boot():
 
 
 def version_number(value):
-    match = re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[a-zA-Z0-9.-]+)?", value)
+    """Compare CMS release versions without equating prereleases to stable builds."""
+    match = re.fullmatch(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+        r"(?:-([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*))?",
+        value,
+    ) if isinstance(value, str) else None
     require(match, "Expected a semantic version")
-    return tuple(map(int, match.groups()))
+    suffix = match[4]
+    parts = suffix.split(".") if suffix else []
+    require(
+        all(not (p.isdigit() and len(p) > 1 and p.startswith("0")) for p in parts),
+        "Invalid prerelease number",
+    )
+    # SemVer orders numeric identifiers numerically, before text identifiers.
+    keys = tuple((0, int(p)) if p.isdigit() else (1, p) for p in parts)
+    return int(match[1]), int(match[2]), int(match[3]), suffix is None, keys
 
 
 def check_step(state, step, target, identity, version):

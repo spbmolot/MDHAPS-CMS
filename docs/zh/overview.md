@@ -1,5 +1,7 @@
 # MDHAPS 概览
 
+**`2.0.0-beta.1` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
 **Molotilo Digital Headless CMS** 集成了基于 FastAPI 的内容 API、基于 Next.js 的编辑工作区以及 Default 和 Studio 两个主题。您可以运营单个出版站点，也可以管理多个客户的独立安装。
@@ -8,11 +10,11 @@
 
 ## 本地运行
 
-使用 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 以及带 Compose 的 Docker 来运行 Redis。在 Windows 上，请在盘符大写的路径中打开 PowerShell。若已有源码包，请先解压并跳过前两条命令。
+使用 Node.js 24.24.0、pnpm 8.15.0、Python 3.12 以及带 Compose 的 Docker 来运行 Redis。在 Windows 上，请在盘符大写的路径中打开 PowerShell。 核对本地压缩包的校验和，解压到新目录。从它的上级目录开始，确认 `package.json` 中的版本为 `2.0.0-beta.1`。
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-2.0.0-beta.1
+node -p "require('./package.json').version"
 node install.js --check
 node install.js
 node start.js --check
@@ -50,9 +52,13 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## 升级到 MDHAPS 1.9.0
+## 升级到 MDHAPS 2.0.0-beta.1
 
-从 `1.3.1` 升级到 `1.9.0` 需要执行迁移 `031`。请同时更新 API、管理后台和当前主题。PostgreSQL 中的译文比较方式将发生变化，迁移不会改写现有页面。请参阅[译文检查指南](translations.md)。
+从 `1.3.1` 升级到 `2.0.0-beta.1` 需要执行迁移 `031`。请同时更新 API、管理后台和当前主题。PostgreSQL 中的译文比较方式将发生变化，迁移不会改写现有页面。请参阅[译文检查指南](translations.md)。
+
+从保存的 1.9.0 副本升级时，数据库修订号保持为 `031`。测试版附带的 Default 和 Studio 主题声明的 CMS 和 API 版本范围是 `>=1.8.0 <2.1.0`。兼容性检查采用 `2.0.0` 接口约定。请针对自有主题和插件再次执行[升级前检查](releases.md)。
+
+发布候选版前需要三个获得站点所有者授权的试点。在服务网站、出版网站和目录网站分别测试迁移、权限交接、接收咨询或发布内容、升级与恢复。发布稳定版前，每个项目都要观察 30 天，且没有未解决的严重错误、已确认的数据丢失或原因不明的遗漏。1.x 的支持期限尚未确定。
 
 更新已有站点前，请[备份站点并演练恢复](recovery.md)。[更新服务器](production.md)时，API、管理后台和当前主题应使用同一发行版。从 `1.0.1` 升级到 `1.2.0` 后，数据库修订号从 `027` 变为 `028`。新增的数据表记录了草稿与导入来源之间的对应关系。回退数据库结构会删除这些对应关系，但会保留草稿和已上传的文件。
 

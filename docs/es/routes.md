@@ -129,6 +129,8 @@ En desarrollo, abre `/docs` para revisar el cuerpo de las solicitudes, las respu
 | `DELETE` | `/api/i18n/locales/{code}` | `—` |
 | `PUT` | `/api/i18n/locales/{code}` | `—` |
 | `GET` | `/api/i18n/stats/translations` | `—` |
+| `GET` | `/api/launch` | `—` |
+| `POST` | `/api/launch/decisions` | `—` |
 | `GET` | `/api/leads` | `form_id, status, limit, offset` |
 | `DELETE` | `/api/leads/{lead_id}` | `version*` |
 | `GET` | `/api/leads/{lead_id}` | `—` |

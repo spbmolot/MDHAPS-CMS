@@ -23,9 +23,12 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+
+from installation_probe import version_number
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "deploy/installers"))
@@ -86,7 +89,7 @@ class Release:
 
     @property
     def numeric(self):
-        return tuple(map(int, self.version.split("-")[0].split(".")))
+        return version_number(self.version)[:3]
 
     def python(self, env, *args, **kw):
         return run(sys.executable, "-B", *args, env=env, cwd=self.root / "core/api", **kw)
@@ -95,9 +98,12 @@ class Release:
 def release(source, destination):
     """Execute a clean snapshot, without picking up any developer .env or databases."""
     commit = None
+    source_ref = source
     if isinstance(source, str):
         exported = destination.with_name(destination.name + "-export")
-        commit = export_previous(exported, source)
+        # Resolve version tags explicitly, even if a branch has the same name.
+        ref = "refs/tags/" + source if source != BASELINE and re.fullmatch(r"v1\.[0-9]+\.[0-9]+", source) else source
+        commit = export_previous(exported, ref)
         source = exported
     tree = files(source.resolve(strict=True))
     selected = {
@@ -111,13 +117,9 @@ def release(source, destination):
     }
     copy_files(selected, destination)
     version = json.loads((destination / "package.json").read_text(encoding="utf8"))["version"]
-    require(
-        re.fullmatch(
-            r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?",
-            version,
-        ),
-        "Invalid release version",
-    )
+    version_number(version)
+    if isinstance(source_ref, str) and re.fullmatch(r"v1\.[0-9]+\.[0-9]+", source_ref):
+        require("v" + version == source_ref, "Release tag and version disagree")
     module = ast.parse((destination / "core/api/app/__init__.py").read_text(encoding="utf-8-sig"))
     versions = [
         statement.value.value
@@ -134,9 +136,25 @@ def release(source, destination):
     return Release(destination, version, digest.hexdigest(), commit)
 
 
+def published_source(current, tags):
+    """Select the newest previous stable 1.x tag, never counting a preview as a release."""
+    releases = {
+        version_number(tag[1:]): tag
+        for tag in tags
+        if re.fullmatch(r"v1\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", tag)
+    }
+    baseline = version_number(BASELINE[1:])
+    previous = [v for v in releases if baseline <= v < version_number(current)]
+    require(baseline in releases and previous, "Fetch the trusted v1.3.1 tag and all 1.x releases")
+    return releases[max(previous)]
+
+
 def paths(old, via, last, candidate, direct=False):
     require(old.version == "1.3.1", "Wrong baseline version")
-    require(last.numeric[0] == 1, "Latest 1.x must be a 1.x release")
+    require(
+        all(r.numeric[0] == 1 and "-" not in r.version for r in [*via, last]),
+        "Previous 1.x snapshots must be stable 1.x releases",
+    )
     require(candidate.numeric[0] in (1, 2), "Expected a 1.x rehearsal or 2.x candidate")
     if last.version == old.version:
         require(last.sha256 == old.sha256 and not via, "Only the identical baseline can be reused")
@@ -248,14 +266,19 @@ def database(work, pg):
 
 
 def preflight(candidate, env):
-    target = ".".join(str(n) for n in candidate.numeric)
+    target = candidate.version
     raw = candidate.python(env, "-m", "scripts.upgrade_preflight", "--target", target, allowed=(0, 2))
     result = json.loads(raw)
     require(
-        result.get("format") == 1 and result.get("target", {}).get("cms") == target,
+        result.get("format") == 1
+        and result.get("tool_version") == candidate.version
+        and result.get("target", {}).get("cms") == target
+        and result["target"].get("api") == target
+        and result.get("database", {}).get("read_only") is True,
         "Preflight target or format mismatch",
     )
     return {
+        "target": target,
         "status": result["status"],
         "revision": result["database"]["revision"],
         "blockers": sorted({item["code"] for item in result["blockers"]}),
@@ -264,8 +287,8 @@ def preflight(candidate, env):
     }
 
 
-def probe(code, env, action, count=0, media=None):
-    args = json.dumps({"action": action, "count": count, "media": media})
+def probe(code, env, action, count=0, media=None, *, excluded=0):
+    args = json.dumps({"action": action, "count": count, "media": media, "excluded": excluded})
     source = PROBE.read_text(encoding="utf8")
     raw = code.python(env, "-c", source, stdin=args)
     record = json.loads(raw.split("UPGRADE_PROBE=")[-1])
@@ -422,7 +445,7 @@ def exercise(work, engine, pg, route, redis):
         previous["REDIS_URL"] = redis + "/15"
     previous["THEMES_DIR"] = str(base.root / "themes")
     archive(candidate, base, previous, "restore", *checks, "--yes", "--no-safety-backup")
-    restored = probe(base, previous, "rollback", 0, original["media"])
+    restored = probe(base, previous, "rollback", 0, original["media"], excluded=len(route) - 1)
     unchanged(original["after"], restored["after"])
     unchanged(before_files, inventory(previous))
     require(restored["revision"] == original["revision"], "Restored schema mismatch")
@@ -447,6 +470,7 @@ def main():
     last = parser.add_mutually_exclusive_group(required=True)
     last.add_argument("--latest-1x", type=Path, help="Trusted source tree of the last 1.x release")
     last.add_argument("--latest-ref", help="Trusted 1.x release tag or commit")
+    last.add_argument("--latest-published", action="store_true", help="Select the latest stable local 1.x tag")
     parser.add_argument(
         "--via",
         type=Path,
@@ -456,6 +480,11 @@ def main():
     )
     parser.add_argument("--candidate", type=Path, default=ROOT)
     parser.add_argument("--engine", choices=("sqlite", "postgresql", "both"), default="both")
+    parser.add_argument(
+        "--parallel",
+        action="store_true",
+        help="Run the two isolated engines concurrently (affects duration comparisons)",
+    )
     parser.add_argument("--direct", action="store_true", help="Also test 1.3.1 directly to candidate")
     parser.add_argument(
         "--redis-docker",
@@ -475,6 +504,10 @@ def main():
         parser.error("Both engines are required")
     with tempfile.TemporaryDirectory(prefix="mdhaps-upgrade-") as temp:
         work = Path(temp).resolve()
+        if args.latest_published:
+            current = json.loads((args.candidate / "package.json").read_text(encoding="utf8"))["version"]
+            tags = run("git", "tag", "--list", "v1.*", env=os.environ, cwd=ROOT).splitlines()
+            args.latest_ref = published_source(current, tags)
         baseline = release(BASELINE, work / "baseline")
         latest = (
             baseline
@@ -486,8 +519,10 @@ def main():
             parser.error("A separate last 1.x release is required for 2.x acceptance")
         if args.require_2 and candidate.numeric[0] != 2:
             parser.error("Supply actual 2.x candidate sources")
+        if args.require_2 and latest.numeric < (1, 9, 0):
+            parser.error("The 2.x drill needs the last stable 1.x source tree (at least 1.9.0)")
         via = [release(p, work / f"via-{i}") for i, p in enumerate(args.via)]
-        routes = paths(baseline, via, latest, candidate, args.direct)
+        routes = paths(baseline, via, latest, candidate, args.direct or args.require_2)
         require(len(routes[0]) <= 16, "Too many intermediate versions")
         engines = ["sqlite", "postgresql"] if args.engine == "both" else [args.engine]
         report = {
@@ -496,6 +531,15 @@ def main():
             "latest_1x": latest.version,
             "distinct_last_1x": latest.version != baseline.version,
             "two_ready": False,
+            "coverage": {
+                "release_baseline": BASELINE,
+                "latest_1x_origin": "git" if latest.commit else "local source snapshot",
+                "candidate_origin": "local source snapshot",
+                "engines": engines,
+                "parallel_engines": args.parallel and len(engines) > 1,
+                "routes_per_engine": len(routes),
+                "two_tested": candidate.numeric[0] == 2,
+            },
             "runs": [],
             "sources": [
                 {
@@ -507,16 +551,39 @@ def main():
             ],
             "redis": "isolated" if args.redis_docker else "off",
         }
-        for engine in engines:
-            with database_cluster(engine, work) as pg:
-                for i, route in enumerate(routes):
-                    folder = work / f"{engine}-{i}"
-                    folder.mkdir()
-                    with redis_server(args.redis_docker) as redis:
-                        report["runs"].append(exercise(folder, engine, pg, route, redis))
-        clean = all(r["preflight_after"]["status"] == "no_blockers_found" for r in report["runs"])
+
+        def rehearse(engine, pg):
+            runs = []
+            for i, route in enumerate(routes):
+                folder = work / f"{engine}-{i}"
+                folder.mkdir()
+                with redis_server(args.redis_docker) as redis:
+                    runs.append(exercise(folder, engine, pg, route, redis))
+            return runs
+
+        if report["coverage"]["parallel_engines"]:
+            # Prepare the cluster and its Windows ACL before either worker starts.
+            # The only shared input is the read-only release source tree.
+            with ExitStack() as stack:
+                databases = [stack.enter_context(database_cluster(e, work)) for e in engines]
+                pool = stack.enter_context(ThreadPoolExecutor(max_workers=len(engines)))
+                for completed in pool.map(rehearse, engines, databases):
+                    report["runs"].extend(completed)
+        else:
+            for engine in engines:
+                with database_cluster(engine, work) as pg:
+                    report["runs"].extend(rehearse(engine, pg))
+        clean = all(
+            result["status"] == "no_blockers_found" and not result["blockers"] and not result["unknowns"]
+            for result in (r["preflight_after"] for r in report["runs"])
+        )
         report["two_ready"] = (
-            clean and candidate.numeric[0] == 2 and args.engine == "both" and report["distinct_last_1x"]
+            clean
+            and candidate.numeric[0] == 2
+            and latest.numeric >= (1, 9, 0)
+            and args.engine == "both"
+            and len(routes) == 3
+            and len(report["runs"]) == 6
         )
         output = json.dumps(report, sort_keys=True, indent=2)
         if args.report:
@@ -524,6 +591,8 @@ def main():
                 fp.write(output + "\n")
         print(output)
         require(clean, "Post-upgrade preflight has blockers or unknowns")
+        if args.require_2:
+            require(report["two_ready"], "The 2.x transition matrix is incomplete")
 
 
 if __name__ == "__main__":

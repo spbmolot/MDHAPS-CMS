@@ -1,3 +1,3 @@
 """MDHAPS API - FastAPI Backend"""
 
-__version__ = "1.9.0"
+__version__ = "2.0.0-beta.1"
