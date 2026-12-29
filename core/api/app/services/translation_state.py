@@ -474,6 +474,13 @@ def _sqlite_helpers(connection: Connection) -> None:
         if "minimum_weeks" in names and before.get("minimum_weeks") != after.get("minimum_weeks"):
             if next(repeated_weeks(before, after, json.loads(translated), names), None):
                 return False
+        if (
+            "title" not in names
+            and isinstance(before.get("title"), str)
+            and isinstance(after.get("title"), str)
+            and before["title"] != after["title"]
+        ):
+            return False
         return same_translation_fields(before, after, names)
 
     # create_function belongs to the SQLite driver proxied by SQLAlchemy.
@@ -524,8 +531,20 @@ async def translation_cells(session: AsyncSession) -> Select[Any]:
                 column = case(cases, value=Content.content_type_id, else_=column)
             return column
 
+        # A changed plain title cannot be equivalent after stripping block
+        # layout or IDs. Avoid walking both JSON trees for every language.
+        # Compare JSONB strings directly (no collation/number coercion).
+        title_a, title_b = ContentVersion.fields["title"], Content.fields["title"]
+        inherited = [kind for kind, names in shared.items() if "title" in names]
+        title_changed = and_(
+            Content.content_type_id.not_in(inherited) if inherited else True,
+            func.jsonb_typeof(title_a) == "string",
+            func.jsonb_typeof(title_b) == "string",
+            title_a != title_b,
+        )
         equal = case(
             (ContentVersion.fields == Content.fields, True),
+            (title_changed, False),
             else_=func.mdhaps_same_translation(project(ContentVersion.fields), project(Content.fields)),
         )
         kinds = [kind for kind, names in shared.items() if "minimum_weeks" in names]

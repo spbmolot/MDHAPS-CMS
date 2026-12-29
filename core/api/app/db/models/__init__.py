@@ -19,6 +19,7 @@ from app.db.models.translation import ContentTranslation, Locale
 from app.db.models.webhook import Webhook, WebhookDelivery
 from app.db.models.weekly_report import WeeklyReport
 from app.db.models.wp_jobs import WordPressBatch, WordPressJob, WordPressRecord
+from app.db.tag_index import tag_index
 
 __all__ = [
     "WordPressBatch",
@@ -26,6 +27,7 @@ __all__ = [
     "WordPressRecord",
     "APIKey",
     "CatalogChange",
+    "tag_index",
     "Form",
     "FormChallenge",
     "FormRate",

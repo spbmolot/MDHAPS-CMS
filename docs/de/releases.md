@@ -1,23 +1,25 @@
 # Quellcode und Handbuch veröffentlichen
 
-**`2.0.0-beta.2` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-beta.3` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 ## Änderungen dieser Beta
 
-In `2.0.0-beta.2` bleibt die Datenbank auf Revision `031`. Aktualisieren Sie API, Hintergrundprozesse und Verwaltung gemeinsam. Prüfen Sie anschließend [Sicherung](recovery.md), [Redaktionsliste](content.md), [Übersetzungen](translations.md) und [Startbereitschaft](seo.md).
+Der Wechsel von `2.0.0-beta.2` auf `2.0.0-beta.3` erfordert die Migration `031` → `032`. Aktualisieren Sie API, Hintergrundprozesse und Verwaltung gemeinsam. Prüfen Sie anschließend [Sicherung](recovery.md), [Redaktionsliste](content.md), [Übersetzungen](translations.md) und [Startbereitschaft](seo.md).
+
+Die Migration `032` erstellt einen Schlagwortindex für vorhandene Beiträge und veröffentlichte Übersetzungen. Damit filtert die Website nach Schlagwörtern und findet ähnliche Artikel. Änderungen an Schlagwörtern aktualisieren den Index in derselben Transaktion. Messen Sie die Dauer der Migration `032` an einer Kopie der Website. Halten Sie während des Updates die Schreibzugriffe an und reservieren Sie Speicherplatz für die Sicherung und den Schlagwortindex.
 
 ## Downloads auswählen
 
-Die folgenden Dateien stammen aus einem gemeinsamen lokalen Build von `2.0.0-beta.2`. Veröffentlichte Versionen finden Sie auf der [MDHAPS-Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Die folgenden Dateien stammen aus einem gemeinsamen lokalen Build von `2.0.0-beta.3`. Veröffentlichte Versionen finden Sie auf der [MDHAPS-Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases).
 
 | Datei                          | Zweck                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------ |
-| `mdhaps-2.0.0-beta.2.tar.gz`          | Linux-Quellpaket mit Installern und Konfigurationsbeispielen                   |
-| `mdhaps-2.0.0-beta.2.zip`             | Dieselben Dateien im ZIP-Format für Windows                                    |
+| `mdhaps-2.0.0-beta.3.tar.gz`          | Linux-Quellpaket mit Installern und Konfigurationsbeispielen                   |
+| `mdhaps-2.0.0-beta.3.zip`             | Dieselben Dateien im ZIP-Format für Windows                                    |
 | `manifest.json`                | Git-Revision, Werkzeugversionen, Pfade, Größen, Rechte und SHA-256 jeder Datei |
 | `SHA256SUMS`                   | Prüfsummen für beide Quellarchive und das Manifest                             |
-| `mdhaps-2.0.0-beta.2-docs.zip`        | Offline-Handbuch in zehn Sprachen                                              |
-| `mdhaps-2.0.0-beta.2-docs.zip.sha256` | Prüfsumme des Handbuchs                                                        |
+| `mdhaps-2.0.0-beta.3-docs.zip`        | Offline-Handbuch in zehn Sprachen                                              |
+| `mdhaps-2.0.0-beta.3-docs.zip.sha256` | Prüfsumme des Handbuchs                                                        |
 
 Nutzen Sie die projektspezifischen Dateien. Die automatisch von GitHub erzeugten Quellarchive können abweichende Inhalte und Prüfsummen haben. Die Installation lädt Abhängigkeiten über das Netz. Entpacken Sie zum Offline-Lesen das komplette Handbucharchiv und öffnen Sie `index.html` im entstandenen Ordner.
 
@@ -28,14 +30,14 @@ Laden Sie das Plattformarchiv und `SHA256SUMS` in denselben Ordner. Prüfen Sie 
 Führen Sie unter Linux diese Befehle im Downloadordner aus. Für die gemeinsame Prüfung aller drei Dateien laden Sie beide Archive und das Manifest herunter und führen `sha256sum --check SHA256SUMS` aus.
 
 ```bash
-grep -F '  mdhaps-2.0.0-beta.2.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-2.0.0-beta.2.tar.gz
+grep -F '  mdhaps-2.0.0-beta.3.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-2.0.0-beta.3.tar.gz
 ```
 
 Verwenden Sie unter Windows PowerShell. Wählen Sie einen unbenutzten Entpackpfad.
 
 ```powershell
-$archive = "mdhaps-2.0.0-beta.2.zip"
+$archive = "mdhaps-2.0.0-beta.3.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -44,7 +46,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-Öffnen Sie nach der Prüfung `mdhaps-2.0.0-beta.2` und folgen Sie der [Installationsanleitung](installation.md). Bewahren Sie Manifest und Archiv auf, damit Sie bei einem Rollback genau diese Programmversion wiederherstellen können.
+Öffnen Sie nach der Prüfung `mdhaps-2.0.0-beta.3` und folgen Sie der [Installationsanleitung](installation.md). Bewahren Sie Manifest und Archiv auf, damit Sie bei einem Rollback genau diese Programmversion wiederherstellen können.
 
 ## Lokale Builds für Projektbetreuer
 
@@ -76,8 +78,8 @@ python tools/release/manual.py
 Quellpakete liegen in `dist/release`, das Offline-Handbuch in `dist/manual`. Verwenden Sie für neue Builds leere Ausgabeordner. Das Zielverzeichnis der Quellpakete ist wählbar. Das Beispiel prüft auch die Übereinstimmung von angefordertem Tag und Versionsnummer.
 
 ```sh
-python tools/release/source.py build --tag v2.0.0-beta.2 --output dist/candidate
-python tools/release/source.py verify --tag v2.0.0-beta.2 --output dist/candidate
+python tools/release/source.py build --tag v2.0.0-beta.3 --output dist/candidate
+python tools/release/source.py verify --tag v2.0.0-beta.3 --output dist/candidate
 ```
 
 Das Werkzeug vergleicht Pfade, Dateitypen, Modi und Inhalte beider Archive mit Git. Es lehnt Verknüpfungen, Namenskollisionen bei unterschiedlicher Großschreibung, lokale Umgebungsdateien und gängige Laufzeitdaten in Quellverzeichnissen ab. Prüfen Sie Änderungen vor dem Push von Hand. Ein Pfadfilter erkennt keine im Quellcode eingebetteten Geheimnisse. Prüfen Sie auch [Lizenzierung und Urhebernachweise](licensing.md).
@@ -86,10 +88,10 @@ Das Werkzeug vergleicht Pfade, Dateitypen, Modi und Inhalte beider Archive mit G
 
 Für einen Release-Kandidaten sind drei Pilotprojekte mit Zustimmung der Eigentümer erforderlich. Testen Sie bei einer Dienstleistungswebsite, einem Magazin und einem Katalog die Migration, die Zugangsübergabe, eine Anfrage oder Veröffentlichung, das Update und die Wiederherstellung. Eine stabile Version erfordert pro Projekt 30 Tage Beobachtung ohne offene kritische Fehler, Verlust bestätigter Daten oder ungeklärte Lücken. Die Supportdauer für 1.x steht noch nicht fest.
 
-1. Die [CI](../../.github/workflows/ci.yml) prüft das Update mit SQLite, die [Rollback-Prüfung](../../.github/workflows/profile.yml) mit PostgreSQL und Zugriff auf die Website über nginx. Beide Tests starten mit dem Code von `v1.0.0`, aktualisieren das Schema von `026` auf `031` und prüfen, ob sich die vorherige Version samt Daten wiederherstellen lässt. Um den SQLite-Test lokal zu wiederholen, führen Sie `python deploy/installers/recovery_drill.py --require-node-build` in einem Git-Klon mit dem Release-Tag aus.
+1. Die [CI](../../.github/workflows/ci.yml) prüft das Update mit SQLite, die [Rollback-Prüfung](../../.github/workflows/profile.yml) mit PostgreSQL und Zugriff auf die Website über nginx. Beide Tests starten mit dem Code von `v1.0.0`, aktualisieren das Schema von `026` auf `032` und prüfen, ob sich die vorherige Version samt Daten wiederherstellen lässt. Um den SQLite-Test lokal zu wiederholen, führen Sie `python deploy/installers/recovery_drill.py --require-node-build` in einem Git-Klon mit dem Release-Tag aus.
 2. Testen Sie Kandidaten durch manuellen Start von [Source distribution](../../.github/workflows/distribution.yml) in Actions. Linux und Windows bauen und prüfen beide Archive, entpacken das native Format, prüfen Installationsvoraussetzungen und installieren Abhängigkeiten gemäß Lockfile.
 3. Suchen Sie in den CI-Ergebnissen `mdhaps-source-Linux`, `mdhaps-source-Windows` und `mdhaps-offline-manual`. Artefakte bleiben 14 Tage erhalten. Ein manueller Lauf endet ohne Release-Erstellung.
-4. Erst nach der Release-Entscheidung übertragen Sie für den geprüften Commit ein neues Tag wie `v2.0.0-beta.2`. Schützen Sie `v*`-Tags durch Repository-Regeln. Die Tag-Erstellung startet CI sowie Upgrade- und Rollback-Test erneut. Bei Erfolg prüft ein separater Job mit `contents: write` die Manifeste, Prüfsummen und den markierten Commit. Er hängt Dateien aus einem Quellbuild und dem separaten Handbuchbuild an einen [unveröffentlichten Entwurf](https://cli.github.com/manual/gh_release_create).
+4. Erst nach der Release-Entscheidung übertragen Sie für den geprüften Commit ein neues Tag wie `v2.0.0-beta.3`. Schützen Sie `v*`-Tags durch Repository-Regeln. Die Tag-Erstellung startet CI sowie Upgrade- und Rollback-Test erneut. Bei Erfolg prüft ein separater Job mit `contents: write` die Manifeste, Prüfsummen und den markierten Commit. Er hängt Dateien aus einem Quellbuild und dem separaten Handbuchbuild an einen [unveröffentlichten Entwurf](https://cli.github.com/manual/gh_release_create).
 5. Öffnen Sie den Entwurf, prüfen Sie die Anhänge und ergänzen Sie Migrations- und Rollback-Anleitungen in den Release-Hinweisen. Prüfen Sie bei unterbrochenem Upload zuerst vorhandene Teilentwürfe. Ein Projektbetreuer veröffentlicht das Release. [Veröffentlichung von npm-Paketen](../../.github/workflows/release.yml) und [Serverupdates](../../.github/workflows/deploy.yml) sind separate Vorgänge.
 
 Beide Prüfungen umfassen `1.2.0` → `1.3.0` ohne Schemaänderung und die Aktualisierung von `1.3.0` und `1.3.1` auf die aktuelle Version. Der folgende Befehl prüft den letzten Wechsel samt Wiederherstellung. Vergleichen Sie Einträge, Dateien und Importzuordnungen.
@@ -103,11 +105,11 @@ python deploy/installers/recovery_drill.py --from-ref v1.3.1 --require-node-buil
 Setzen Sie in `core/api` des Release-Kandidaten `DATABASE_URL` für eine Testkopie sowie `CONFIG_DIR` und `THEMES_DIR`. Verweisen Sie mit `PLUGINS_DIR` auf eine Kopie der Dateien aktiver Plugins. Die SQLite-Datenbank muss offline sein. Journal und WAL müssen leer sein oder fehlen. PostgreSQL nutzt eine einzige schreibgeschützte Transaktion. Beide Befehle geben JSON aus und rufen keine externen Dienste auf.
 
 ```sh
-python -B -m scripts.upgrade_preflight --target 2.0.0-beta.2
+python -B -m scripts.upgrade_preflight --target 2.0.0-beta.3
 python -B -m scripts.upgrade_preflight --target 2.0.0
 ```
 
-Der erste Befehl prüft die Anforderungen für 2.0.0-beta.2. Der zweite erstellt anhand bekannter Schemas, Seitenblöcke, Themes, Plugins, Integrationen und Warteschlangen eine Prognose für 2.0.0. Die API-Version entspricht standardmäßig der Zielversion. Andere Versionen geben Sie mit `--target-api`, `--target-sdk` und `--target-plugin-api` an. In der Testinstallation 1.9.0 akzeptiert das aktive Theme Default die Version 1.9 und meldet wegen der Grenze `<2.0.0` für 2.0 den Fehler `theme_incompatible`. Verwenden Sie eine geprüfte Theme-Version. Eine geänderte Grenze allein belegt keine Kompatibilität.
+Der erste Befehl prüft die Anforderungen für 2.0.0-beta.3. Der zweite erstellt anhand bekannter Schemas, Seitenblöcke, Themes, Plugins, Integrationen und Warteschlangen eine Prognose für 2.0.0. Die API-Version entspricht standardmäßig der Zielversion. Andere Versionen geben Sie mit `--target-api`, `--target-sdk` und `--target-plugin-api` an. In der Testinstallation 1.9.0 akzeptiert das aktive Theme Default die Version 1.9 und meldet wegen der Grenze `<2.0.0` für 2.0 den Fehler `theme_incompatible`. Verwenden Sie eine geprüfte Theme-Version. Eine geänderte Grenze allein belegt keine Kompatibilität.
 
 Der Rückgabewert 0 bedeutet keine bekannten Hindernisse, 1 einen Prüffehler und 2 Hindernisse oder fehlende Nachweise. Beheben Sie die Probleme unter `blockers`, beschaffen Sie Nachweise für `unknowns` und prüfen Sie `warnings` und `not_checked`. Dokumentieren Sie genehmigte Ausnahmen gesondert mit Begründung, Zuständigkeit und Termin für die erneute Bewertung. Das negative Prüfergebnis bleibt bestehen. Prüfen Sie nach den Korrekturen erneut.
 
@@ -119,7 +121,7 @@ Bereiten Sie im Stammverzeichnis eines vertrauenswürdigen Klons mit dem Tag `v1
 python tests/compatibility/upgrade_path.py --latest-1x ../mdhaps-1.9.0 --candidate . --direct --require-2 --engine both --redis-docker --report upgrade-matrix.json
 ```
 
-Prüfen Sie mit SQLite und PostgreSQL je drei Wege einschließlich Wiederherstellung aus der Sicherung. Das Update von 1.3.1 auf 2.0.0-beta.2 erfolgt direkt oder über den gespeicherten Stand 1.9.0. Der dritte Weg beginnt bei 1.9.0. Wiederholen Sie `--via` für weitere Zwischenversionen vor der letzten 1.x in aufsteigender Reihenfolge.
+Prüfen Sie mit SQLite und PostgreSQL je drei Wege einschließlich Wiederherstellung aus der Sicherung. Das Update von 1.3.1 auf 2.0.0-beta.3 erfolgt direkt oder über den gespeicherten Stand 1.9.0. Der dritte Weg beginnt bei 1.9.0. Wiederholen Sie `--via` für weitere Zwischenversionen vor der letzten 1.x in aufsteigender Reihenfolge.
 
 Jeder Schritt prüft Datenbankrevision, Beitrag, Übersetzung, Blöcke, Mediendatei, Formular und Anfragen. Hinzu kommen eine neue Veröffentlichung und eine neue Anfrage. Für die [Wiederherstellung](recovery.md) wird das ursprüngliche Archiv mit dem alten Code in eine separate leere Datenbank eingespielt. Die gesicherten Daten müssen erhalten bleiben und spätere Testeinträge verschwinden. Stoppen Sie im Produktivbetrieb vorab die Schreibzugriffe oder vereinbaren Sie die Übernahme späterer Änderungen.
 
@@ -152,10 +154,10 @@ Starten Sie das Betriebssystem manuell neu, setzen Sie die Variablen erneut und 
 python tests/compatibility/installation_probe.py rebooted --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
 ```
 
-Erstellen und prüfen Sie eine Sicherung, aktualisieren Sie die Website auf 2.0.0-beta.2 und prüfen Sie alte und neue Daten.
+Erstellen und prüfen Sie eine Sicherung, aktualisieren Sie die Website auf 2.0.0-beta.3 und prüfen Sie alte und neue Daten.
 
 ```sh
-python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.2 --receipt ../machine.json --disposable-site
+python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.3 --receipt ../machine.json --disposable-site
 ```
 
 Stellen Sie den Code von 1.3.1 und die gesicherten Daten wieder her. Behalten Sie die Nachweisdatei.

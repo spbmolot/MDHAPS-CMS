@@ -7,6 +7,7 @@ import json
 import multiprocessing
 import os
 import secrets
+import shutil
 import sys
 import tempfile
 import time
@@ -18,6 +19,7 @@ import httpx
 
 from wordpress_baseline import snapshot
 from wordpress_lab import API, SITE, source
+from wordpress_snapshot import LocalFixture, Snapshot, capture
 
 BASE = "/api/transfer/wordpress/jobs"
 EMAIL = "lab@mdhaps.test"
@@ -28,10 +30,35 @@ def check(value, message):
         raise RuntimeError(message)
 
 
+def verify_ledger(batches, posts, pages):
+    """Check the cursor and outcome totals of every committed page across all three passes."""
+    expected = iter(batches)
+    number = 0
+    for phase in ("inventory", "apply", "recheck"):
+        for collection, total in (("posts", posts), ("pages", pages)):
+            previous = 0
+            for page, start in enumerate(range(0, total, 50), start=1):
+                number += 1
+                row = next(expected, None)
+                check(
+                    row
+                    and row["number"] == number
+                    and row["phase"] == phase
+                    and row["collection"] == collection
+                    and row["page"] == page
+                    and previous < row["first_id"] <= row["last_id"]
+                    and sum(row["counts"].values()) == min(50, total - start),
+                    f"Broken checkpoint {number} in {phase}/{collection}",
+                )
+                previous = row["last_id"]
+    check(next(expected, None) is None, "Duplicate batch")
+
+
 class Transfer:
     """Drive the HTTP API; run one real worker batch at a time for precise failure injection."""
 
     def __init__(self, client, fixture, metrics):
+        self.snapshot = Snapshot(metrics) if metrics["source"] == "local_snapshot" else None
         self.client = client
         self.fixture = fixture
         self.metrics = metrics
@@ -64,6 +91,8 @@ class Transfer:
         return await self.post(self.prefix + "/" + name, confirm=True, **args)
 
     async def phase(self, name):
+        if self.snapshot:
+            return await self.snapshot.phase(self.job, name)
         state = await self.status()
         if not state["proof_valid"]:
             return await self.action(name, stage_id=await self.stage())
@@ -77,19 +106,32 @@ class Transfer:
 
         if self.cache is None:
             self.cache = wp_jobs.RunCache()
+        if self.snapshot:
+            return await self.snapshot.batch(job, self.cache)
         return await wp_jobs.process_batch(self.job, job["generation"], self.cache)
 
-    async def start(self):
-        state = await self.post(
-            BASE,
-            stage_id=await self.stage(),
-            wp_type="both",
-            media=True,
-            batch_size=50,
-            confirm=True,
+    async def start(self, owner):
+        state = (
+            await self.snapshot.create(owner)
+            if self.snapshot
+            else await self.post(
+                BASE,
+                stage_id=await self.stage(),
+                wp_type="both",
+                media=True,
+                batch_size=50,
+                confirm=True,
+            )
         )
         self.job = self.metrics["job"] = state["id"]
         self.prefix = BASE + "/" + self.job
+        if self.snapshot:
+            check(await self.batch(state), "Missing second snapshot batch")
+            paused = await self.action("pause")
+            self.metrics["checkpoint"] = paused["processed"]
+            check(paused["status"] == "paused" and paused["processed"] == 50, "No checkpoint")
+            print("Restarting the local transfer after 50 records.", flush=True)
+            return
         # Lose a response after proof and robots, not at the ownership endpoint.
         check(await self.batch(state), "No next page after the first 50 posts")
         checkpoint = await self.status()
@@ -110,6 +152,8 @@ class Transfer:
         checkpoint = self.metrics["checkpoint"]
         saved = await self.status()
         check(saved["processed"] == checkpoint, "Server restart lost progress")
+        if self.snapshot:
+            return await self.phase("resume")
         # After resuming, a revoked marker must block even a single new REST page.
         self.fixture.revoke()
         calls = self.fixture.requests
@@ -169,6 +213,7 @@ class Transfer:
                 f"{phase}: {state['status']} {state['error']} after {state['processed']}"
             )
         self.metrics[phase + "_seconds"] = round(time.monotonic() - start, 3)
+        self.metrics[phase + "_outcomes"] = state["counts"]
         print(f"{phase}: {state['processed']} records, {state['counts']}", flush=True)
         return state
 
@@ -209,7 +254,10 @@ class Transfer:
         fields = (await self.request("GET", path)).json()["fields"]
         fields["title"] = "Editor correction"
         await self.request("PUT", path, json={"fields": fields})
-        self.fixture.edit()
+        if self.snapshot:
+            self.metrics["edited_source"] = True
+        else:
+            self.fixture.edit()
 
     async def report(self):
         path = "/api/content/post/post-00001"
@@ -278,9 +326,16 @@ class Transfer:
             not summary["published_by_import"] and not summary["domain_switched"],
             "A migration must leave the domain and publication unchanged",
         )
-        n = sum((self.metrics[kind] + 49) // 50 for kind in ("posts", "pages"))
-        check(len(summary["batches"]) == 3 * n, "Duplicate or lost batch")
+        verify_ledger(summary["batches"], self.metrics["posts"], self.metrics["pages"])
+        check(
+            summary["by_kind"]["post"] == {"unchanged": self.metrics["posts"] - 1, "conflict": 1}
+            and summary["by_kind"]["page"] == {"unchanged": self.metrics["pages"]},
+            "Unexpected edits, missing records or duplicate imports",
+        )
         self.metrics.update(
+            batches=len(summary["batches"]),
+            by_kind=summary["by_kind"],
+            redirect_outcomes=summary["redirects"],
             urls_accounted=len(pages),
             conflicts=1,
             report=dict(kinds),
@@ -290,6 +345,7 @@ class Transfer:
     async def repeat_first(self):
         # The conflicting post is in the first batch. A second commit must also preserve it.
         state = await self.phase("apply")
+        self.cache = None
         check(await self.batch(state), "Unable to replay the first batch")
         after = await self.status()
         check(
@@ -302,12 +358,17 @@ class Transfer:
 
     async def finish(self):
         state = await self.recover()
-        await self.advance(state, "ready")
-        await self.advance(await self.phase("apply"), "completed")
+        total = self.metrics["posts"] + self.metrics["pages"]
+        plan = await self.advance(state, "ready")
+        check(plan["counts"] == {"planned": total}, "Incomplete inventory")
+        imported = await self.advance(await self.phase("apply"), "completed")
+        check(imported["counts"] == {"created": total}, "Incomplete import")
         await self.inspect()
         await self.edit()
         await self.advance(await self.phase("recheck"), "ready")
+        started = time.monotonic()
         await self.report()
+        self.metrics["reports_seconds"] = round(time.monotonic() - started, 3)
         await self.repeat_first()
         stopped = await self.action("cancel")
         check(
@@ -315,6 +376,7 @@ class Transfer:
             and stopped["counts"] == {"edited": 1, "untouched": self.metrics["drafts"] - 1},
             "Cancelled job lost its draft classification",
         )
+        self.metrics["cancelled_drafts"] = stopped["counts"]
         await self.inspect()
 
 
@@ -333,7 +395,8 @@ async def worker(folder, fixture, restart, metrics):
     settings = get_settings()
     if not restart:
         await init_database(settings.database_url, EMAIL, secrets.token_urlsafe(24))
-    await init_redis(settings)
+    if not isinstance(fixture, LocalFixture):
+        await init_redis(settings)
     try:
         async with get_session_context() as db:
             user_id = await db.scalar(select(User.id).where(User.email == EMAIL))
@@ -354,7 +417,7 @@ async def worker(folder, fixture, restart, metrics):
                 if restart:
                     await job.finish()
                 else:
-                    await job.start()
+                    await job.start(user_id)
     finally:
         await close_redis()
         await close_db()
@@ -385,16 +448,21 @@ def child(folder, fixture, restart, metrics):
     asyncio.run(worker(folder, fixture, restart, metrics))
 
 
-def run(fixture, posts, pages):
+def run(fixture, posts, pages, snapshot=None):
     metrics = {"posts": posts, "pages": pages, "proofs": 0, "requests": 0}
+    metrics["source"] = "local_snapshot" if snapshot else "wordpress_rest"
     with tempfile.TemporaryDirectory(prefix="wp-migration-") as temporary:
         folder = Path(temporary)
+        if snapshot:
+            if not snapshot.is_file() or snapshot.stat().st_size > 64 * 1024 * 1024:
+                raise ValueError("Expected a disposable local export up to 64 MiB")
+            shutil.copyfile(snapshot, folder / "fixture.ndjson")
         for restart in (False, True):
             ctx = multiprocessing.get_context("spawn")
             process = ctx.Process(target=child, args=(folder, fixture, restart, metrics))
             process.start()
             try:
-                process.join(5400)
+                process.join(10_800)
                 check(process.exitcode == 0, f"WordPress drill failed in worker {process.exitcode}")
             finally:
                 if process.is_alive():
@@ -407,11 +475,42 @@ def run(fixture, posts, pages):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--smoke", action="store_true", help="Use 60 posts and 12 pages")
+    scale = parser.add_mutually_exclusive_group()
+    scale.add_argument("--smoke", action="store_true", help="Use 60 posts and 12 pages")
+    scale.add_argument("--full", action="store_true", help="Use 99,500 posts and 500 pages")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--snapshot", action="store_true", help="Use a local WordPress export")
+    mode.add_argument("--replay", type=Path, help="Existing disposable WordPress fixture")
+    parser.add_argument("--save-snapshot", type=Path, help="Keep the generated fixture outside Git")
+    parser.add_argument("--report", type=Path, help="New file for aggregate metrics")
     args = parser.parse_args()
     posts, pages = (60, 12) if args.smoke else (10_000, 500)
-    with source(posts, pages) as fixture:
-        print(json.dumps(run(fixture, posts, pages), indent=2))
+    if args.full:
+        posts = 99_500
+    if args.save_snapshot and (
+        not args.snapshot or args.save_snapshot.exists() or args.save_snapshot == args.report
+    ):
+        parser.error("Use --save-snapshot with --snapshot and a new, separate file")
+    if args.report and args.report.exists():
+        parser.error("Choose a new --report file")
+    started = time.monotonic()
+    if args.replay:
+        metrics = run(LocalFixture(), posts, pages, args.replay)
+    elif args.snapshot:
+        with tempfile.TemporaryDirectory(prefix="wp-export-") as export:
+            path = args.save_snapshot or Path(export) / "fixture.ndjson"
+            with source(posts, pages) as fixture:
+                capture(fixture, path)
+            metrics = run(LocalFixture(), posts, pages, path)
+    else:
+        with source(posts, pages) as fixture:
+            metrics = run(fixture, posts, pages)
+    metrics["elapsed_seconds"] = round(time.monotonic() - started, 3)
+    report = json.dumps(metrics, indent=2)
+    if args.report:
+        with args.report.open("x", encoding="utf8") as output:
+            print(report, file=output)
+    print(report)
 
 
 if __name__ == "__main__":

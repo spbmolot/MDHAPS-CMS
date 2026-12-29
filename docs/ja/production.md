@@ -1,6 +1,6 @@
 # サーバーへのインストール、更新、監視
 
-**`2.0.0-beta.2` はまだ公開されていません。隔離されたテスト用コピーだけで使用してください。更新前に以前のコードを保存し、データをバックアップして、元に戻せることを確認します。**
+**`2.0.0-beta.3` はまだ公開されていません。隔離されたテスト用コピーだけで使用してください。更新前に以前のコードを保存し、データをバックアップして、元に戻せることを確認します。**
 
 サイト、サービス名、選んだポート、プロキシ設定を MDHAPS が専有できる隔離サーバーでサービス用インストーラーを使います。ワークステーションでは[ローカルインストーラー](installation.md)を使います。既存環境の変更前に保守時間を確保し、[復元テスト済みのバックアップ](recovery.md)を用意します。
 
@@ -139,16 +139,16 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 
 ## 稼働中のサーバーを更新する
 
-1. ディスクの空き容量、ツールのバージョン、最後に復元できるアーカイブを確認します。現在のコミットかリリースディレクトリを記録します。書き込みを停止し、バックアップの終了を待ちます。先にステージングのコピーで試します。
+1. ディスクの空き容量、ツールのバージョン、最後に復元できるアーカイブを確認します。現在のコミットかリリースディレクトリを記録します。書き込みを停止し、バックアップの終了を待ちます。先にステージングのコピーで試します。サイトのコピーでマイグレーション `032` の所要時間を測ってください。更新中は書き込みを停止し、バックアップとタグのインデックスに必要なディスク容量を確保してください。
 2. 新リリースを別のディレクトリに展開し、導入済みのサイトから更新ツールを実行します。`MDHAPS_SOURCE_DIR` には新しいソースツリーのディレクトリを指定します。既定では `before-update` アーカイブを作成します。スクリプトはサービス停止、データベース移行、アプリ再ビルド、検索インデックス更新を行うことがあります。
 3. 準備確認と実際のログインを繰り返します。定期バックアップと監視の再開を確認します。更新失敗時は通信を止めたまま[復元手順](recovery.md)に従います。
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ Git を直接追跡する場合は `MDHAPS_SOURCE_DIR` を解除し、同じ更�
 API を単独で稼働させるには、プロジェクトのルートでイメージをビルドします。以下の例は Python 3.12 を使います。データ、設定、アップロード、バックアップには永続ボリュームを用意し、接続情報と 2 つの秘密鍵を環境変数で渡します。Linux サービスの例は `ENVIRONMENT=production` で `core/api/start.sh` を起動します。再起動後に `GET /api/health/ready` を確認してください。データベースが利用できないときは HTTP 503 が返ります。
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
 ```

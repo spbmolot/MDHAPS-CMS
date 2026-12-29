@@ -1,6 +1,6 @@
 # Server installation, updates and monitoring
 
-**`2.0.0-beta.2` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-beta.3` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 Use the service installers on an isolated server where MDHAPS can own the site, service names, selected ports and proxy configuration. For a workstation use the [local installer](installation.md). Schedule a maintenance window and prepare a [tested backup](recovery.md) before changing an existing installation.
 
@@ -139,16 +139,16 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 
 ## Update a running server
 
-1. Verify free disk space, tool versions and the last recoverable archive. Record the current commit or release directory. Pause writes and wait for any backup job to finish. Test on a staging copy first.
+1. Verify free disk space, tool versions and the last recoverable archive. Record the current commit or release directory. Pause writes and wait for any backup job to finish. Test on a staging copy first. Time migration `032` on a copy of the site. Pause writes during the upgrade and allow disk space for both the backup and the tag index.
 2. Extract the new release into a separate directory and run the updater from the installed site. Set `MDHAPS_SOURCE_DIR` to the directory containing the new source tree. The default update creates a `before-update` archive. The scripts may stop services, migrate the database, rebuild the applications and refresh the search index.
 3. Repeat readiness checks and a real sign-in. Confirm scheduled backups and monitoring resumed. If the update fails, keep traffic paused and follow [Recovery](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ For an installation that tracks Git directly, unset `MDHAPS_SOURCE_DIR` and use 
 For a standalone API build the image from the project root. The example below uses Python 3.12. Mount persistent storage for data, configuration, uploads and backups. Pass connection settings and both secret keys through the environment. The Linux service example runs `core/api/start.sh` with `ENVIRONMENT=production`. After restart check `GET /api/health/ready`. Expect HTTP 503 when the database is unavailable.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
 ```

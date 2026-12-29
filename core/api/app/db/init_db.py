@@ -64,7 +64,7 @@ def _create_legacy_tables(sync_conn) -> None:
             "form_files", "form_deliveries", "form_challenges", "form_rate_limits", "weekly_reports",
             "media_groups", "media_collection_items", "media_fingerprints",
             "editor_discussions", "editor_replies", "content_sandboxes", "sandbox_entries", "imported_sources",
-            "wordpress_jobs", "wordpress_records", "wordpress_batches",
+            "wordpress_jobs", "wordpress_records", "wordpress_batches", "content_tag_index",
         }
     ]
     Base.metadata.create_all(sync_conn, tables=tables)

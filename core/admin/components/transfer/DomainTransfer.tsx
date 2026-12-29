@@ -21,7 +21,7 @@ import { request, useTools } from './client';
 import type { WordPressCounts } from './migration';
 
 const methods = ['dns', 'file', 'meta', 'wordpress', 'api'] as const;
-type Method = (typeof methods)[number];
+export type Method = (typeof methods)[number];
 type Kind = 'wordpress' | 'feed';
 type WordPressType = 'both' | 'posts' | 'pages';
 type Challenge = {
@@ -159,7 +159,13 @@ type Props = {
   onBusy: (busy: boolean) => void;
   onReady?: (site: string, id: string, signal: AbortSignal) => Promise<void>;
   onBatches?: (site: string) => void;
-  verifyOnly?: { site?: string; onVerified: (site: string) => void; close: () => void };
+  verifyOnly?: {
+    site?: string;
+    method?: Method;
+    actionLabel?: string;
+    onVerified: (site: string, id: string) => void | Promise<void>;
+    close: () => void;
+  };
 };
 
 export default function DomainTransfer({
@@ -174,7 +180,7 @@ export default function DomainTransfer({
   const { can } = useAccess();
   const canUpload = can('media:write:own');
   const [site, setSite] = useState(verifyOnly?.site ?? '');
-  const [method, setMethod] = useState<Method>('dns');
+  const [method, setMethod] = useState<Method>(verifyOnly?.method ?? 'dns');
   const [rights, setRights] = useState(false);
   const [challenge, setChallenge] = useState<Challenge>();
   const [proof, setProof] = useState<Proof>();
@@ -249,7 +255,8 @@ export default function DomainTransfer({
     // The verification code must still be valid when the scan starts.
     // Its shorter deadline applies until the first status response.
     if (verifyOnly && challenge) {
-      verifyOnly.onVerified(challenge.site);
+      if (verifyOnly.site && challenge.site !== verifyOnly.site) throw new Error('site_mismatch');
+      await verifyOnly.onVerified(challenge.site, stage.id);
       return;
     }
     setProof(result);
@@ -394,6 +401,21 @@ export default function DomainTransfer({
                   mdhaps-ownership.php
                 </button>
               )}
+              {challenge.method === 'wordpress' && /^https:\/\//.test(challenge.site) && (
+                <a
+                  href={
+                    challenge.site.replace(/\/$/, '') +
+                    '/wp-admin/options-general.php?page=mdhaps-ownership'
+                  }
+                  rel="noopener noreferrer"
+                  referrerPolicy="no-referrer"
+                  target="_blank"
+                  data-testid="wp-owner-settings"
+                  className="block text-primary underline [overflow-wrap:anywhere]"
+                >
+                  WordPress ↗ <bdi>{challenge.site}</bdi>
+                </a>
+              )}
               <Code name="target" value={challenge.target} />
               <Code name="value" value={challenge.value} />
               <p className="text-muted">{d.remove}</p>
@@ -505,7 +527,7 @@ export default function DomainTransfer({
                 data-testid="transfer-verify"
                 onClick={() => void run(verify)}
               >
-                {d.verify}
+                {verifyOnly?.actionLabel ? d.verify + ' · ' + verifyOnly.actionLabel : d.verify}
               </button>
             ) : !scanning ? (
               <button

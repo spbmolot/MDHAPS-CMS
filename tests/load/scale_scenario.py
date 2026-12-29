@@ -27,7 +27,7 @@ from workload import require
 
 FORM = "scale-contact"
 CYCLE = 8
-TARGETS = {"list": 1000, "save": 1500, "publish": 3000}
+TARGETS = {"list": 1000, "save": 1000, "publish": 3000, "form": 1500, "read": 1500}
 
 
 def now():
@@ -492,6 +492,9 @@ class Phase:
             catchup_s=lag,
         )
 
+    def visitors(self, group, visitor):
+        group.create_task(self.periodic("read", 1, self.public, visitor))
+
     async def execute(self):
         if not await drain(self.db, 180):
             raise RuntimeError("The cache queue did not drain before the next phase")
@@ -504,7 +507,7 @@ class Phase:
             psutil.cpu_percent()
             async with asyncio.TaskGroup() as group:
                 group.create_task(self.observe_queue())
-                group.create_task(self.periodic("read", 1, self.public, visitor))
+                self.visitors(group, visitor)
                 group.create_task(self.periodic("form", 10, self.submit, visitor))
                 group.create_task(self.periodic("seo", 2, self.monitor))
                 for i, client in enumerate(self.clients):
@@ -512,6 +515,17 @@ class Phase:
         elapsed = self.elapsed()
         drain_start = monotonic()
         drained = await drain(self.db, 240)
+        if (
+            drained
+            and self.recovery.get("backlog")
+            and "recovered_s" not in self.recovery
+        ):
+            # If the last pending jobs drained after visitor traffic ended,
+            # this is a conservative upper bound, not an exact timestamp.
+            self.recovery["recovered_s"] = round(
+                self.elapsed() - self.recovery["restart_at_s"], 3
+            )
+            self.recovery["upper_bound"] = True
         stats = dict(
             peak=max(item["pending"] for item in self.queue),
             oldest_s=max(item["oldest_s"] for item in self.queue),

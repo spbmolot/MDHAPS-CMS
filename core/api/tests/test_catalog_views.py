@@ -231,6 +231,11 @@ def test_related_matches_beyond_recent_batch_preserve_order_and_translation_visi
             finally:
                 event.remove(connection, "before_cursor_execute", record)
             assert len(statements) == expected_queries
+            archive = [stmt for stmt in statements if "content_tag_index" in stmt]
+            assert len(archive) == expected_queries - 4
+            if archive:
+                assert "limit" in archive[0].lower()
+                assert "row_number" not in archive[0].lower()
             return [item["fields"]["title"] for item in data["related"]]
 
     asyncio.run(seed())

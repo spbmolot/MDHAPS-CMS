@@ -1,15 +1,14 @@
 """Content repository"""
 
-import re
 from collections.abc import Sequence
 
-from sqlalchemy import and_, case, func, or_, select, true
+from sqlalchemy import func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.core_models import Content
-from app.db.models.translation import ContentTranslation, Locale
 from app.db.repositories.base import BaseRepository
+from app.db.tag_index import matching_tags
 from app.db.utils.json_filters import ContentFieldFilter, json_filter_condition
 
 
@@ -37,67 +36,7 @@ class ContentRepository(BaseRepository[Content]):
 
     def _filter_tag(self, query, tag: str, locale: str | None):
         """Match the tags shown on the localized card before counting or paginating."""
-        postgres = self.session.get_bind().dialect.name == "postgresql"
-        fields = Content.fields
-        if locale:
-            # At most one translation per content and locale. Join only when
-            # its tags replace the original under overlay_translation_fields.
-            locale_id = (
-                select(Locale.id).where(Locale.code == locale, Locale.is_active).scalar_subquery()
-            )
-            translated = ContentTranslation.fields["tags"]
-            if postgres:
-                kind = func.jsonb_typeof(translated)
-                size = func.jsonb_array_length(translated)
-            else:
-                kind = func.json_type(ContentTranslation.fields, "$.tags")
-                size = func.json_array_length(ContentTranslation.fields, "$.tags")
-            # CASE guards jsonb_array_length from scalar input on PostgreSQL.
-            has_tags = case(
-                (kind == "array", size > 0),
-                (
-                    kind == ("string" if postgres else "text"),
-                    translated.as_string().regexp_match(r"\S"),
-                ),
-                else_=False,
-            )
-            query = query.outerjoin(
-                ContentTranslation,
-                and_(
-                    Content.status == "published",
-                    ContentTranslation.content_id == Content.id,
-                    ContentTranslation.locale_id == locale_id,
-                    ContentTranslation.status == "published",
-                    has_tags,
-                ),
-            )
-            fields = func.coalesce(ContentTranslation.fields, Content.fields)
-
-        # Exact, case-sensitive matching for CSV tags and legacy JSON arrays.
-        tags = fields["tags"]
-        if postgres:
-            kind = func.jsonb_typeof(tags)
-            # jsonb_array_elements_text cannot be called on a scalar.
-            entries = func.jsonb_array_elements_text(case((kind == "array", tags))).table_valued(
-                "value"
-            )
-            is_string = kind == "string"
-        else:
-            kind = func.json_type(fields, "$.tags")
-            entries = func.json_each(fields, "$.tags").table_valued("value")
-            is_string = kind == "text"
-        matches_array = (
-            select(1)
-            .select_from(entries)
-            .where(func.trim(entries.c.value, " \t\r\n") == tag)
-            .correlate(Content, ContentTranslation)
-            .exists()
-        )
-        conditions = [and_(kind == "array", matches_array)]
-        if "," not in tag:
-            token = rf"(^|,)\s*{re.escape(tag)}\s*(,|$)"
-            conditions.append(and_(is_string, tags.as_string().regexp_match(token)))
-        return query.where(or_(*conditions))
+        return matching_tags(query, {tag}, locale)
 
     def page_with_total(self, query, skip: int, limit: int, *columns, materialize: bool = True):
         """Share matching ids between an exact count and a page in REST order.

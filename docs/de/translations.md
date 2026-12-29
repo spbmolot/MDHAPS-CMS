@@ -12,6 +12,8 @@ Aktivieren Sie unter `/settings/locales` Sprachen und wählen Sie die Standardsp
 
 Wenn `minimum_weeks` von 12 auf 16 steigt, passt Studio die Beschriftung automatisch an. Prüfen Sie Beschreibungen mit der alten Dauer. Das Beispiel oben setzt voraus, dass beide Übersetzungen die alte Dauer nennen. Die Änderung eines gemeinsamen Feldes allein erfordert keine Überarbeitung aller Sprachen.
 
+Beim Öffnen einer neuen Übersetzung lädt der Editor das Schema und den Beitrag gleichzeitig. Falls eine Anfrage fehlschlägt, wiederholen Sie den Ladevorgang. Der Editor wartet auf beide Antworten, damit Sie kein leeres Feld vorfinden.
+
 ## Matrix lesen
 
 | Status      | Maßnahme                                                                |
@@ -25,7 +27,7 @@ Wenn `minimum_weeks` von 12 auf 16 steigt, passt Studio die Beschriftung automat
 
 Die Matrix zählt Sprachzellen. Eine Ergebnisseite enthält unterschiedliche Originale. Bei paralleler Bearbeitung öffnen Sie die neueste Übersetzung erneut und gleichen Unterschiede vor dem Speichern ab. Der Server unterscheidet anhand von Revisionskennung und Version zwischen Ersetzung und Bearbeitung einer Übersetzung. Die erste Anfrage nach einem Neustart erstellt einen Statusindex im Arbeitsspeicher.
 
-Führen Sie für den Übersetzungsvergleich in PostgreSQL alle ausstehenden Migrationen bis einschließlich `031` aus. Die Matrix überspringt Blockstile in `_design` und Felder der obersten Ebene mit `shared: true`. Der Versionsverlauf enthält alle Änderungen. Steht eine alte Zahl noch in der Übersetzung, korrigieren Sie sie oder bestätigen Sie die Abweichung. Senden Sie in der API `confirm_numbers` mit dem aktuellen Wert von `expected_source_version`.
+Führen Sie für den Übersetzungsvergleich in PostgreSQL alle ausstehenden Migrationen bis einschließlich `032` aus. Die Matrix überspringt Blockstile in `_design` und Felder der obersten Ebene mit `shared: true`. Der Versionsverlauf enthält alle Änderungen. Steht eine alte Zahl noch in der Übersetzung, korrigieren Sie sie oder bestätigen Sie die Abweichung. Senden Sie in der API `confirm_numbers` mit dem aktuellen Wert von `expected_source_version`.
 
 Die Prozentangabe erfasst ausgefüllte übersetzbare Textfelder einschließlich verschachtelter Felder. Gemeinsame Felder und Medien zählen nicht. Leere Zeichenfolgen und unveränderte Kopien im Entwurf zählen ebenfalls nicht. Identischer Wortlaut lässt sich bei der Veröffentlichung bestätigen. Felder dürfen fehlen, übermittelte Werte müssen dem Feldtyp entsprechen. Prüfen Sie bei Abweichungen ältere Daten.
 

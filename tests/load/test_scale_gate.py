@@ -1,4 +1,3 @@
-import copy
 import math
 
 import pytest
@@ -102,11 +101,11 @@ def test_gate_rejects_an_individual_failed_trial(key, bad):
     assert not evaluate(report)["ok"]
 
 
-def test_report_stress_separately_without_relaxing_integrity():
+def test_apply_targets_and_integrity_at_64_editors():
     report = complete()
     report["runs"][3]["metrics"]["list"]["p95_ms"] = 4200
-    assert evaluate(report)["ok"]
-    bad = copy.deepcopy(report)
+    assert not evaluate(report)["ok"]
+    bad = complete()
     bad["runs"][3]["integrity"]["lost_forms"] = 1
     assert not evaluate(bad)["ok"]
     assert percentile(range(1, 101), 95) == 95
@@ -125,3 +124,74 @@ def test_public_samples_have_live_translations_and_new_urls():
         assert 1 < i < 100000 and i % 10 > 1
         assert (i + 3 * j) % 5 and (i + j) % 13
         assert json.loads(fields(i, code))["title"] == title
+
+
+def mixed():
+    from large_catalog import TEXT
+
+    report = complete()
+    docs = dict.fromkeys(TEXT, 80000)
+    docs["en"] = 100000
+    report["meta"].update(
+        search=True,
+        analytics=True,
+        readers=[1, 10, 50],
+        search_documents=docs,
+        themes=["default", "studio"],
+    )
+    for row in report["runs"]:
+        readers = [1, 10, 50][row["run"] - 1]
+        count = 1600 if readers == 1 else readers * 220
+        row.update(
+            readers=readers,
+            min_reads=count // readers,
+            search_pending=0,
+            search_verified=row["editors"],
+            analytics={"views": count, "searches": 900},
+        )
+        for op, n in [
+            ("read", count * 3 // 4),
+            ("studio", count // 4),
+            ("collect", count),
+            ("search", 900),
+        ]:
+            row["metrics"][op] = dict(count=n, errors=0, p95_ms=200, peak=1)
+    return report
+
+
+@pytest.mark.parametrize(
+    "field,bad",
+    [
+        ("analytics.views", 1),
+        ("analytics.searches", 899),
+        ("readers", 49),
+        ("min_reads", 100),
+        ("search_pending", 1),
+        ("search_verified", 63),
+        ("metrics.search.p95_ms", 1501),
+        ("metrics.form.p95_ms", 1501),
+        ("metrics.read.p95_ms", 1501),
+        ("metrics.studio.p95_ms", 1501),
+        ("metrics.search.errors", 1),
+        ("metrics.collect.count", 20),
+        ("metrics.form.count", 10),
+    ],
+)
+def test_mixed_traffic_evidence(field, bad):
+    report = mixed()
+    assert evaluate(report)["ok"]
+    row = report["runs"][-1]
+    *parents, key = field.split(".")
+    for part in parents:
+        row = row[part]
+    row[key] = bad
+    assert not evaluate(report)["ok"]
+
+
+def test_mixed_must_include_all_services_and_languages():
+    report = mixed()
+    report["meta"]["search"] = False
+    assert not evaluate(report)["ok"]
+    report = mixed()
+    del report["meta"]["search_documents"]["ar"]
+    assert not evaluate(report)["ok"]

@@ -79,7 +79,7 @@ def command(site: Path, args: list[str], *, cwd: Path | None = None,
 
 
 def check_index(site: Path, schema: str) -> None:
-    if schema in {"025", "026", "027", "028", "029", "030", "031"}:
+    if schema in {"025", "026", "027", "028", "029", "030", "031", "032"}:
         with closing(sqlite3.connect(site / "site.db")) as db:
             indexes = {row[1] for row in db.execute("PRAGMA index_list('content')")}
         assert ("ix_content_editor_order" in indexes) == (schema != "025")
@@ -90,7 +90,7 @@ def inventory(site: Path) -> tuple[dict, dict]:
         rows = {slug: (content_id, fields, version, status, datetime.fromisoformat(updated))
                 for slug, content_id, fields, version, status, updated
                 in db.execute("SELECT slug, id, fields, version, status, updated_at FROM content")}
-        if db.execute("SELECT version_num FROM alembic_version").fetchone()[0] in ("028", "029", "030", "031"):
+        if db.execute("SELECT version_num FROM alembic_version").fetchone()[0] in ("028", "029", "030", "031", "032"):
             imports = db.execute(
                 "SELECT source_key, fingerprint, content_id FROM imported_sources"
             ).fetchall()

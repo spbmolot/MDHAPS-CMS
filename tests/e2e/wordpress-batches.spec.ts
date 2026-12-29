@@ -9,6 +9,7 @@ import { browserResponseHeaders as headers, login } from './helpers';
 
 const site = 'https://migration.example.org/blog';
 const id = 'a'.repeat(32);
+const expired = 'e'.repeat(32);
 const renewed = 'b'.repeat(32);
 const jobs = '/api/transfer/wordpress/jobs';
 const path = jobs + '/' + id;
@@ -24,6 +25,7 @@ function initial(): WordPressJob {
     media: true,
     status: 'running',
     phase: 'inventory',
+    generation: 1,
     processed: 23,
     total: 10500,
     requests: 3,
@@ -91,19 +93,20 @@ test('a verified WordPress transfer survives navigation, re-verifies before resu
     const reply = (json: unknown, status = 200) => route.fulfill({ headers, status, json });
     expect(req.headers()['x-mdhaps-session']).toBe('1');
     if (req.method() === 'GET') {
-      if (endpoint === jobs) return reply({ jobs: [current] });
-      if (endpoint === path) return reply(current);
+      if (endpoint === jobs) return reply({ jobs: [{ ...current, proof_method: 'wordpress' }] });
+      if (endpoint === path) return reply({ ...current, proof_method: 'wordpress' });
       if (endpoint === path + '/report')
         return reply({ counts: { planned: 1 }, total: 1, items: [item] });
     }
     writes.push(req.method() + ' ' + endpoint);
     if (endpoint === '/api/transfer/domain/challenge') {
-      expect(req.postDataJSON()).toEqual({ site, method: 'dns', rights: true });
-      challenge = challenge ? renewed : id;
+      const method = challenge ? 'wordpress' : 'dns';
+      expect(req.postDataJSON()).toEqual({ site, method, rights: true });
+      challenge = challenge === expired ? renewed : challenge ? expired : id;
       return reply({
         id: challenge,
         site,
-        method: 'dns',
+        method,
         target: '_mdhaps.migration.example.org',
         value: 'mdhaps-site-verification=' + 'c'.repeat(43),
         expires_in: 900,
@@ -122,11 +125,23 @@ test('a verified WordPress transfer survives navigation, re-verifies before resu
       return reply(current, 202);
     }
     if (endpoint === path + '/pause') {
-      current = { ...current, status: 'paused', proof_valid: false, error: 'proof_expired' };
+      current = {
+        ...current,
+        generation: 2,
+        status: 'paused',
+        proof_valid: false,
+        error: 'proof_expired',
+      };
       return reply(current);
     }
     if (endpoint === path + '/resume') {
-      expect(req.postDataJSON()).toEqual({ stage_id: renewed });
+      expect(req.postDataJSON()).toEqual({
+        stage_id: challenge,
+        expected_generation: 2,
+        expected_phase: 'inventory',
+      });
+      if (challenge === expired) return reply({ detail: 'proof_expired' }, 410);
+      expect(challenge).toBe(renewed);
       current = {
         ...current,
         status: 'ready',
@@ -175,8 +190,23 @@ test('a verified WordPress transfer survives navigation, re-verifies before resu
   await expect(field('challenge')).toBeDisabled();
   await field('rights').check();
   await field('challenge').click();
+  await expect(field('method')).toHaveCount(0);
+  await expect(wp('owner-settings')).toHaveAttribute(
+    'href',
+    site + '/wp-admin/options-general.php?page=mdhaps-ownership'
+  );
+  await expect(wp('owner-settings')).toHaveAttribute('referrerpolicy', 'no-referrer');
+  await expect(field('verify')).toContainText(wordpressLabels.en.resume);
   await field('verify').click();
-  await wp('confirm').click();
+  // The proof expired after verification, before /resume accepted it.
+  // The operator must be able to obtain a new code without leaving this job.
+  await expect(field('challenge')).toBeDisabled();
+  await expect(field('rights')).not.toBeChecked();
+  await expect(field('verify')).toHaveCount(0);
+  await expect(field('method')).toHaveValue('wordpress');
+  await field('rights').check();
+  await field('challenge').click();
+  await field('verify').click();
   await wp('apply').click();
   expect(writes.some((w) => w.endsWith('/apply'))).toBeFalsy();
   await wp('confirm').click();
@@ -188,6 +218,9 @@ test('a verified WordPress transfer survives navigation, re-verifies before resu
     'POST /api/transfer/domain/' + id + '/verify',
     'POST ' + jobs,
     'POST ' + path + '/pause',
+    'POST /api/transfer/domain/challenge',
+    'POST /api/transfer/domain/' + expired + '/verify',
+    'POST ' + path + '/resume',
     'POST /api/transfer/domain/challenge',
     'POST /api/transfer/domain/' + renewed + '/verify',
     'POST ' + path + '/resume',
@@ -215,8 +248,8 @@ appearanceTest(
       const reply = (json: unknown) => route.fulfill({ headers, json });
       expect(req.headers()['x-mdhaps-session']).toBe('1');
       if (req.method() === 'GET') {
-        if (endpoint === jobs) return reply({ jobs: [current] });
-        if (endpoint === path) return reply(current);
+        if (endpoint === jobs) return reply({ jobs: [{ ...current, proof_method: 'wordpress' }] });
+        if (endpoint === path) return reply({ ...current, proof_method: 'wordpress' });
         if (endpoint === path + '/report') {
           const params = url.searchParams;
           const group = params.get('kind'),

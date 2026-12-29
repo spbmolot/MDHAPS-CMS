@@ -31,7 +31,7 @@ class Watermark:
 
 
 async def changes_since(
-    session: AsyncSession, since: Watermark | None
+    session: AsyncSession, since: Watermark | None, *, limit: int | None = None
 ) -> tuple[Watermark, set[str]]:
     """Track PostgreSQL snapshots, including writers that commit out of order.
 
@@ -56,5 +56,9 @@ async def changes_since(
     changed = CatalogChange.revision > since.high
     if since.pending:
         changed |= CatalogChange.revision.in_(since.pending)
-    ids = await session.scalars(select(CatalogChange.content_id).where(changed))
+    # Consumers doing an existence check or falling back to a full rebuild
+    # must not materialize the entire journal after a bulk import. A truncated
+    # result must never be applied as an incremental update.
+    query = select(CatalogChange.content_id).where(changed)
+    ids = await session.scalars(query.limit(limit) if limit is not None else query)
     return watermark, set(ids)

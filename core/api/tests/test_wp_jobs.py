@@ -1,8 +1,11 @@
 """Verified WordPress jobs run against isolated databases and the real proof state machine."""
 
 import asyncio
+import csv
+import io
+from collections import Counter, defaultdict
 from datetime import timedelta
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 from sqlalchemy import select, update
 
@@ -71,6 +74,9 @@ def test_pause_restart_reprove_and_no_stale_writes(api, origin, monkeypatch):
     assert not run(job)
     paused = get(api, path).json()
     assert paused["error"] == "proof_failed" and paused["processed"] == 1
+    assert paused["proof_method"] == "wordpress" and not paused["proof_valid"]
+    assert get(api, JOBS).json()["jobs"][0]["proof_method"] == "wordpress"
+    assert "token" not in paused and "stage_id" not in paused
     assert origin["calls"][before:] == ["/blog/wp-json/mdhaps/v1/ownership"]
     assert post(api, path + "/resume").status_code == 410
     key = verified(api, origin)
@@ -94,6 +100,43 @@ def test_pause_restart_reprove_and_no_stale_writes(api, origin, monkeypatch):
     assert [b["first_id"] for b in data["batches"]] == [1, 2, 3]
 
 
+def test_renewed_inventory_cannot_resume_a_different_generation_or_an_import(api, origin, monkeypatch):
+    queue = Mock()
+    monkeypatch.setattr(api_jobs, "enqueue", queue)
+    origin["catalog"] = {"posts": 1}
+    job = start(api, origin, wp_type="posts", batch_size=1)
+    path = JOBS + "/" + job["id"]
+    paused = post(api, path + "/pause").json()
+    assert paused["phase"] == "inventory"
+    renewed = verified(api, origin)
+    read = {
+        "stage_id": renewed,
+        "expected_generation": paused["generation"],
+        "expected_phase": "inventory",
+    }
+    resume = path + "/resume"
+    assert post(api, resume, expected_phase="inventory").status_code == 409
+    assert post(api, resume, **read).is_success
+    assert post(api, path + "/pause").is_success
+    assert post(api, resume, **read).status_code == 409
+    inventory = post(api, resume).json()
+    assert not run(inventory)
+    assert get(api, path).json()["status"] == "ready"
+    assert post(api, path + "/apply", confirm=True).is_success
+    writing = post(api, path + "/pause").json()
+    assert writing["phase"] == "apply"
+    queue.reset_mock()
+    assert post(api, resume, **read).status_code == 409
+    read["expected_generation"] = writing["generation"]
+    assert post(api, resume, **read).status_code == 409
+    read["expected_phase"] = "apply"
+    assert post(api, resume, **read).status_code == 422
+    queue.assert_not_called()
+    assert get(api, path).json()["status"] == "paused"
+    assert post(api, resume, **read, confirm=True).is_success
+    queue.assert_called_once()
+
+
 def test_reports_and_private_media(api, origin):
     key = start(api, origin, media=True)["id"]
     path = JOBS + "/" + key
@@ -115,6 +158,45 @@ def test_reports_and_private_media(api, origin):
         assert origin["token"] not in response.text and "private-prefill" not in response.text
     assert "/blog/flower" in get(api, path + "/redirects.csv").text
     assert not get(api, path + "/summary.json").json()["domain_switched"]
+
+
+def test_one_graph_summary_matches_every_exported_row(api, origin, monkeypatch):
+    job = start(api, origin, media=True)
+    path = JOBS + "/" + job["id"]
+    assert post(api, path + "/apply", confirm=True).status_code == 200
+
+    async def add_alias():
+        from app.db.models.wp_jobs import WordPressRecord
+
+        async with get_session_context() as session:
+            row = await session.scalar(
+                select(WordPressRecord).where(WordPressRecord.job_id == job["id"])
+            )
+            row.baseline = {
+                **row.baseline,
+                "previous_urls": [row.source_url, "", row.alias, job["site"] + "/before"],
+            }
+            row.links = [*row.links, job["site"] + "/gone", "https://other.test/"]
+            await session.commit()
+
+    asyncio.run(add_alias())
+
+    def read(name):
+        response = get(api, f"{path}/{name}.csv")
+        assert response.is_success
+        return csv.DictReader(io.StringIO(response.content.decode("utf-8-sig")))
+
+    counts = defaultdict(Counter)
+    for row in read("report"):
+        counts[row["kind"]][row["state"]] += 1
+    redirects = Counter(row["state"] for row in read("redirects"))
+    assert counts["link"]["not_found"] and counts["link"]["external"]
+    build = AsyncMock(wraps=wp_reports.routes)
+    monkeypatch.setattr(wp_reports, "routes", build)
+    summary = get(api, path + "/summary.json").json()
+    build.assert_awaited_once()
+    assert summary["by_kind"] == counts
+    assert summary["redirects"] == redirects
 
 
 def test_permissions_and_proof_required_even_for_first_batch(api, origin, monkeypatch):

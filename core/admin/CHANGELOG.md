@@ -1,5 +1,11 @@
 # @mdhaps/admin
 
+## 2.0.0-beta.3
+
+- Open a new translation consistently regardless of response order.
+- Refresh launch checks without requesting the same report twice.
+- Reuse the verification method for a WordPress job and resume with fresh proof.
+
 ## 2.0.0-beta.2
 
 - Browse all accessible editorial tasks by status and assignment.

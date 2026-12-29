@@ -5,7 +5,7 @@ import json
 import platform
 import subprocess
 import sys
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, ExitStack
 from pathlib import Path
 from time import monotonic
 
@@ -82,7 +82,9 @@ def forecast(service, out):
     return report["status"]
 
 
-async def perform(service, password, size, action, out):
+async def perform(service, password, size, action, out, *, mixed=False):
+    from scale_mixed import MixedPhase, READERS, search_totals
+
     out.mkdir(exist_ok=True, parents=True)
     async with AsyncExitStack() as resources:
         db = await service.connect()
@@ -107,15 +109,35 @@ async def perform(service, password, size, action, out):
             database_bytes=await db.fetchval(
                 "select pg_database_size(current_database())"
             ),
-            posts=await db.fetchval("select count(*) from content"),
+            posts=await db.fetchval(
+                "select count(*) from content where content_type_id='post'"
+            ),
             translations=await db.fetchval("select count(*) from content_translations"),
             languages=await db.fetchval("select count(*) from locales where is_active"),
-            search=False,
-            analytics=False,
+            search=mixed,
+            analytics=mixed,
         )
         print(json.dumps(meta), flush=True)
         if (meta["posts"], meta["languages"]) != (size, 10):
             raise RuntimeError("Incomplete data")
+        if mixed:
+            meta["search_documents"] = await search_totals(service.env, db)
+            meta["readers"] = list(READERS)
+            meta["themes"] = ["default", "studio"]
+            meta["search_interval_s"] = 2
+            meta["worker_outage"] = True
+            meta["launch_s"] = []
+            for _ in range(2):
+                start = monotonic()
+                report = (
+                    (await owner.get("/api/launch", timeout=180))
+                    .raise_for_status()
+                    .json()
+                )
+                if not report["items"]:
+                    raise RuntimeError("Launch check was empty")
+                meta["launch_s"].append(round(monotonic() - start, 3))
+
         start = monotonic()
         audit = await wait_audit(owner, 1800, verbose=True)
         print("Audit ready", audit, flush=True)
@@ -143,13 +165,13 @@ async def perform(service, password, size, action, out):
             cycle_s=8,
             publication_every=4,
             form_interval_s=10,
-            reader_interval_s=1,
+            reader_interval_s=[1, 8, 8] if mixed else 1,
         )
         clients = await make_clients(resources, db, size, concurrency[-1], origins)
         result = dict(meta=meta, profile=action, runs=[])
         for editors in concurrency:
-            for repeat in range(1, 4 if full else 2):
-                phase = Phase(
+            for repeat in range(1, 4 if full or mixed else 2):
+                phase = (MixedPhase if mixed else Phase)(
                     service,
                     db,
                     owner,
@@ -184,7 +206,19 @@ def main():
     parser.add_argument("--profile", choices=["quick", "full"], default="quick")
     parser.add_argument("--size", type=int, default=100000)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--mixed",
+        action="store_true",
+        help="Include Studio, Meilisearch and ClickHouse",
+    )
+    parser.add_argument(
+        "--meili-binary",
+        type=Path,
+        help="Trusted local Meilisearch 1.13.3 executable for --mixed",
+    )
     args = parser.parse_args()
+    if args.meili_binary and not args.mixed:
+        parser.error("--meili-binary needs --mixed")
     if not 100 <= args.size <= 100000 or (
         args.profile == "full" and args.size != 100000
     ):
@@ -192,10 +226,33 @@ def main():
             "A full run requires exactly 100000 posts. Quick supports 100 to 100000."
         )
     args.output.mkdir(parents=True, exist_ok=False)
-    with stack(args.size) as (folder, env, admin):
+    with stack(args.size) as (folder, env, admin), ExitStack() as resources:
+        if args.mixed:
+            from scale_mixed import add_page, studio
+            from scale_services import rebuild, services
+
+            env = resources.enter_context(services(env, args.meili_binary))
+
+            async def prepare():
+                conn = await Servers(folder, env).connect()
+                try:
+                    await add_page(conn)
+                finally:
+                    await conn.close()
+
+            asyncio.run(prepare())
+            rebuild(env)
+            resources.enter_context(studio(folder, env))
         with Servers(folder, env).running() as servers:
             result = asyncio.run(
-                perform(servers, admin, args.size, args.profile, args.output)
+                perform(
+                    servers,
+                    admin,
+                    args.size,
+                    args.profile,
+                    args.output,
+                    mixed=args.mixed,
+                )
             )
             if args.profile == "full":
                 from scale_read import check_public

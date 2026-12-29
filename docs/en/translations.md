@@ -12,6 +12,8 @@ Activate languages and choose the default in `/settings/locales`. The interface 
 
 When `minimum_weeks` changes from 12 to 16, Studio updates the label automatically. Check descriptions that still mention the old duration. The example above assumes both translations contain that duration. Changing a shared field alone does not require rewriting every translation.
 
+When you open a new translation, the editor loads the schema and the entry in parallel. If either request fails, retry the load. The editor waits for both responses so you do not start with an empty field.
+
 ## Read the matrix
 
 | State       | What to do                                                    |
@@ -25,7 +27,7 @@ When `minimum_weeks` changes from 12 to 16, Studio updates the label automatical
 
 The matrix counts language cells. A page of results contains distinct originals. With concurrent edits, reopen the latest translation and reconcile differences before saving. The server uses revision identity and version to distinguish a replaced translation from an edit. The first request after a restart builds an in-memory status index.
 
-To compare translations in PostgreSQL, apply all pending migrations through `031`. The matrix skips block styles in `_design` and top-level fields marked `shared: true`. Version history keeps all changes. If a translation still contains an old number, correct it or confirm the difference. In the API send `confirm_numbers` with the current `expected_source_version`.
+To compare translations in PostgreSQL, apply all pending migrations through `032`. The matrix skips block styles in `_design` and top-level fields marked `shared: true`. Version history keeps all changes. If a translation still contains an old number, correct it or confirm the difference. In the API send `confirm_numbers` with the current `expected_source_version`.
 
 The percentage measures completion of translatable text fields, including nested fields. Shared fields and media are excluded. Empty strings and unchanged source copies in a draft do not count. Publishing can approve identical wording. You can omit fields, but supplied values must match their types. Check older data if the editor reports a mismatch.
 

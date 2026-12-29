@@ -126,3 +126,51 @@ def test_catalog_page_and_count_share_the_tag_query_and_do_not_fetch_authors(api
     assert data["total"] == 1 and data["items"][0]["slug"] == "translated"
     assert len([s for s in queries if " from content " in s]) == 1
     assert not any(" from users " in s for s in queries)
+
+
+def test_tag_index_follows_writes_rollbacks_and_translation_visibility(api):
+    from sqlalchemy import delete, select, update
+
+    from app.db.tag_index import tag_index
+
+    client, headers = api
+    locale = create_locale(client, headers)
+    article = create_post(client, headers, "story", fields={"title": "Test", "body": "X", "tags": "blue"})
+    key = article["id"]
+
+    async def edit():
+        async with get_session_context() as session:
+            rows = select(tag_index.c.locale_id, tag_index.c.tag).order_by(tag_index.c.tag)
+            session.add(
+                ContentTranslation(
+                    content_id=key,
+                    locale_id=locale["id"],
+                    status="published",
+                    fields={"tags": ["\u3000сад\u3000", "сад", "a,b"]},
+                )
+            )
+            await session.flush()
+            assert (await session.execute(rows)).all() == [
+                (locale["id"], "a,b"),
+                ("", "blue"),
+                (locale["id"], "сад"),
+            ]
+            await session.commit()
+            await session.execute(
+                update(ContentTranslation).where(ContentTranslation.content_id == key).values(status="draft")
+            )
+            assert (await session.execute(rows)).all() == [("", "blue")]
+            await session.rollback()
+            assert len((await session.execute(rows)).all()) == 3
+            await session.execute(delete(ContentTranslation).where(ContentTranslation.content_id == key))
+            await session.execute(
+                update(Content).where(Content.id == key).values(fields={"tags": '\t red , red, x"y, z\\b '})
+            )
+            assert (await session.execute(rows)).all() == [("", "red"), ("", 'x"y'), ("", "z\\b")]
+            await session.execute(delete(Content).where(Content.id == key))
+            assert (await session.execute(rows)).all() == []
+            await session.rollback()
+
+    asyncio.run(edit())
+    assert listing(client, "сад")["total"] == 1
+    assert listing(client, "blue")["total"] == 0

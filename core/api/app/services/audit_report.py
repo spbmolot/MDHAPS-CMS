@@ -112,22 +112,62 @@ def replace_issues(old, sources, rows, flagged):
         updated[row["id"]].append(row)
     result = []
     cursor = 0
+    changed = False
     uid = itemgetter("id")
     for source in sources:
         first = bisect_left(old, source, lo=cursor, key=uid)
+        end = bisect_right(old, source, lo=first, key=uid)
+        replacement = updated.get(source, [])
+        if end - first == len(replacement) and old[first:end] == replacement:
+            continue
+        changed = True
         result.extend(old[cursor:first])
-        cursor = bisect_right(old, source, lo=first, key=uid)
-        if cursor != first:
-            flagged -= 1
-        if source in updated:
-            result.extend(updated[source])
-            flagged += 1
+        result.extend(replacement)
+        flagged += bool(replacement) - (end > first)
+        cursor = end
+    if not changed:
+        return old, flagged
     result.extend(old[cursor:])
     return result, flagged
 
 
+def merge_titles(previous: Report, delta: Audit, removed: set[Key], title_keys: dict):
+    old = previous.audit
+    if all(
+        set(previous.title_keys.get(k, ())) == set(title_keys.get(k, ()))
+        for k in removed | title_keys.keys()
+    ):
+        # Status or body-only edits need the duplicate checks for the rescanned
+        # sources, but cannot affect the counts shown on their peers.
+        delta.titles = old.titles
+        return previous.title_keys, set(title_keys)
+
+    titles = old.titles.copy()
+    inverse = previous.title_keys.copy()
+    touched = set(delta.titles)
+    for key in removed:
+        touched.update(inverse.pop(key, ()))
+    inverse.update(title_keys)
+    # Process each title bucket once even when many members were edited.
+    for token in touched:
+        remaining = set(titles.get(token, ())) - removed
+        remaining.update(delta.titles.get(token, ()))
+        if remaining:
+            titles[token] = (next(iter(remaining)),) if len(remaining) == 1 else remaining
+        else:
+            del titles[token]
+    delta.titles = titles
+    peers = {key for token in touched for key in titles.get(token, ())}
+    return inverse, peers
+
+
 def finish(
-    source: Inputs, delta: Audit, watermark: Watermark, previous: Report | None, ids: set[str]
+    source: Inputs,
+    delta: Audit,
+    watermark: Watermark,
+    previous: Report | None,
+    ids: set[str],
+    scanned: dict[str, Key] | None = None,
 ) -> Report:
     title_keys = defaultdict(list)
     for title, keys in delta.titles.items():
@@ -141,29 +181,17 @@ def finish(
         graph = old.graph.copy()
         reverse = old.reverse.copy()
         missing = old.missing.copy()
-        titles = old.titles.copy()
-        inverse = previous.title_keys.copy()
-        touched = set(delta.titles)
-        for key in removed:
-            for token in inverse.pop(key, ()):
-                touched.add(token)
-                remaining = titles[token] - {key}
-                if remaining:
-                    titles[token] = remaining
-                else:
-                    del titles[token]
-        inverse.update(title_keys)
-        title_keys = inverse
-        for token, keys in delta.titles.items():
-            titles[token] = titles.get(token, set()) | keys
-        delta.titles = titles
-        for key, origins in old.missing.items():
-            if not origins.isdisjoint(removed):
-                remaining = origins - removed
-                if remaining:
-                    missing[key] = remaining
-                else:
-                    del missing[key]
+        title_keys, peers = merge_titles(previous, delta, removed, title_keys)
+        missing_index = old.missing_by_source.copy()
+        lost = {target for source_key in removed for target in missing_index.pop(source_key, ())}
+        missing_index.update(delta.missing_by_source)
+        delta.missing_by_source = missing_index
+        for key in lost:
+            remaining = missing[key] - removed
+            if remaining:
+                missing[key] = remaining
+            else:
+                del missing[key]
         for target, origins in delta.missing.items():
             missing[target] = missing.get(target, set()) | origins
         delta.missing = missing
@@ -178,7 +206,6 @@ def finish(
         graph.update(delta.graph)
         delta.graph = graph
         delta.reverse = reverse
-        peers = {key for token in touched for key in titles.get(token, ())}
         replaced = ids.copy()
         for key in peers:
             uid = delta.catalog.entries[key]["id"]
@@ -194,13 +221,17 @@ def finish(
     else:
         delta.duplicates()
     if previous is None:
-        by_id = {row["id"]: k for k, row in delta.catalog.entries.items()}
+        by_id = scanned if scanned is not None else {
+            row["id"]: k for k, row in delta.catalog.entries.items()
+        }
         lookup = {uid: "" for uid in sorted(by_id)}
         changed = by_id.keys()
     else:
         by_id = previous.by_id.copy()
         lookup = previous.lookup.copy()
-        updated = {row["id"]: key for key, row in delta.catalog.entries.items() if row["id"] in ids}
+        updated = scanned if scanned is not None else {
+            row["id"]: key for key, row in delta.catalog.entries.items() if row["id"] in ids
+        }
         for uid in ids - updated.keys():
             by_id.pop(uid, None)
             lookup.pop(uid, None)
@@ -212,10 +243,7 @@ def finish(
         row = delta.catalog.entries[by_id[uid]]
         lookup[uid] = (row["title"] + " " + row["slug"]).casefold()
     grouped = {name: [] for name in SECTIONS}
-    by_source = previous.by_source.copy() if previous else defaultdict(list)
-    if previous:
-        for uid in sources:
-            by_source.pop(uid, None)
+    updates = defaultdict(list)
     for issue in delta.issues:
         grouped[issue["group"]].append(issue)
     delta.issues = []
@@ -223,13 +251,28 @@ def finish(
     for name, issues in grouped.items():
         issues.sort(key=lambda i: (i["id"], i["locale"], i["path"], i["code"]))
         for issue in issues:
-            by_source[issue["id"]].append(issue)
+            updates[issue["id"]].append(issue)
         if previous:
             grouped[name], flagged[name] = replace_issues(
                 previous.grouped[name], sources, issues, previous.flagged[name]
             )
         else:
             flagged[name] = len({i["id"] for i in issues})
-        delta.issues.extend(grouped[name])
+
+    if previous and all(grouped[name] is previous.grouped[name] for name in grouped):
+        # A status-only change often leaves every issue identical. Keep the
+        # immutable slices rather than copying millions of references.
+        delta.issues = previous.audit.issues
+        by_source = previous.by_source
+    else:
+        for rows in grouped.values():
+            delta.issues.extend(rows)
+        if previous:
+            by_source = previous.by_source.copy()
+            for uid in sources:
+                by_source.pop(uid, None)
+            by_source.update(updates)
+        else:
+            by_source = updates
     flagged[None] = len(by_source)
     return Report(source, delta, by_id, watermark, grouped, flagged, lookup, by_source, title_keys)

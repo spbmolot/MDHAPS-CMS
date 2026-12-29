@@ -104,6 +104,10 @@ test('launch review, manual confirmation, private export and revocation', async 
   const checks = await (await refreshed).json();
   await expect(rows).toHaveCount(checks.items.length);
 
+  let repeatedChecks = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/launch') repeatedChecks++;
+  });
   const decide = async (decision: 'verified' | 'revoked') => {
     await row.locator('button[aria-expanded]').click();
     await row.locator('input').fill('QA-20');
@@ -111,12 +115,11 @@ test('launch review, manual confirmation, private export and revocation', async 
       (res) =>
         new URL(res.url()).pathname === '/api/launch/decisions' && res.request().method() === 'POST'
     );
-    const updated = report();
     await row.locator('button[type=submit]').click();
     const response = await applied;
-    expect(response.status()).toBe(204);
+    expect(response.status()).toBe(200);
     expect(response.request().postDataJSON().decision).toBe(decision);
-    return (await updated).json();
+    return response.json();
   };
 
   const exportReport = async (count: number, verified: boolean) => {
@@ -142,6 +145,8 @@ test('launch review, manual confirmation, private export and revocation', async 
   } finally {
     await decide('revoked');
   }
+  await expect(row).toContainText('Нужна проверка');
+  expect(repeatedChecks).toBe(0);
   await page.reload();
   await expect(row).toContainText('Нужна проверка');
   await exportReport(checks.items.length, false);

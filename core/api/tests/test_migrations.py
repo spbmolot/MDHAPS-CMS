@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from alembic import command
 from app.db.init_db import _alembic_config, _create_legacy_tables, create_tables, init_database
 
-HEAD = "031"
+HEAD = "032"
 
 
 def version(path) -> str:
@@ -176,3 +176,28 @@ def test_editorial_policy_opt_in_and_discussion_upgrade(db):
             ).fetchone() == ("blocks.0", "original", None, None)
         command.downgrade(config, "030")
         assert "block_id" not in columns(path, "editor_discussions")
+
+
+def test_tag_index_backfills_translation_and_rebuilds_after_downgrade(db):
+    path, url = db
+    config = _alembic_config(url)
+    command.upgrade(config, "031")
+    with sqlite3.connect(path) as conn:
+        conn.execute(
+            """INSERT INTO content (id, content_type_id, slug, status, fields, created_by, updated_by)
+               VALUES ('p','post','story','published','{"tags":" garden, garden "}', 'u', 'u')"""
+        )
+        conn.execute(
+            """INSERT INTO content_translations (id, content_id, locale_id, status, fields, progress)
+               VALUES ('t','p','ru','published','{"tags":["a,b", " сад "]}', 100)"""
+        )
+    for tag in ("garden", "new"):
+        command.upgrade(config, "032")
+        with sqlite3.connect(path) as conn:
+            assert sorted(conn.execute("SELECT locale_id, tag FROM content_tag_index")) == [
+                ("", tag), ("ru", "a,b"), ("ru", "сад")
+            ]
+        command.downgrade(config, "031")
+        assert not columns(path, "content_tag_index")
+        with sqlite3.connect(path) as conn:
+            conn.execute("""UPDATE content SET fields='{"tags":"new"}'""")

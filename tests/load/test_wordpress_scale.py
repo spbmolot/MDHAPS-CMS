@@ -6,6 +6,7 @@ import pytest
 
 from wordpress_baseline import write_pilots
 from wordpress_lab import source
+from wordpress_scale import verify_ledger
 
 
 def report():
@@ -67,7 +68,51 @@ def test_partial_job_is_not_an_inventory():
         write_pilots([bad], io.StringIO())
 
 
-@pytest.mark.parametrize("posts,pages", [(0, 12), (60, 8), (10001, 12), (60, 501)])
+@pytest.mark.parametrize("posts,pages", [(0, 12), (60, 8), (99989, 12), (60, 501)])
 def test_invalid_fixture_sizes_do_not_start_containers(posts, pages):
     with pytest.raises(ValueError), source(posts, pages):
         pytest.fail("Unexpected live fixture")
+
+
+def ledger():
+    return [
+        {
+            "number": i + 1,
+            "phase": phase,
+            "collection": collection,
+            "page": page,
+            "first_id": first,
+            "last_id": first + count - 1,
+            "counts": {"recorded": count},
+        }
+        for i, (phase, (collection, page, first, count)) in enumerate(
+            (phase, part)
+            for phase in ("inventory", "apply", "recheck")
+            for part in (("posts", 1, 9, 50), ("posts", 2, 59, 10), ("pages", 1, 69, 12))
+        )
+    ]
+
+
+def test_ledger_checks_collection_boundaries_and_restarts():
+    rows = ledger()
+    verify_ledger(rows, 60, 12)
+    for invalid in (rows[1:], rows[:-1], [*rows, rows[-1]], rows[::-1]):
+        with pytest.raises(RuntimeError):
+            verify_ledger(invalid, 60, 12)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"first_id": 58},
+        {"page": 1},
+        {"phase": "recheck"},
+        {"collection": "pages"},
+        {"counts": {"recorded": 9}},
+    ],
+)
+def test_ledger_detects_a_damaged_checkpoint(change):
+    rows = ledger()
+    rows[4].update(change)
+    with pytest.raises(RuntimeError, match="checkpoint 5"):
+        verify_ledger(rows, 60, 12)

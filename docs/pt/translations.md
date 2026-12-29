@@ -12,6 +12,8 @@ Ative os idiomas e escolha o padrão em `/settings/locales`. A interface oferece
 
 Quando `minimum_weeks` passa de 12 para 16, o Studio atualiza o rótulo automaticamente. Confira as descrições que ainda mencionam o prazo antigo. O exemplo acima pressupõe que ambas as traduções o mencionem. Alterar apenas um campo compartilhado não exige refazer todas as traduções.
 
+Ao abrir uma nova tradução, o editor carrega o esquema e o conteúdo em paralelo. Se uma das solicitações falhar, tente carregar os dados novamente. O editor aguarda as duas respostas para evitar que apareça um campo vazio.
+
 ## Como ler a matriz
 
 | Estado      | O que fazer                                                                   |
@@ -25,7 +27,7 @@ Quando `minimum_weeks` passa de 12 para 16, o Studio atualiza o rótulo automati
 
 A matriz conta células de idioma. Cada página de resultados contém originais distintos. Em edições simultâneas, reabra a tradução mais recente e concilie as diferenças antes de salvar. O servidor usa a identidade e a versão da revisão para distinguir uma tradução substituída de uma edição. A primeira solicitação após reiniciar cria um índice de estados na memória.
 
-Para comparar traduções no PostgreSQL, aplique todas as migrações pendentes até a `031`, inclusive. A matriz ignora os estilos de bloco em `_design` e os campos de primeiro nível com `shared: true`. O histórico mantém todas as alterações. Se a tradução ainda tiver um número antigo, corrija-o ou confirme a diferença. Na API, envie `confirm_numbers` com o valor atual de `expected_source_version`.
+Para comparar traduções no PostgreSQL, aplique todas as migrações pendentes até a `032`, inclusive. A matriz ignora os estilos de bloco em `_design` e os campos de primeiro nível com `shared: true`. O histórico mantém todas as alterações. Se a tradução ainda tiver um número antigo, corrija-o ou confirme a diferença. Na API, envie `confirm_numbers` com o valor atual de `expected_source_version`.
 
 O percentual mede o preenchimento dos campos de texto traduzíveis, inclusive os aninhados. Campos compartilhados e mídia ficam de fora. Textos vazios e cópias inalteradas do original em rascunhos não contam. É possível aprovar um texto idêntico ao publicar. Você pode omitir campos, mas os valores enviados devem corresponder ao tipo indicado. Revise dados antigos se houver divergências.
 

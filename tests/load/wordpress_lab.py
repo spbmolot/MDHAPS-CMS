@@ -40,8 +40,8 @@ def local_port(cid, port):
 
 @contextmanager
 def source(posts=10_000, pages=500):
-    if not (12 <= posts <= 10_000 and 12 <= pages <= 500):
-        raise ValueError("Use 12–10,000 posts and 12–500 pages")
+    if not (posts >= 12 and 12 <= pages <= 500 and posts + pages <= 100_000):
+        raise ValueError("Use 12 or more posts and 12–500 pages, at most 100,000 items in total")
     with ExitStack() as stack:
         net = docker("network", "create", "wp-lab-" + secrets.token_hex(8))
         stack.callback(docker, "network", "rm", net, check=False)
@@ -67,7 +67,7 @@ def source(posts=10_000, pages=500):
             MARIA,
             "--innodb-flush-log-at-trx-commit=2",
             "--skip-log-bin",
-            flags=("--network-alias", "maria", "--tmpfs", "/var/lib/mysql:rw,size=768m"),
+            flags=("--network-alias", "maria", "--tmpfs", "/var/lib/mysql:rw,size=1024m"),
             MARIADB_ROOT_PASSWORD=secrets.token_hex(24),
             MARIADB_USER="lab",
             MARIADB_PASSWORD=password,

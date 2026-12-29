@@ -1,23 +1,25 @@
 # 源码与手册发行
 
-**`2.0.0-beta.2` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+**`2.0.0-beta.3` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
 
 ## 本次测试版的变化
 
-`2.0.0-beta.2` 的数据库仍为修订版 `031`。请同时更新 API、后台进程和管理界面。继续前先检查[备份](recovery.md)、[编辑队列](content.md)、[翻译](translations.md)和[上线准备](seo.md)。
+从 `2.0.0-beta.2` 升级到 `2.0.0-beta.3` 需要执行 `031` → `032` 迁移。请同时更新 API、后台进程和管理界面。继续前先检查[备份](recovery.md)、[编辑队列](content.md)、[翻译](translations.md)和[上线准备](seo.md)。
+
+迁移 `032` 会为现有内容和已发布译文中的标签建立索引。网站使用该索引按标签筛选内容并查找相关文章。标签变更和索引更新在同一事务中完成。请先在网站副本上测量迁移 `032` 所需的时间。升级期间暂停写入，并为备份和标签索引预留足够的磁盘空间。
 
 ## 下载内容
 
-以下文件来自同一次 `2.0.0-beta.2` 本地构建。已发布的版本见 [MDHAPS 发行页面](https://github.com/spbmolot/MDHAPS-CMS/releases)。
+以下文件来自同一次 `2.0.0-beta.3` 本地构建。已发布的版本见 [MDHAPS 发行页面](https://github.com/spbmolot/MDHAPS-CMS/releases)。
 
 | 文件                           | 用途                                                       |
 | ------------------------------ | ---------------------------------------------------------- |
-| `mdhaps-2.0.0-beta.2.tar.gz`          | Linux 源码，含安装程序和配置示例                           |
-| `mdhaps-2.0.0-beta.2.zip`             | 相同内容的 Windows ZIP 包                                  |
+| `mdhaps-2.0.0-beta.3.tar.gz`          | Linux 源码，含安装程序和配置示例                           |
+| `mdhaps-2.0.0-beta.3.zip`             | 相同内容的 Windows ZIP 包                                  |
 | `manifest.json`                | Git 修订号、工具版本及每个文件的路径、大小、权限和 SHA-256 |
 | `SHA256SUMS`                   | 两个源码包及清单的校验和                                   |
-| `mdhaps-2.0.0-beta.2-docs.zip`        | 十种语言的离线手册                                         |
-| `mdhaps-2.0.0-beta.2-docs.zip.sha256` | 手册校验和                                                 |
+| `mdhaps-2.0.0-beta.3-docs.zip`        | 十种语言的离线手册                                         |
+| `mdhaps-2.0.0-beta.3-docs.zip.sha256` | 手册校验和                                                 |
 
 请使用带项目名称的附件。GitHub 自动生成的 Source code 包可能在内容及校验和上有所不同。安装时需联网下载依赖。离线阅读时请完整解压手册包，打开其中的 `index.html`。
 
@@ -28,14 +30,14 @@
 Linux 在下载目录执行以下命令。要一并检查三个文件，请下载两个归档和清单并运行 `sha256sum --check SHA256SUMS`。
 
 ```bash
-grep -F '  mdhaps-2.0.0-beta.2.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-2.0.0-beta.2.tar.gz
+grep -F '  mdhaps-2.0.0-beta.3.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-2.0.0-beta.3.tar.gz
 ```
 
 Windows 请使用 PowerShell。选择未使用的解压路径。
 
 ```powershell
-$archive = "mdhaps-2.0.0-beta.2.zip"
+$archive = "mdhaps-2.0.0-beta.3.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -44,7 +46,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-验证后打开 `mdhaps-2.0.0-beta.2` 并按[安装指南](installation.md)操作。保留清单和归档，以便回滚时恢复到程序的确切版本。
+验证后打开 `mdhaps-2.0.0-beta.3` 并按[安装指南](installation.md)操作。保留清单和归档，以便回滚时恢复到程序的确切版本。
 
 ## 维护人员本地构建
 
@@ -76,8 +78,8 @@ python tools/release/manual.py
 在 `dist/release` 查找源码包，在 `dist/manual` 查找离线手册。新构建使用空输出目录。可以选择其他源码输出目录。此例还检查所请求的标签与版本号是否一致。
 
 ```sh
-python tools/release/source.py build --tag v2.0.0-beta.2 --output dist/candidate
-python tools/release/source.py verify --tag v2.0.0-beta.2 --output dist/candidate
+python tools/release/source.py build --tag v2.0.0-beta.3 --output dist/candidate
+python tools/release/source.py verify --tag v2.0.0-beta.3 --output dist/candidate
 ```
 
 构建工具对照 Git 检查两个归档的路径、文件类型、权限模式和内容。遇到链接、大小写冲突、本地环境文件和源码目录中的常见运行数据时会拒绝打包。推送前请人工审核更改。路径筛选无法发现嵌入源码的密钥。另请检查[许可与署名](licensing.md)。
@@ -86,10 +88,10 @@ python tools/release/source.py verify --tag v2.0.0-beta.2 --output dist/candidat
 
 发布候选版前需要三个获得站点所有者授权的试点。在服务网站、出版网站和目录网站分别测试迁移、权限交接、接收咨询或发布内容、升级与恢复。发布稳定版前，每个项目都要观察 30 天，且没有未解决的严重错误、已确认的数据丢失或原因不明的遗漏。1.x 的支持期限尚未确定。
 
-1. [持续集成](../../.github/workflows/ci.yml)使用 SQLite 测试升级，[回滚检查](../../.github/workflows/profile.yml)使用 PostgreSQL 并通过 nginx 访问站点。两项测试都从 `v1.0.0` 的代码开始，将数据库结构从 `026` 升级到 `031`，然后验证能否恢复到上一版本并还原其数据。如需在本地重复 SQLite 测试，请在包含发行标签的 Git 克隆仓库中运行 `python deploy/installers/recovery_drill.py --require-node-build`。
+1. [持续集成](../../.github/workflows/ci.yml)使用 SQLite 测试升级，[回滚检查](../../.github/workflows/profile.yml)使用 PostgreSQL 并通过 nginx 访问站点。两项测试都从 `v1.0.0` 的代码开始，将数据库结构从 `026` 升级到 `032`，然后验证能否恢复到上一版本并还原其数据。如需在本地重复 SQLite 测试，请在包含发行标签的 Git 克隆仓库中运行 `python deploy/installers/recovery_drill.py --require-node-build`。
 2. 在 Actions 中手动运行 [Source distribution](../../.github/workflows/distribution.yml) 测试候选版本。Linux 和 Windows 均构建并验证两种归档，解压各自平台的格式，检查安装前提并依据锁文件安装依赖。
 3. 在 CI 结果中找到 `mdhaps-source-Linux`、`mdhaps-source-Windows` 和 `mdhaps-offline-manual`。构建产物保留 14 天。手动运行结束时不会创建发行版。
-4. 决定发行后，才为验证过的提交推送新标签，如 `v2.0.0-beta.2`。通过仓库规则保护 `v*` 标签。创建标签会再次执行 CI 及升级回滚测试。成功后另一个具备 `contents: write` 权限的作业检查清单、校验和及标签指向的提交。它将一次源码构建和单独手册构建的文件附到[未发布的草稿](https://cli.github.com/manual/gh_release_create)中。
+4. 决定发行后，才为验证过的提交推送新标签，如 `v2.0.0-beta.3`。通过仓库规则保护 `v*` 标签。创建标签会再次执行 CI 及升级回滚测试。成功后另一个具备 `contents: write` 权限的作业检查清单、校验和及标签指向的提交。它将一次源码构建和单独手册构建的文件附到[未发布的草稿](https://cli.github.com/manual/gh_release_create)中。
 5. 打开草稿，检查附件，在发行说明中添加迁移和回滚步骤。若上传中断，请先检查未完成的草稿。发行由维护人员发布。[向 npm 发布包](../../.github/workflows/release.yml)和[更新服务器](../../.github/workflows/deploy.yml)需分别操作。
 
 两项检查均涵盖不改变数据库结构的 `1.2.0` 到 `1.3.0` 升级，以及从 `1.3.0` 和 `1.3.1` 升级到当前版本。以下命令会验证最后一条升级路径及回滚。请核对记录、文件和导入来源的对应关系。
@@ -103,11 +105,11 @@ python deploy/installers/recovery_drill.py --from-ref v1.3.1 --require-node-buil
 在候选版本的 `core/api` 目录下，将 `DATABASE_URL` 指向测试副本，并设置 `CONFIG_DIR` 和 `THEMES_DIR`。如已启用插件，请将 `PLUGINS_DIR` 指向插件文件的副本。SQLite 数据库必须离线，且日志和 WAL 文件必须为空或不存在。PostgreSQL 使用一个只读事务。两条命令均输出 JSON，不调用外部服务。
 
 ```sh
-python -B -m scripts.upgrade_preflight --target 2.0.0-beta.2
+python -B -m scripts.upgrade_preflight --target 2.0.0-beta.3
 python -B -m scripts.upgrade_preflight --target 2.0.0
 ```
 
-第一条命令检查 2.0.0-beta.2 的要求。第二条根据已知的架构、页面区块、主题、插件、集成和队列预估 2.0.0 的兼容性。API 版本默认为目标版本。可用 `--target-api`、`--target-sdk` 和 `--target-plugin-api` 指定其他版本。在 1.9.0 测试环境中，当前启用的 Default 主题支持 1.9，但受 `<2.0.0` 限制，对 2.0 返回 `theme_incompatible`。请使用已通过测试的主题版本。仅修改版本上限无法证明兼容性。
+第一条命令检查 2.0.0-beta.3 的要求。第二条根据已知的架构、页面区块、主题、插件、集成和队列预估 2.0.0 的兼容性。API 版本默认为目标版本。可用 `--target-api`、`--target-sdk` 和 `--target-plugin-api` 指定其他版本。在 1.9.0 测试环境中，当前启用的 Default 主题支持 1.9，但受 `<2.0.0` 限制，对 2.0 返回 `theme_incompatible`。请使用已通过测试的主题版本。仅修改版本上限无法证明兼容性。
 
 退出码 0 表示没有已知阻碍，1 表示检查出错，2 表示存在阻碍或缺少证据。请解决 `blockers` 中的问题，为 `unknowns` 补充证据，并审查 `warnings` 和 `not_checked`。单独记录已批准的例外事项、原因、负责人和复查日期。例外事项不会改变检查失败的结果。修正后再次运行检查。
 
@@ -119,7 +121,7 @@ python -B -m scripts.upgrade_preflight --target 2.0.0
 python tests/compatibility/upgrade_path.py --latest-1x ../mdhaps-1.9.0 --candidate . --direct --require-2 --engine both --redis-docker --report upgrade-matrix.json
 ```
 
-在 SQLite 和 PostgreSQL 上各验证三条路径，包括从备份恢复。可从 1.3.1 直接升级至 2.0.0-beta.2，也可经保存的 1.9.0 副本升级。第三条路径从 1.9.0 开始。如需在最后一个 1.x 版本之前加入其他中间版本，请按升序重复指定 `--via`。
+在 SQLite 和 PostgreSQL 上各验证三条路径，包括从备份恢复。可从 1.3.1 直接升级至 2.0.0-beta.3，也可经保存的 1.9.0 副本升级。第三条路径从 1.9.0 开始。如需在最后一个 1.x 版本之前加入其他中间版本，请按升序重复指定 `--via`。
 
 每一步都核对数据库修订号、内容记录、译文、区块、媒体文件、表单和客户咨询，并测试新发布的内容和新咨询。[回滚](recovery.md)时将原始备份恢复到另一个空数据库，并使用旧版代码。快照中的数据必须保留，此后创建的测试记录必须消失。生产网站应提前暂停写入，或约定如何迁移备份后的更改。
 
@@ -152,10 +154,10 @@ python tests/compatibility/installation_probe.py installed --origin https://cms.
 python tests/compatibility/installation_probe.py rebooted --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
 ```
 
-创建并验证备份，将网站升级至 2.0.0-beta.2，再检查新旧数据。
+创建并验证备份，将网站升级至 2.0.0-beta.3，再检查新旧数据。
 
 ```sh
-python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.2 --receipt ../machine.json --disposable-site
+python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.3 --receipt ../machine.json --disposable-site
 ```
 
 恢复 1.3.1 代码和备份数据，保留检查记录文件。

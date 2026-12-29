@@ -23,29 +23,33 @@ A primeira resposta com status `202` informa o progresso. Consulte em intervalos
 
 Após o primeiro relatório, cada processo da API consulta o log de transações a cada cinco segundos. Alterações nos idiomas, domínio do site, tema, esquema, formulários ou mídia e lotes muito grandes podem gerar uma análise completa. Cada processo tem um cache local reconstruído ao reiniciar. A auditoria examina o conteúdo armazenado. Valide separadamente os códigos HTTP reais, as URLs canônicas e os links externos.
 
+Ao reabrir `/launch`, a API recalcula os totais de traduções dos conteúdos alterados. A auditoria de SEO em segundo plano atualiza os grupos de títulos e links afetados. Cada processo mantém seu próprio cache. A API verifica as permissões a cada solicitação.
+
 Com dados sintéticos de 100.000 registros em dez idiomas, uma análise completa levou 234 segundos. Com consultas ativas, uma alteração apareceu no relatório em 457–548 ms. O teste final com 32 editores concluiu 1.152 solicitações sem erros. O p95 geral foi de 2.932 ms. Use `tests/load/large_catalog.py` e `tests/load/editor_scale.py` apenas com um banco local descartável com o prefixo `mdhaps_scale_`. Essas medições não garantem a latência em produção.
 
-## Repetir o ensaio da versão 1.9
+## Testar carga mista na versão 2.0.0-beta.3
 
-Use uma cópia separada sem arquivos `.env`. São necessários Python 3.12, Node.js 24, pnpm, Docker para o Redis e PostgreSQL com `initdb`, `pg_ctl` e `createdb` no caminho de busca. Libere as portas 65389–65393. Execute os comandos na raiz como usuário comum. Escolha um nome novo para o diretório de resultados.
+Use uma cópia separada sem arquivos `.env`. São necessários Python 3.12, Node.js 24, pnpm, Docker para o Redis e PostgreSQL com `initdb`, `pg_ctl` e `createdb` no caminho de busca. Libere as portas 65389–65394. Execute os comandos na raiz como usuário comum. Escolha um nome novo para o diretório de resultados.
+
+O ambiente inicia instâncias separadas do Meilisearch 1.13.3 e do ClickHouse 24.8 no Docker. Para executar o Meilisearch localmente, acrescente a `scale_run.py` a opção `--meili-binary` com o caminho absoluto de um executável confiável da versão 1.13.3.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm turbo run build --filter=@mdhaps/theme-default
+pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
-python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_run.py --mixed --profile full --output measurements
 python tests/load/scale_gate.py measurements/full.json
 ```
 
-O ambiente temporário inclui 100.000 conteúdos e 820.000 versões em dez idiomas. Comece com 32 editores e depois passe para 64. Cada grupo faz três ensaios de 30 minutos com leitura do site, envio de formulários e auditoria de SEO em segundo plano. Use `--profile quick` para diagnóstico. O p95 geral do teste anterior não permite comparação direta com os valores por operação.
+O ambiente contém 100.000 publicações, 820.000 traduções em dez idiomas e uma página adicional do Studio com blocos. Primeiro trabalham 32 editores, depois 64. Cada grupo realiza três ensaios de 30 minutos com 1, 10 e 50 leitores simultâneos, respectivamente. Busca, análise, envio de formulários e auditoria de SEO em segundo plano funcionam em paralelo. Use `--profile quick` para diagnóstico.
 
-Com 32 editores, cada ensaio exige p95 de até 1 s para a lista, 1,5 s para salvar e 3 s para publicar. Com 64, meça a latência e o crescimento da fila. Em ambos os casos exigem-se menos de 0,1% de erros, preservação das alterações e solicitações confirmadas, relatório de SEO atualizado e fila vazia ao fim do processamento.
+Em cada ensaio, o p95 deve ficar em até 1 s para listar e salvar, 3 s para publicar e 1,5 s para carregar o HTML de cada tema, pesquisar e enviar formulários. A taxa de erros deve ser inferior a 0,1% por tipo de operação. Confira os contadores do ClickHouse e os índices de busca. Todas as alterações e solicitações confirmadas devem ser preservadas, o relatório de SEO deve estar atualizado e as filas devem ficar vazias após o processamento.
 
 ## Processo separado para a fila
 
 Por padrão, a API processa as tarefas de busca e de cache do tema. Para separá-las, execute primeiro em `core/api` o comando `python -m scripts.sync_worker` com `SYNC_EXTERNAL_WORKER=true`, o mesmo banco e as configurações dos canais ativos. Depois ative a opção em todas as instâncias da API e reinicie-as. O SEO permanece na API. Para reverter, desative a opção e reinicie a API antes de parar o processo separado.
 
-O teste interrompe o processo de cache por 30 segundos na metade de cada ensaio. Meça a idade da tarefa mais antiga e o tempo desde a reinicialização até concluir as tarefas acumuladas. A busca e a análise estão desligadas. Antes de cada piloto, combine o tempo de recuperação (RTO) e a perda de dados aceitável (RPO).
+O teste interrompe o processo de cache por 30 segundos na metade de cada ensaio. Meça a idade da tarefa mais antiga e o tempo desde a reinicialização até concluir as tarefas acumuladas. Antes de cada piloto, combine o tempo de recuperação (RTO) e a perda de dados aceitável (RPO).
 
 ## Resultados do ensaio da versão 1.9
 

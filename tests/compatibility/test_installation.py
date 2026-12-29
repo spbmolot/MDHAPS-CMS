@@ -57,6 +57,7 @@ class InstallationTests(unittest.TestCase):
             "1.9.0",
             "2.0.0-beta.1",
             "2.0.0-beta.2",
+            "2.0.0-beta.3",
             "2.0.0-beta.10",
             "2.0.0-rc.1",
             "2.0.0",

@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 
 from scale_scenario import TARGETS
+from scale_mixed import READERS
+from large_catalog import TEXT
 
 OPS = {"list", "open", "save", "publish", "unpublish", "form", "read", "seo"}
 
@@ -28,6 +30,20 @@ def evaluate(report, *, strict=True):
     try:
         meta = report["meta"]
         runs = report["runs"]
+        mixed = bool(meta.get("search") or meta.get("analytics") or "readers" in meta)
+        ops_required = OPS | {"studio", "search", "collect"} if mixed else OPS
+        if mixed:
+            indexes = meta["search_documents"]
+            if (
+                meta["search"] is not True
+                or meta["analytics"] is not True
+                or set(indexes) != set(TEXT)
+                or indexes["en"] != meta["posts"]
+                or any(not count_of(n, 1) for n in indexes.values())
+                or meta["themes"] != ["default", "studio"]
+                or meta["readers"] != list(READERS)
+            ):
+                failures.append("mixed services")
         if strict:
             if report["profile"] != "full" or (
                 meta["posts"],
@@ -51,7 +67,7 @@ def evaluate(report, *, strict=True):
                 or row["elapsed_s"] < 1800
             ):
                 failures.append(label + " duration")
-            if set(ops) != OPS:
+            if set(ops) != ops_required:
                 failures.append(label + " unexpected or missing operations")
                 continue
             if (
@@ -74,8 +90,51 @@ def evaluate(report, *, strict=True):
             count = sum(x["count"] for x in ops.values())
             if not count or errors * 1000 >= count:
                 failures.append(label + " error rate")
-            if strict and n == 32:
-                for name, threshold in TARGETS.items():
+            if mixed:
+                if not count_of(row["search_verified"]) or row["search_verified"] != n:
+                    failures.append(label + " stale search versions")
+                readers = row["readers"]
+                if (
+                    not count_of(row["run"], 1)
+                    or row["run"] > len(READERS)
+                    or readers != READERS[row["run"] - 1]
+                ):
+                    failures.append(label + " reader cohort")
+                if (
+                    not count_of(row["min_reads"], 1)
+                    or not count_of(row["search_pending"])
+                    or row["search_pending"]
+                ):
+                    failures.append(label + " inactive reader or pending index jobs")
+                successful = {k: op["count"] - op["errors"] for k, op in ops.items()}
+                if (
+                    row["analytics"]
+                    != {
+                        "views": successful["collect"],
+                        "searches": successful["search"],
+                    }
+                    or successful["read"] + successful["studio"]
+                    != successful["collect"]
+                    or row["min_reads"] * readers > successful["collect"]
+                ):
+                    failures.append(label + " analytics reconciliation")
+                if strict and (
+                    successful["search"] < 850
+                    or row["min_reads"] < (1600 if readers == 1 else 200)
+                ):
+                    failures.append(label + " insufficient mixed traffic")
+            if strict:
+                if any(1000 * m["errors"] >= m["count"] for m in ops.values()):
+                    failures.append(label + " operation errors")
+                if (
+                    ops["read"]["count"] < (150 if mixed else 900)
+                    or ops["form"]["count"] < 170
+                ):
+                    failures.append(label + " insufficient traffic")
+                limits = (
+                    {**TARGETS, "studio": 1500, "search": 1500} if mixed else TARGETS
+                )
+                for name, threshold in limits.items():
                     if ops[name]["p95_ms"] > threshold:
                         failures.append(label + " " + name + " p95")
             checks = row["integrity"]

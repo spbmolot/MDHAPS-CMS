@@ -1,6 +1,6 @@
 # Visão geral do MDHAPS
 
-**A versão `2.0.0-beta.2` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**A versão `2.0.0-beta.3` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
@@ -10,10 +10,10 @@ O **Molotilo Digital Headless CMS** combina uma API de conteúdo em FastAPI com 
 
 ## Execução local
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-beta.2`.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 e Docker com Compose para o Redis. No Windows, abra o PowerShell em um caminho com a letra da unidade em maiúscula. Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-beta.3`.
 
 ```sh
-cd mdhaps-2.0.0-beta.2
+cd mdhaps-2.0.0-beta.3
 node -p "require('./package.json').version"
 node install.js --check
 node install.js
@@ -52,11 +52,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Atualizar para o MDHAPS 2.0.0-beta.2
+## Atualizar para o MDHAPS 2.0.0-beta.3
 
-A atualização de `1.3.1` para `2.0.0-beta.2` requer a migração `031`. Atualize a API, o painel e o tema ativo em conjunto. A comparação das traduções muda no PostgreSQL. A migração mantém as páginas existentes intactas. Consulte o [guia de traduções](translations.md).
+A atualização de `1.3.1` para `2.0.0-beta.3` requer a migração `032`. Atualize a API, o painel e o tema ativo em conjunto. A comparação das traduções muda no PostgreSQL. A migração mantém as páginas existentes intactas. Consulte o [guia de traduções](translations.md).
 
-Ao atualizar a cópia salva de 1.9.0, o banco permanece na revisão `031`. Os temas Default e Studio incluídos na beta declaram o intervalo `>=1.8.0 <2.1.0` para o CMS e a API. A compatibilidade é verificada com o contrato `2.0.0`. Repita a [verificação prévia](releases.md) para seus próprios temas e plugins.
+Ao atualizar a partir da versão 1.9.0 ou `2.0.0-beta.2`, migre o banco de dados de `031` para `032`. Os temas Default e Studio incluídos na beta declaram o intervalo `>=1.8.0 <2.1.0` para o CMS e a API. A compatibilidade é verificada com o contrato `2.0.0`. Repita a [verificação prévia](releases.md) para seus próprios temas e plugins.
 
 A versão candidata exige três projetos-piloto com autorização dos proprietários. Em um site de serviços, uma publicação e um catálogo, teste a migração, a entrega dos acessos, uma solicitação ou publicação, a atualização e a restauração. A versão estável exige 30 dias de observação por projeto sem erros críticos em aberto, perda de dados confirmados ou lacunas sem explicação. O prazo de suporte da linha 1.x ainda não foi definido.
 

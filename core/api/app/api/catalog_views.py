@@ -1,5 +1,5 @@
 """Compact public cards, article navigation and editor activity for large catalogues."""
-from bisect import insort
+from collections import Counter
 from datetime import UTC, datetime, time, timedelta
 from typing import Annotated
 
@@ -12,6 +12,7 @@ from app.core.datetimes import normalize_datetime_to_utc, utc_now
 from app.db.core_models import Content
 from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session
+from app.db.tag_index import matching_tags, tag_index
 from app.security.auth import TokenData, require_human_user
 from app.services.localization import overlay_translation_fields
 from app.services.studio import localized_fields
@@ -152,6 +153,19 @@ _PUBLISHED_POST = and_(Content.content_type_id == "post", Content.status == "pub
 _TAG_BATCH = 128
 
 
+def _known_posts(session, ids):
+    # All IDs came from a published-post query. Recheck visibility before
+    # returning data. Without the hint, SQLite often scans all published
+    # posts instead of seeking the few IDs by primary key.
+    if session.get_bind().dialect.name == "sqlite":
+        return and_(
+            Content.id.in_(ids),
+            func.likely(Content.content_type_id == "post"),
+            func.likely(Content.status == "published"),
+        )
+    return and_(Content.id.in_(ids), _PUBLISHED_POST)
+
+
 def _post_order(date, created, key, newer=False):
     if newer:
         return date.asc(), created.asc(), key.desc()
@@ -184,7 +198,10 @@ def _post_slice(size, *, anchor=None, newer=False):
                     Content.created_at < anchor.c.created_at,
                     and_(Content.created_at == anchor.c.created_at, Content.id > anchor.c.id),
                 )
-            rows = rows.where(boundary, or_(date != anchor.c.date, tie))
+            # Reference the single outer post directly. A second FROM
+            # for the anchor can make PostgreSQL walk the date index from
+            # its beginning and apply the boundary as a join filter.
+            rows = rows.where(boundary, or_(date != anchor.c.date, tie)).correlate(anchor)
         order = _post_order(date, Content.created_at, Content.id, newer)
         branch = rows.order_by(*(order[1:] if missing else order)).limit(size).subquery()
         branches.append(select(branch))
@@ -199,58 +216,64 @@ def _localized_tags(row):
     )
 
 
-async def _related(session, candidates, anchor):
+async def _related(session, candidates, anchor, locale):
     shared = _localized_tags(anchor)
     if not shared:
         return []
 
-    ranked = []
-
-    def consider(row, position):
-        if score := len(shared & _localized_tags(row)):
-            insort(ranked, (-score, position, row.id))
-            del ranked[3:]
-
-    # Apply the limit to IDs before joining translations or extracting JSON.
-    # Fetch one extra ID in case the anchor is among the newest articles.
+    # The recent prefix bounds JSON decoding, even for a tag unique to the anchor.
     recent = (await session.execute(_post_slice(_TAG_BATCH + 1))).scalars().all()
     positions = {key: i for i, key in enumerate(recent) if key != anchor.id}
+    ranked = []
+    frequency = Counter()
     if positions:
-        rows = await session.execute(candidates.where(Content.id.in_(list(positions))))
+        rows = await session.execute(candidates.where(_known_posts(session, list(positions))))
         for row in rows:
-            consider(row, positions[row.id])
+            matches = shared & _localized_tags(row)
+            if matches:
+                frequency.update(matches)
+                ranked.append((-len(matches), positions[row.id], row.id))
+        ranked.sort()
+        del ranked[3:]
 
-    # Only a perfect top three can rule out a better match in the archive.
-    if len(recent) > _TAG_BATCH and (len(ranked) < 3 or -ranked[-1][0] < len(shared)):
-        # One linear pass, with publication ranks computed on narrow keys.
-        # Never paginate with OFFSET or sort the joined translation payload.
-        older = (
-            select(
-                Content.id,
-                func.row_number()
-                .over(
-                    order_by=_post_order(
-                        func.coalesce(Content.published_at, Content.created_at),
-                        Content.created_at,
-                        Content.id,
-                    )
-                )
-                .label("position"),
+    floor = -ranked[-1][0] if len(ranked) == 3 else 0
+    if len(recent) > _TAG_BATCH and floor < len(shared):
+        # Older ties always lose. A challenger must match at least one tag
+        # outside ANY set of 'floor' tags. Drop the most frequent ones from
+        # the index probe, never from the score. E.g. garden + unique seeks
+        # only 'unique' instead of looking up every article about gardens.
+        probes = shared.difference(tag for tag, _ in frequency.most_common(floor))
+        seeds = matching_tags(
+            select(Content.id, tag_index.c.locale_id).select_from(Content).where(
+                _PUBLISHED_POST, Content.id != anchor.id, Content.id.not_in(recent)
+            ),
+            probes,
+            locale,
+        ).distinct().subquery()
+        idx = tag_index.alias("points")
+        score = func.count().label("score")
+        archive = (
+            select(Content.id, score)
+            .select_from(seeds)
+            .join(Content, Content.id == seeds.c.id)
+            .join(idx, and_(idx.c.content_id == seeds.c.id, idx.c.locale_id == seeds.c.locale_id))
+            .where(idx.c.tag.in_(shared))
+            .group_by(Content.id, Content.published_at, Content.created_at)
+            .having(func.count() > floor)
+            .order_by(
+                score.desc(),
+                *_post_order(
+                    func.coalesce(Content.published_at, Content.created_at),
+                    Content.created_at,
+                    Content.id,
+                ),
             )
-            .where(_PUBLISHED_POST, Content.id != anchor.id, Content.id.not_in(recent))
-            .subquery()
+            .limit(3)
         )
-        rows = await session.stream(
-            candidates.join(older, older.c.id == Content.id)
-            .add_columns(older.c.position)
-            .execution_options(yield_per=512)
-        )
-        try:
-            async for row in rows:
-                consider(row, len(recent) + row.position)
-        finally:
-            await rows.close()
-    return [key for _, _, key in ranked]
+        for position, row in enumerate(await session.execute(archive), len(recent)):
+            ranked.append((-row.score, position, row.id))
+        ranked.sort()
+    return [key for _, _, key in ranked[:3]]
 
 
 @router.get("/content/post/{slug}/navigation")
@@ -267,10 +290,9 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
         )
         .select_from(Content)
         .outerjoin(ContentTranslation, translated)
-        .where(_PUBLISHED_POST)
     )
     current = (
-        candidates.where(Content.slug == slug)
+        candidates.where(_PUBLISHED_POST, Content.slug == slug)
         .add_columns(
             func.coalesce(Content.published_at, Content.created_at).label("date"),
             Content.created_at,
@@ -290,7 +312,7 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
     if anchor is None:
         raise HTTPException(404, "Post not found")
     newer, older = anchor.newer, anchor.older
-    related = await _related(session, candidates, anchor)
+    related = await _related(session, candidates, anchor, locale)
     ids = set(related) | {x for x in (older, newer) if x}
     cards = {}
     if ids:
@@ -304,7 +326,7 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
             )
             .select_from(Content)
             .outerjoin(ContentTranslation, translated)
-            .where(_PUBLISHED_POST, Content.id.in_(ids))
+            .where(_known_posts(session, ids))
         )
         for key, name, date, original, overlay in rows:
             fields = overlay_translation_fields(original, overlay)

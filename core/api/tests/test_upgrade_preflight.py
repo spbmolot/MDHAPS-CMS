@@ -66,7 +66,7 @@ async def site(api, tmp_path, monkeypatch):
             await conn.execute(
                 text("CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
             )
-            await conn.execute(text("INSERT INTO alembic_version VALUES ('031')"))
+            await conn.execute(text("INSERT INTO alembic_version VALUES ('032')"))
     try:
         yield DiagnosticSettings(_env_file=None, database_url=url), engine
     finally:
@@ -86,7 +86,7 @@ async def test_snapshot_rejects_writes_and_does_not_initialize_defaults(site, tm
     assert result["status"] == "no_blockers_found"
     assert result["forecast"] is True
     assert result["database"]["read_only"] is True
-    assert result["database"]["revision"] == "031"
+    assert result["database"]["revision"] == "032"
     assert result["database"]["missing"] == []
     assert result == await examine(cfg, TARGET)
     async with engine.connect() as conn:
@@ -374,7 +374,7 @@ def test_cli_old_revision_does_not_create_files_or_change_snapshot(tmp_path, leg
     assert result.returncode == 2, result.stderr
     report = json.loads(result.stdout)
     assert report["database"]["revision"] == "028"
-    assert report["database"]["head"] == "031"
+    assert report["database"]["head"] == "032"
     assert report["target"] == TARGET
     assert "schema_upgrade_required" in codes(report)
     assert ("theme_incompatible" in codes(report)) is legacy_theme

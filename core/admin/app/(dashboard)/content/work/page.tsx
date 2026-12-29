@@ -292,7 +292,8 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
   const [published, setPublished] = useState(0);
   const { can, account, canVisit } = useAccess();
   const { t, locale } = useI18n();
-  const { schema } = useContentType(kind);
+  const { schema, error: schemaError } = useContentType(kind);
+  const [opening, setOpening] = useState<Workspace>();
   const path = `/api/editorial/${encodeURIComponent(kind)}/${encodeURIComponent(slug)}`;
   const key = 'editorial:' + account.id + path;
   const [view, setView] = useState<Workspace>();
@@ -329,14 +330,18 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     if (view && schema) setLaunchVisual(false);
   }, [view, schema]);
 
-  async function load(selected = '', code = lang, stamp = recovery.stamp(), expected?: Summary) {
+  async function fetchWorkspace(selected = '', signal?: AbortSignal): Promise<Workspace> {
     const response = await apiFetch(
       path + (selected ? '?revision=' + encodeURIComponent(selected) : ''),
-      { cache: 'no-store' }
+      { cache: 'no-store', signal }
     );
     if (!response.ok)
       throw Error((await parseApiErrorResponse(response, t('editorial.failed'))).message);
-    const data: Workspace = await response.json();
+    return response.json();
+  }
+
+  async function load(selected = '', code = lang, stamp = recovery.stamp(), expected?: Summary) {
+    const data = await fetchWorkspace(selected);
     if (expected && (data.latest?.id !== expected.id || data.latest?.lock !== expected.lock))
       throw Error(t('content.versionConflict'));
     setView(data);
@@ -345,15 +350,28 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     return data;
   }
 
-  // A new translation inherits only fields from the loaded schema. Do not
-  // repopulate it when changing the interface language reloads that schema.
-  const schemaReady = !!schema;
+  // Fetch both resources concurrently. Never initialise an editable translation
+  // from the generic fallback schema or repopulate after an interface language change.
   useEffect(() => {
-    if (!schemaReady) return;
-    load('', search.get('translation') || '')
-      .then(recovery.checkLocal)
-      .catch((e) => setError(e.message));
-  }, [path, schemaReady]);
+    const controller = new AbortController();
+    fetchWorkspace('', controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted) setOpening(data);
+      })
+      .catch((e) => {
+        if (!controller.signal.aborted) setError(e.message);
+      });
+    return () => controller.abort();
+  }, [path]);
+
+  useEffect(() => {
+    if (!schema || schemaError || !opening || view) return;
+    const code = search.get('translation') || '';
+    setView(opening);
+    populate(opening, Object.hasOwn(opening.languages, code) ? code : '');
+    recovery.checkLocal();
+    setOpening(undefined);
+  }, [schema, schemaError, opening, view]);
 
   async function run(action: string, extra: Record<string, unknown> = {}) {
     if (!view || inFlight.current) return;
@@ -434,6 +452,15 @@ function Work({ kind, slug }: { kind: string; slug: string }) {
     return () => clearTimeout(timer);
   }, [draft, dirty, busy, error, allowed, review]);
 
+  if (!view && (schemaError || error))
+    return (
+      <div className={alertError} role="alert">
+        {schemaError || error}
+        <button type="button" className={btnSecondary} onClick={() => window.location.reload()}>
+          {t('dashboard.refresh')}
+        </button>
+      </div>
+    );
   if (!view || !schema || !source)
     return <div className={error ? alertError : ''}>{error || t('common.loading')}</div>;
   const cannot = busy || dirty;

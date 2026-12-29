@@ -78,7 +78,7 @@ async def prepare(db, size, editors):
         "SELECT EXISTS(SELECT FROM webhooks WHERE is_active) OR EXISTS(SELECT FROM plugins)"
     ):
         raise ValueError("Use a clean lab without webhooks or plugins")
-    if await db.fetchval("SELECT count(*) FROM content") != size:
+    if await db.fetchval("SELECT count(*) FROM content WHERE content_type_id='post'") != size:
         raise ValueError("Lab size differs from --size")
     languages = await db.fetch("SELECT code FROM locales WHERE is_active")
     if {row["code"] for row in languages} != set(TEXT):

@@ -1,10 +1,10 @@
 # Importaciones y entorno de pruebas
 
-**`2.0.0-beta.2` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-beta.3` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
-[MDHAPS 2.0.0-beta.2](releases.md) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
+[MDHAPS 2.0.0-beta.3](releases.md) comprueba que controlas el sitio de origen antes de importar por dominio. Las imágenes se mantienen privadas durante la revisión. Instala la API y el panel de administración de la misma versión.
 
-Haz una copia de seguridad y aplica las migraciones hasta la `031` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
+Haz una copia de seguridad y aplica las migraciones hasta la `032` inclusive mediante `init_db.py`. Abre `/transfer` con `content:write`. La importación por dominio requiere además `settings:manage` y Redis. También necesitas Redis para guardar temporalmente imágenes de archivos.
 
 ## Quién puede trasladar contenidos
 
@@ -45,6 +45,8 @@ En Importación, elija WordPress por lotes. Verifique sus permisos sobre la inst
 Revise la lista y confirme por separado la creación de borradores. Solo entonces se copian las imágenes a la biblioteca. Los archivos pueden tener direcciones públicas antes de publicar el contenido. Los cambios y la posición de lectura se guardan juntos para cada lote. Puede cerrar la pestaña.
 
 Cada verificación permite 240 solicitudes, incluidas las comprobaciones de permisos y de las reglas del sitio. Vuelva a verificar la misma dirección después de 15 minutos o al agotar el cupo. Un código nuevo sustituye la sesión anterior. Tras una desconexión o un reinicio, abra la tarea y continúe desde el último lote guardado. Si la lista de origen cambió, repita la comparación.
+
+Tras una pausa, el asistente selecciona el último método de verificación del registro de la tarea y genera un código nuevo. El propietario del sitio de origen coloca el código y puede revocarlo. El enlace a los ajustes del complemento de WordPress no transmite el código. Pulsa el botón de verificación. Cuando se confirmen los permisos, el asistente reanudará el inventario o la comparación. La creación de borradores sigue requiriendo una confirmación aparte.
 
 Antes del lanzamiento, compare el original, la última importación y el borrador actual. Se conservan los cambios del equipo editorial. Revise los conflictos, las entradas ausentes y los archivos no disponibles. Cancelar conserva los archivos y distingue los borradores intactos de los editados. El propietario debe aprobar por separado la publicación y el cambio de dominio.
 

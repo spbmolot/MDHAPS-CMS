@@ -23,29 +23,33 @@ La primera respuesta con estado `202` indica el progreso. Consulta a intervalos 
 
 Tras el primer informe, cada proceso de la API consulta el registro de transacciones cada cinco segundos. Cambiar los idiomas, el dominio del sitio, el tema, el esquema, los formularios o los archivos multimedia, o procesar lotes muy grandes, puede exigir un análisis completo. Cada proceso tiene una caché local que se reconstruye al reiniciar. La auditoría examina el contenido almacenado. Valida por separado los códigos HTTP reales, las URL canónicas y los enlaces externos.
 
+Al volver a abrir `/launch`, la API recalcula los recuentos de traducciones de las entradas modificadas. La auditoría SEO en segundo plano actualiza los grupos de títulos y enlaces afectados. Cada proceso mantiene su propia caché. La API comprueba los permisos en cada solicitud.
+
 Con datos sintéticos de 100 000 registros en diez idiomas, un análisis completo tardó 234 segundos. Con consultas activas, un cambio apareció en el informe en 457–548 ms. La prueba final con 32 editores completó 1 152 solicitudes sin errores. El p95 global fue de 2 932 ms. Usa `tests/load/large_catalog.py` y `tests/load/editor_scale.py` solo con una base local desechable con prefijo `mdhaps_scale_`. Estas mediciones no garantizan la latencia en producción.
 
-## Repetir la prueba de la versión 1.9
+## Prueba de carga mixta en 2.0.0-beta.3
 
-Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Deje libres los puertos 65389–65393. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
+Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Deje libres los puertos 65389–65394. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
+
+El entorno inicia instancias independientes de Meilisearch 1.13.3 y ClickHouse 24.8 en Docker. Para ejecutar Meilisearch localmente, añada a `scale_run.py` la opción `--meili-binary` con la ruta absoluta a un ejecutable de confianza de la versión 1.13.3.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm turbo run build --filter=@mdhaps/theme-default
+pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
-python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_run.py --mixed --profile full --output measurements
 python tests/load/scale_gate.py measurements/full.json
 ```
 
-El entorno temporal contiene 100 000 contenidos y 820 000 versiones en diez idiomas. Primero trabajan 32 editores y luego 64. Cada grupo realiza tres pruebas de 30 minutos con lecturas del sitio, envío de formularios y auditoría SEO en segundo plano. Use `--profile quick` para el diagnóstico. El p95 combinado anterior no se puede comparar directamente con los valores de cada operación.
+El entorno contiene 100 000 entradas, 820 000 traducciones en diez idiomas y una página adicional de Studio con bloques. Primero trabajan 32 editores y luego 64. Cada grupo realiza tres pruebas de 30 minutos con 1, 10 y 50 lectores simultáneos, respectivamente. La búsqueda, la analítica, el envío de formularios y la auditoría SEO en segundo plano funcionan en paralelo. Use `--profile quick` para el diagnóstico.
 
-En cada prueba con 32 editores, los límites de p95 son 1 s para la lista, 1,5 s para guardar y 3 s para publicar. Con 64 editores se miden la latencia y el crecimiento de la cola. Ambos grupos exigen menos del 0,1 % de errores, conservar todos los cambios y solicitudes confirmados, un informe SEO actualizado y la cola vacía al terminar.
+En cada prueba, el p95 no debe superar 1 s para listar y guardar, 3 s para publicar y 1,5 s para cargar HTML en cada tema, buscar y enviar formularios. La tasa de errores debe ser inferior al 0,1 % por tipo de operación. Contraste los contadores de ClickHouse y los índices de búsqueda. Deben conservarse todos los cambios y envíos confirmados, el informe SEO debe estar al día y las colas deben quedar vacías.
 
 ## Proceso independiente para la cola
 
 Por defecto, la API procesa las tareas de búsqueda y caché del tema. Para separarlas, ejecute primero desde `core/api` el comando `python -m scripts.sync_worker` con `SYNC_EXTERNAL_WORKER=true`, la misma base y los canales configurados. Luego active la opción en todas las instancias de la API y reinícielas. El SEO sigue en la API. Para volver, desactive la opción y reinicie la API antes de detener el proceso independiente.
 
-El entorno detiene el proceso de caché durante 30 segundos a mitad de cada prueba. Mida la antigüedad de la tarea más antigua y el tiempo desde el reinicio hasta que se procesen las tareas acumuladas. La búsqueda y el análisis están desactivados. Antes de cada piloto acuerde el plazo de recuperación (RTO) y la pérdida de datos admisible (RPO).
+El entorno detiene el proceso de caché durante 30 segundos a mitad de cada prueba. Mida la antigüedad de la tarea más antigua y el tiempo desde el reinicio hasta que se procesen las tareas acumuladas. Antes de cada piloto acuerde el plazo de recuperación (RTO) y la pérdida de datos admisible (RPO).
 
 ## Resultados del ensayo de la versión 1.9
 

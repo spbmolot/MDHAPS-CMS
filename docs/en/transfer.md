@@ -1,10 +1,10 @@
 # Imports and sandbox
 
-**`2.0.0-beta.2` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-beta.3` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
-[MDHAPS 2.0.0-beta.2](releases.md) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
+[MDHAPS 2.0.0-beta.3](releases.md) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
 
-Back up the site and apply migrations through `031` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
+Back up the site and apply migrations through `032` with `init_db.py`. Open `/transfer` with `content:write`. Domain imports additionally require `settings:manage` and Redis. Staging images from files also requires Redis.
 
 ## Who may migrate content
 
@@ -45,6 +45,8 @@ Choose the WordPress batch option in Imports. Verify the exact installation, inc
 Review the list and explicitly confirm draft creation. Only this step copies images into the library. Uploaded files may have public URLs before publication. The worker saves each batch and its checkpoint together. You can close the tab.
 
 Each proof allows 240 requests including ownership and site policy checks. Verify the same address again after 15 minutes or when the quota runs out. A new challenge replaces the previous session. After a network interruption or a server restart, reopen the job and resume from the last committed batch. If the source list changed, run a new comparison.
+
+After a pause, the wizard selects the last verification method from the job log and issues a fresh code. The source site owner publishes the code and can revoke it. The link to the WordPress plugin settings does not transmit the code. Click the verification button. Once verification succeeds, the wizard resumes inventory or comparison. Creating drafts still requires separate confirmation.
 
 Before launch, compare the source, the last import and the current draft. Editor changes are preserved. Review conflicts, missing entries and unavailable files. Cancelling keeps files and distinguishes untouched drafts from edited ones. The owner must separately approve publication and domain cutover.
 

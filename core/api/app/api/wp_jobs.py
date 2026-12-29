@@ -21,9 +21,10 @@ from app.api.transfer_domain import (
 )
 from app.config import get_settings
 from app.core.datetimes import normalize_datetime_to_utc, utc_now
+from app.db.models.audit import AuditLog
 from app.db.models.wp_jobs import WordPressJob, WordPressRecord
 from app.security.auth import require_human_user
-from app.services import transfer_stage, wp_apply, wp_jobs, wp_reports, wp_source
+from app.services import domain_proof, transfer_stage, wp_apply, wp_jobs, wp_reports, wp_source
 from app.services.audit import record_audit, request_ip
 from app.services.content_types import ensure_content_types_initialized
 
@@ -39,6 +40,11 @@ class JobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     confirm: StrictBool = False
     stage_id: Identifier | None = None
+
+
+class CommandRequest(JobRequest):
+    expected_generation: int | None = Field(default=None, ge=0, strict=True)
+    expected_phase: Literal["inventory", "recheck", "apply"] | None = None
 
 
 class StartRequest(JobRequest):
@@ -119,6 +125,28 @@ async def describe(session: AsyncSession, job: WordPressJob) -> dict[str, Any]:
     return info
 
 
+async def renewal_hints(session: AsyncSession, jobs: list[WordPressJob], items: list[dict]) -> None:
+    """Remember only the public method. An audit entry never grants access."""
+    waiting = {
+        (job.owner, job.stage_id): info
+        for job, info in zip(jobs, items, strict=True)
+        if not info["proof_valid"] and info["status"] not in {"cancelled", "running"}
+    }
+    if not waiting:
+        return
+    rows = await session.execute(
+        select(AuditLog.user_id, AuditLog.entity_id, AuditLog.payload["method"].as_string())
+        .where(
+            AuditLog.entity_type == "transfer",
+            AuditLog.action == "transfer.verified",
+            AuditLog.entity_id.in_([stage for _, stage in waiting]),
+        )
+    )
+    for owner, stage_id, method in rows:
+        if (owner, stage_id) in waiting and method in domain_proof.methods:
+            waiting[owner, stage_id]["proof_method"] = method
+
+
 async def save(
     session: Session,
     user: Editor,
@@ -155,7 +183,10 @@ async def jobs(user: Editor, session: Session) -> dict[str, Any]:
         .order_by(WordPressJob.created_at.desc())
         .limit(30)
     )
-    return {"jobs": [await describe(session, job) for job in items]}
+    jobs = list(items)
+    details = [await describe(session, job) for job in jobs]
+    await renewal_hints(session, jobs, details)
+    return {"jobs": details}
 
 
 @router.post("", status_code=202)
@@ -204,7 +235,10 @@ async def start(
 
 @router.get("/{identifier}")
 async def progress(identifier: Identifier, user: Editor, session: Session) -> dict[str, Any]:
-    return await describe(session, await owned(session, user, identifier))
+    job = await owned(session, user, identifier)
+    info = await describe(session, job)
+    await renewal_hints(session, [job], [info])
+    return info
 
 
 async def classify(session: AsyncSession, job: WordPressJob) -> None:
@@ -239,13 +273,25 @@ async def classify(session: AsyncSession, job: WordPressJob) -> None:
 async def command(
     identifier: Identifier,
     action: Action,
-    body: JobRequest,
+    body: CommandRequest,
     user: Editor,
     session: Session,
     request: Request,
     background: BackgroundTasks,
 ) -> dict[str, Any]:
     job = await owned(session, user, identifier, lock=True)
+    # A renewed read must never resume a draft import paused by another
+    # tab. Check under the job lock before consuming the proof or queuing
+    # work. Older clients without either expectation still resume manually.
+    if body.expected_generation is not None or body.expected_phase is not None:
+        if (
+            action != "resume"
+            or body.expected_generation != job.generation
+            or body.expected_phase != job.phase
+        ):
+            raise HTTPException(409, "invalid_job")
+        if job.phase == "apply" and not body.confirm:
+            raise HTTPException(422, "confirmation_required")
     if action in ("apply", "cancel") and not body.confirm:
         raise HTTPException(422, "confirmation_required")
     if job.status == "cancelled":

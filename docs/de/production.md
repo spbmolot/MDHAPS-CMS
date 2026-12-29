@@ -1,6 +1,6 @@
 # Serverinstallation, Updates und Überwachung
 
-**`2.0.0-beta.2` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-beta.3` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 Verwenden Sie die Dienstinstaller auf einem isolierten Server, auf dem MDHAPS Website, Dienstnamen, ausgewählte Ports und Proxy-Konfiguration verwalten darf. Für Arbeitsplätze verwenden Sie den [lokalen Installer](installation.md). Planen Sie vor Änderungen ein Wartungsfenster und bereiten Sie eine [getestete Sicherung](recovery.md) vor.
 
@@ -139,16 +139,16 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 
 ## Laufenden Server aktualisieren
 
-1. Prüfen Sie freien Speicher, Werkzeugversionen und das letzte wiederherstellbare Archiv. Notieren Sie den aktuellen Commit oder das Release-Verzeichnis. Pausieren Sie Schreibzugriffe und warten Sie laufende Sicherungen ab. Testen Sie zuerst auf einer Staging-Kopie.
+1. Prüfen Sie freien Speicher, Werkzeugversionen und das letzte wiederherstellbare Archiv. Notieren Sie den aktuellen Commit oder das Release-Verzeichnis. Pausieren Sie Schreibzugriffe und warten Sie laufende Sicherungen ab. Testen Sie zuerst auf einer Staging-Kopie. Messen Sie die Dauer der Migration `032` an einer Kopie der Website. Halten Sie während des Updates die Schreibzugriffe an und reservieren Sie Speicherplatz für die Sicherung und den Schlagwortindex.
 2. Entpacken Sie das neue Release in ein separates Verzeichnis und starten Sie das Update von der installierten Website aus. Setzen Sie `MDHAPS_SOURCE_DIR` auf das Verzeichnis mit dem neuen Quellbaum. Standardmäßig entsteht ein Archiv `before-update`. Die Skripte können Dienste stoppen, die Datenbank migrieren, Anwendungen neu bauen und den Suchindex aktualisieren.
 3. Wiederholen Sie die Bereitschaftsprüfungen und eine echte Anmeldung. Prüfen Sie, ob geplante Sicherungen und Überwachung wieder laufen. Lassen Sie bei Fehlschlag den Verkehr gesperrt und folgen Sie der [Wiederherstellung](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.2 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.2'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +157,5 @@ Bei direkter Git-Anbindung entfernen Sie `MDHAPS_SOURCE_DIR` und verwenden dense
 Erstellen Sie das separate API-Image im Projektstamm. Das Beispiel nutzt Python 3.12. Verwenden Sie dauerhafte Volumes für Daten, Konfiguration, Uploads und Sicherungen. Übergeben Sie Verbindungsdaten und beide geheimen Schlüssel als Umgebungsvariablen. Der Linux-Beispieldienst startet `core/api/start.sh` mit `ENVIRONMENT=production`. Prüfen Sie nach dem Neustart `GET /api/health/ready`. Ist die Datenbank nicht erreichbar, wird HTTP 503 erwartet.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.2 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
 ```

@@ -63,8 +63,8 @@ def test_paged_issue_splices_match_full_rebuild_and_preserve_previous_generation
             n = int(uid[-3:])
             # Changing one group must preserve peer duplicates in another language.
             title = "new" if ids == current and uid in changes else str(n // 3)
-            audit.titles["en", title].add(key)
-            audit.titles["ru", str(n % 13)].add(key)
+            audit.add_title(("en", title), key)
+            audit.add_title(("ru", str(n % 13)), key)
             if n % 3 or (ids == current and uid in changes):
                 audit.issue(key, "links", "broken_link", "en")
             audit.issue(key, "metadata", "no_description", "ru")
@@ -72,7 +72,13 @@ def test_paged_issue_splices_match_full_rebuild_and_preserve_previous_generation
 
     prior = build(first)
     original = prior.select(None, "", None, False, 2)
-    delta = build(current, prior)
+    stable = build(first, prior)
+    assert stable.audit.titles is prior.audit.titles
+    assert stable.audit.issues is prior.audit.issues
+    assert stable.by_source is prior.by_source
+    assert stable.select(None, "", None, False, 2) == original
+    delta = build(current, stable)
+    assert stable.select(None, "", None, False, 2) == original
     full = build(current)
     assert prior.select(None, "", None, False, 2) == original
     assert delta.by_source == full.by_source
@@ -229,3 +235,49 @@ def test_concurrent_transactions_do_not_skip_or_replay_changes(api):
             assert (await changes_since(other, final))[1] == set()
 
     asyncio.run(run())
+
+
+def test_incremental_reuses_unchanged_indexes_and_bounds_bulk_invalidations(api, monkeypatch):
+    client, admin = api
+    create_post(client, admin, fields={"title": "Demo", "body": '<a href="/gone">Link</a>'})
+    monkeypatch.setattr(site_audit, "MAX_INCREMENT", 2)
+    original = site_audit.changes_since
+    reads = []
+    reports = []
+    scan = site_audit.scan
+
+    async def track(*args, **kwargs):
+        mark, changed = await original(*args, **kwargs)
+        reads.append(len(changed))
+        return mark, changed
+
+    async def remember(*args, **kwargs):
+        report = await scan(*args, **kwargs)
+        reports.append(report)
+        return report
+
+    monkeypatch.setattr(site_audit, "changes_since", track)
+    monkeypatch.setattr(site_audit, "scan", remember)
+    assert client.get(URL, headers=admin).json()["checked"] == 1
+    initial = reports[-1].audit
+    assert initial.missing[("page", "gone")] == {("post", "hello")}
+    assert client.put(
+        "/api/content/post/hello",
+        headers=admin,
+        json={"fields": {"title": "Demo", "body": '<a href="/elsewhere">Link</a>'}},
+    ).is_success
+    assert client.get(URL, headers=admin).json()["checked"] == 1
+    updated = reports[-1].audit
+    assert updated.catalog.media is initial.catalog.media
+    assert updated.catalog.forms is initial.catalog.forms
+    assert set(updated.missing) == {("page", "elsewhere")}
+    assert set(initial.missing) == {("page", "gone")}
+    assert updated.missing_by_source[("post", "hello")] == {("page", "elsewhere")}
+    for slug in ("first", "second", "third", "fourth"):
+        create_post(client, admin, slug)
+    reads.clear()
+    result = client.get(URL, headers=admin).json()
+    assert result["checked"] == 5
+    assert max(reads) == 3  # Limit plus one signals the full rebuild.
+    assert reports[-1].audit.catalog.media is not updated.catalog.media
+    assert result == client.get(URL + "?refresh=true", headers=admin).json()

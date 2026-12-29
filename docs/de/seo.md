@@ -23,29 +23,33 @@ Die erste Antwort mit Status `202` enthält den Fortschritt. Fragen Sie in zuneh
 
 Nach dem ersten Bericht prüft jeder API-Prozess alle fünf Sekunden das Transaktionsjournal. Änderungen an Sprachkonfiguration, Domain, Theme, Schema, Formularen oder Medien und sehr große Stapel können eine Vollprüfung auslösen. Der prozesslokale Cache wird nach Neustart neu aufgebaut. Die Prüfung untersucht gespeicherte Inhalte. Prüfen Sie tatsächliche HTTP-Statuscodes, kanonische URLs und externe Links separat.
 
+Beim erneuten Öffnen von `/launch` berechnet die API die Übersetzungszahlen für geänderte Beiträge neu. Die SEO-Hintergrundprüfung aktualisiert betroffene Titelgruppen und Links. Jeder Prozess hat einen eigenen Cache. Die API prüft die Berechtigungen bei jeder Anfrage erneut.
+
 Beim synthetischen Datensatz mit 100.000 Einträgen und zehn Sprachen dauerte eine Vollprüfung 234 Sekunden. Bei aktiver Abfrage erschien eine Änderung nach 457–548 ms im Bericht. Der letzte Lauf mit 32 Redaktionsmitgliedern verarbeitete 1.152 Anfragen fehlerfrei. Der Gesamtwert für p95 lag bei 2.932 ms. Nutzen Sie `tests/load/large_catalog.py` und `tests/load/editor_scale.py` nur mit einer entbehrlichen lokalen Testdatenbank mit Präfix `mdhaps_scale_`. Die Messwerte garantieren keine Produktionslatenz.
 
-## Den Test für 1.9 wiederholen
+## Gemischte Last mit 2.0.0-beta.3 testen
 
-Verwenden Sie eine eigene Arbeitskopie ohne `.env`-Dateien. Sie brauchen Python 3.12, Node.js 24, pnpm, Docker für Redis und PostgreSQL mit `initdb`, `pg_ctl` und `createdb` im Suchpfad. Halten Sie die Ports 65389–65393 frei. Führen Sie die Befehle im Stammverzeichnis ohne Root-Rechte aus. Wählen Sie einen neuen Namen für das Ausgabeverzeichnis.
+Verwenden Sie eine eigene Arbeitskopie ohne `.env`-Dateien. Sie brauchen Python 3.12, Node.js 24, pnpm, Docker für Redis und PostgreSQL mit `initdb`, `pg_ctl` und `createdb` im Suchpfad. Halten Sie die Ports 65389–65394 frei. Führen Sie die Befehle im Stammverzeichnis ohne Root-Rechte aus. Wählen Sie einen neuen Namen für das Ausgabeverzeichnis.
+
+Der Test startet eigene Instanzen von Meilisearch 1.13.3 und ClickHouse 24.8 in Docker. Um Meilisearch lokal zu starten, geben Sie bei `scale_run.py` mit `--meili-binary` den absoluten Pfad zu einer vertrauenswürdigen Programmdatei der Version 1.13.3 an.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm turbo run build --filter=@mdhaps/theme-default
+pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
-python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_run.py --mixed --profile full --output measurements
 python tests/load/scale_gate.py measurements/full.json
 ```
 
-Die temporäre Umgebung enthält 100.000 Inhalte mit 820.000 Sprachfassungen in zehn Sprachen. Zuerst arbeiten 32, dann 64 Redakteure. Jede Gruppe absolviert drei Durchläufe zu je 30 Minuten mit Seitenaufrufen, Formularen und SEO-Prüfungen im Hintergrund. `--profile quick` dient der Diagnose. Das frühere gemeinsame p95 oben lässt sich nicht direkt mit den Einzelwerten vergleichen.
+Die Testumgebung umfasst 100.000 Beiträge, 820.000 Übersetzungen in zehn Sprachen und eine zusätzliche Studio-Seite mit Blöcken. Zuerst arbeiten 32 Redakteure, dann 64. Jede Gruppe durchläuft drei Tests von je 30 Minuten mit 1, 10 und 50 gleichzeitigen Lesern. Suche, Analyse, Formularübermittlung und SEO-Hintergrundprüfung laufen parallel. Nutzen Sie `--profile quick` zur Fehlersuche.
 
-Bei 32 Redakteuren gilt in jedem Lauf ein p95 von höchstens 1 s für Listen, 1,5 s fürs Speichern und 3 s fürs Veröffentlichen. Bei 64 messen wir Latenz und Warteschlangenwachstum. Beide Gruppen erfordern weniger als 0,1 % Fehler, alle bestätigten Änderungen und Anfragen, einen aktuellen SEO-Bericht und eine leere Warteschlange am Ende.
+Für jeden Lauf gelten p95-Obergrenzen von 1 s für Listen und Speichern, 3 s für das Veröffentlichen und jeweils 1,5 s für HTML in beiden Themes, Suche und Formularübermittlung. Die Fehlerquote muss je Vorgangstyp unter 0,1 % liegen. Gleichen Sie die ClickHouse-Zähler und Suchindizes ab. Alle bestätigten Änderungen und Anfragen müssen erhalten bleiben, der SEO-Bericht muss aktuell sein und die Warteschlangen müssen sich vollständig leeren.
 
 ## Eigener Prozess für die Warteschlange
 
 Die API verarbeitet standardmäßig Such- und Theme-Cache-Aufträge. Zum Auslagern starten Sie zunächst in `core/api` den Befehl `python -m scripts.sync_worker` mit `SYNC_EXTERNAL_WORKER=true`, derselben Datenbank und den konfigurierten Kanälen. Aktivieren Sie danach das Flag auf allen API-Instanzen und starten Sie diese neu. SEO bleibt in der API. Für die Rückkehr deaktivieren Sie das Flag, starten die API neu und stoppen dann den separaten Prozess.
 
-Der Test hält den Cache-Prozess in der Mitte jedes Laufs 30 Sekunden an. Messen Sie das Alter des ältesten Auftrags und die Zeit vom Neustart bis zur Erledigung des Rückstands. Suche und Analyse sind deaktiviert. Vereinbaren Sie vor jedem Pilotprojekt die Wiederherstellungszeit (RTO) und den zulässigen Datenverlust (RPO).
+Der Test hält den Cache-Prozess in der Mitte jedes Laufs 30 Sekunden an. Messen Sie das Alter des ältesten Auftrags und die Zeit vom Neustart bis zur Erledigung des Rückstands. Vereinbaren Sie vor jedem Pilotprojekt die Wiederherstellungszeit (RTO) und den zulässigen Datenverlust (RPO).
 
 ## Ergebnis des Tests für 1.9
 

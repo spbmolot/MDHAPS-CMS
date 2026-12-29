@@ -196,6 +196,10 @@ class Catalog:
     entries: dict[Key, dict]
     forms: set[str]
     media: set[str]
+    prefixes: set[str] = field(init=False)
+
+    def __post_init__(self):
+        self.prefixes = LANGUAGES if self.studio else self.languages | LANGUAGES
 
     def resolve(
         self, key: Key, ref: Reference, *, remember_missing: bool = False
@@ -230,8 +234,7 @@ class Catalog:
             parts = path.strip("/").split("/") if path.strip("/") else []
             # Studio has a fixed set of page prefixes, independent of enabled
             # content locales. Service and specialist pages use ?lang= instead.
-            prefixes = LANGUAGES if self.studio else self.languages | LANGUAGES
-            prefixed = bool(parts and parts[0] in prefixes)
+            prefixed = bool(parts and parts[0] in self.prefixes)
             if prefixed:
                 parts.pop(0)
             if not parts:
@@ -269,12 +272,24 @@ class Audit:
     catalog: Catalog
     collect_edges: bool = True
     issues: list[dict] = field(default_factory=list)
-    titles: dict[tuple[str, str], set[Key]] = field(default_factory=lambda: defaultdict(set))
+    # Most titles are unique. A singleton tuple is smaller than one set per
+    # language per source. Promote to a set only when a duplicate appears.
+    titles: dict[tuple[str, str], tuple[Key] | set[Key]] = field(default_factory=dict)
     graph: dict[Key, dict[Key, set]] = field(
         default_factory=lambda: defaultdict(lambda: defaultdict(set))
     )
     reverse: dict[Key, list[Key]] = field(default_factory=lambda: defaultdict(list))
     missing: dict[Key, set[Key]] = field(default_factory=lambda: defaultdict(set))
+    missing_by_source: dict[Key, set[Key]] = field(default_factory=lambda: defaultdict(set))
+
+    def add_title(self, token: tuple[str, str], key: Key) -> None:
+        existing = self.titles.get(token)
+        if existing is None:
+            self.titles[token] = (key,)
+        elif isinstance(existing, set):
+            existing.add(key)
+        else:
+            self.titles[token] = {existing[0], key}
 
     def issue(
         self, key: Key, group: str, code: str, locale: str = "", path: str = "", detail: str = ""
@@ -308,6 +323,7 @@ class Audit:
             target, problem = self.catalog.resolve(key, ref, remember_missing=self.collect_edges)
             if target and target not in self.catalog.entries:
                 self.missing[target].add(key)
+                self.missing_by_source[key].add(target)
                 target = None
             if self.collect_edges and target and target != key:
                 if target not in self.graph[key]:
@@ -324,7 +340,6 @@ class Audit:
             return
         for path, code in headings:
             self.issue(key, "headings", code, locale, path)
-        effective = overlay_translation_fields(base or {}, fields)
         meta = meta or {}
         title = text(meta.get("title"), fields.get("meta_title"), fields.get("title"))
         if not locale and text(meta.get("title")) == text(fields.get("title")):
@@ -335,7 +350,7 @@ class Audit:
         if not title:
             self.issue(key, "metadata", "no_title", locale, "meta.title")
         else:
-            self.titles[locale, " ".join(title.casefold().split())].add(key)
+            self.add_title((locale, " ".join(title.casefold().split())), key)
             if len(title) > 65:
                 self.issue(key, "metadata", "long_title", locale, "meta.title", str(len(title)))
         if not description:
@@ -351,11 +366,16 @@ class Audit:
             )
 
         if key[0] == "page":
+            effective = overlay_translation_fields(base or {}, fields)
             missing = missing_page_heading(effective, self.catalog.studio)
             if missing:
                 self.issue(key, "headings", "missing_h1", locale, missing)
-        elif not text(effective.get("title")):
-            self.issue(key, "headings", "missing_h1", locale, "title")
+        elif not text(fields.get("title")):
+            # For non-page records only the title can supply H1. Most translated
+            # articles already have it, so avoid overlaying the entire document.
+            effective = overlay_translation_fields(base or {}, {"title": fields.get("title")})
+            if not text(effective.get("title")):
+                self.issue(key, "headings", "missing_h1", locale, "title")
 
     def duplicates(self, changed=None):
         # When a title group changes, every remaining member may need a

@@ -54,7 +54,7 @@ def verify_schema(env, phase, expected):
            to_regclass('public.editorial_policy') IS NOT NULL, EXISTS (
                 SELECT FROM information_schema.columns
                 WHERE table_schema='public' AND table_name='editor_discussions' AND column_name='block_id'
-           )
+           ), to_regclass('public.ix_tag_lookup') IS NOT NULL
         FROM public.alembic_version
     """
     result = subprocess.check_output(
@@ -62,19 +62,21 @@ def verify_schema(env, phase, expected):
         env=env, text=True,
     ).strip()
     revision, *flags = result.split("|")
-    if revision != expected or len(flags) != 7 or any(value not in ("t", "f") for value in flags):
+    if revision != expected or len(flags) != 8 or any(value not in ("t", "f") for value in flags):
         raise RuntimeError(f"{phase}: expected PostgreSQL revision {expected}, got {result!r}")
-    indexed, projection, comparison, parts, jobs, policy, anchors = flags
-    if revision in ("025", "026", "027", "028", "029", "030", "031"):
+    indexed, projection, comparison, parts, jobs, policy, anchors, tags = flags
+    if revision in ("025", "026", "027", "028", "029", "030", "031", "032"):
+        if (tags == "t") != (revision == "032"):
+            raise RuntimeError(f"{phase}: incorrect tag index for revision {revision}")
         if (indexed == "t") != (revision != "025"):
             raise RuntimeError(f"{phase}: incorrect editor order index for revision {revision}")
-        if (projection == "t") != (revision in ("027", "028", "029", "030", "031")):
+        if (projection == "t") != (revision in ("027", "028", "029", "030", "031", "032")):
             raise RuntimeError(f"{phase}: incorrect translation function for revision {revision}")
-        if policy != anchors or (policy == "t") != (revision == "031"):
+        if policy != anchors or (policy == "t") != (revision in ("031", "032")):
             raise RuntimeError(f"{phase}: incorrect editorial schema for revision {revision}")
-        if (jobs == "t") != (revision in ("030", "031")):
+        if (jobs == "t") != (revision in ("030", "031", "032")):
             raise RuntimeError(f"{phase}: incorrect WordPress job table for revision {revision}")
-        if comparison != parts or (comparison == "t") != (revision in ("029", "030", "031")):
+        if comparison != parts or (comparison == "t") != (revision in ("029", "030", "031", "032")):
             raise RuntimeError(f"{phase}: incorrect block comparison functions for revision {revision}")
     print(f"PostgreSQL {phase} revision {revision}, editor order index {indexed}, "
           f"translation function {projection}, block comparison {comparison}", flush=True)
@@ -206,7 +208,7 @@ def exercise(args, work, stack):
         run(sys.executable, "app/db/init_db.py", *cmd, cwd=site / "core/api", env=env)
 
     def receipt(seed=False):
-        if before not in ("028", "029", "030", "031"):
+        if before not in ("028", "029", "030", "031", "032"):
             return
         sql = (
             "INSERT INTO imported_sources (source_key, fingerprint, content_id, created_at) "

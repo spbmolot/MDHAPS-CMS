@@ -224,7 +224,7 @@ function Approval({
       data-testid="wp-approval"
     >
       {choice === 'cancel' && <p>{w.stop}</p>}
-      {choice === 'apply' && <p>{w.confirm}</p>}
+      {(choice === 'apply' || (choice === 'resume' && job.phase === 'apply')) && <p>{w.confirm}</p>}
       {job.media && (choice === 'apply' || (choice === 'resume' && job.phase === 'apply')) && (
         <p className={alertWarning}>{w.photos}</p>
       )}
@@ -325,9 +325,9 @@ export default function WordPressBatches(props: Props) {
     setRefresh((n) => n + 1);
   }
 
-  async function submit(command: JobAction | 'start', options?: Options) {
+  async function submit(command: JobAction | 'start', options?: Options, renewed?: string) {
     if (busy || unknownResult || (command !== 'start' && !path)) return;
-    const proof = verifiedSite && stage?.id;
+    const proof = renewed ?? (verifiedSite && stage?.id);
     if (proof) onAssign();
     setBusy(true);
     onBusy(true);
@@ -339,7 +339,13 @@ export default function WordPressBatches(props: Props) {
         {
           ...options,
           ...(proof ? { stage_id: proof } : {}),
-          ...(['start', 'apply', 'cancel'].includes(command) ? { confirm: true } : {}),
+          ...(command === 'resume' && job
+            ? { expected_generation: job.generation, expected_phase: job.phase }
+            : {}),
+          ...(['start', 'apply', 'cancel'].includes(command) ||
+          (command === 'resume' && job?.phase === 'apply' && !renewed)
+            ? { confirm: true }
+            : {}),
         }
       );
       clear();
@@ -361,6 +367,9 @@ export default function WordPressBatches(props: Props) {
         onVerified(undefined);
         onStage(undefined);
         setExpired(false);
+        // A verified code can expire before the job accepts it. Start with
+        // a fresh challenge and require the operator to reassert ownership.
+        setRefresh((n) => n + 1);
         if (job && command !== 'start') {
           setJob({ ...job, proof_valid: false });
           setChoice(command);
@@ -376,7 +385,12 @@ export default function WordPressBatches(props: Props) {
 
   function choose(command: JobAction) {
     if (!job) return;
-    if (command === 'apply' || command === 'cancel' || (command !== 'pause' && needsProof(job))) {
+    if (
+      command === 'apply' ||
+      command === 'cancel' ||
+      (command === 'resume' && job.phase === 'apply') ||
+      (command !== 'pause' && needsProof(job))
+    ) {
       setChoice(command);
     } else {
       void submit(command);
@@ -385,6 +399,13 @@ export default function WordPressBatches(props: Props) {
 
   const showVerification =
     creating || (!!choice && choice !== 'cancel' && !!job && needsProof(job));
+  // Explicitly resume only an inventory or comparison. Keep a separate approval
+  // before any draft or attachment can be written.
+  const resumeRead =
+    choice === 'resume' &&
+    job &&
+    (job.phase === 'inventory' || job.phase === 'recheck') &&
+    Number.isSafeInteger(job.generation);
   const running = jobs?.some((item) => item.status === 'running');
   const showHistory = !job && !creating;
 
@@ -581,6 +602,7 @@ export default function WordPressBatches(props: Props) {
       </section>
       {!unknownResult && showVerification && !verifiedSite && (
         <DomainTransfer
+          key={refresh}
           stage={stage}
           onStage={onStage}
           onBusy={(value) => {
@@ -589,9 +611,12 @@ export default function WordPressBatches(props: Props) {
           }}
           verifyOnly={{
             site: job?.site,
-            onVerified: (site) => {
+            method: job?.proof_method,
+            actionLabel: resumeRead ? action.resume : undefined,
+            onVerified: async (site, id) => {
               setError(undefined);
-              onVerified(site);
+              if (resumeRead) await submit('resume', undefined, id);
+              else onVerified(site);
             },
             close: clear,
           }}

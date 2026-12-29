@@ -69,6 +69,7 @@ class Cache:
 
 _caches: WeakKeyDictionary = WeakKeyDictionary()
 logger = logging.getLogger(__name__)
+MAX_INCREMENT = 10_000
 
 
 async def inputs(session: AsyncSession) -> Inputs:
@@ -160,7 +161,7 @@ async def scan(
         ids = await asyncio.to_thread(affected, previous, dirty, changed)
         # A single renamed target can have more backlinks than the database
         # supports bind parameters. Keep every incremental query bounded.
-        if len(ids) > 10000:
+        if len(ids) > MAX_INCREMENT:
             cache.mode = "full"
             return await scan(session, source, None, set(), watermark, cache)
         items = previous.audit.catalog.entries.copy()
@@ -176,18 +177,32 @@ async def scan(
         ids = set()
         cache.total = len(items)
         by_id = {r["id"]: key for key, r in items.items()}
+    # An incremental run already checked the signatures in this transaction.
+    # Reuse both immutable indexes instead of fetching the media library again.
+    if previous is not None:
+        forms = previous.audit.catalog.forms
+        media = previous.audit.catalog.media
+    else:
+        forms = set(await session.scalars(select(Form.slug).where(Form.published)))
+        media = set()
+        stream = await session.stream(
+            select(Media.url, Media.variants).execution_options(yield_per=1024)
+        )
+        try:
+            async for url, variants in stream:
+                for link in [url, *(v.get("url") for v in variants or [] if isinstance(v, dict))]:
+                    if isinstance(link, str) and link.startswith("/uploads/"):
+                        media.add(link)
+        finally:
+            await stream.close()
     catalog = Catalog(
         studio=source.studio,
         site=source.domain,
         languages={code for _, code, _ in source.locales},
         entries=items,
-        forms=set(await session.scalars(select(Form.slug).where(Form.published))),
-        media=set(),
+        forms=forms,
+        media=media,
     )
-    for url, variants in await session.execute(select(Media.url, Media.variants)):
-        for link in [url, *(v.get("url") for v in variants or [] if isinstance(v, dict))]:
-            if isinstance(link, str) and link.startswith("/uploads/"):
-                catalog.media.add(link)
 
     audit = Audit(catalog)
     schema = source.schema
@@ -251,7 +266,7 @@ async def scan(
             await cursor.close()
     originals.clear()
     cache.processed = cache.total
-    return await asyncio.to_thread(finish, source, audit, watermark, previous, ids)
+    return await asyncio.to_thread(finish, source, audit, watermark, previous, ids, by_id)
 
 
 async def _rebuild(engine, cache: Cache, refresh: bool):
@@ -265,8 +280,10 @@ async def _rebuild(engine, cache: Cache, refresh: bool):
             current = await inputs(session)
             if refresh or previous is None or current != previous.inputs:
                 previous = None
-            watermark, ids = await changes_since(session, previous.watermark if previous else None)
-            if len(ids) > 10000 or (previous and watermark.high < previous.watermark.high):
+            watermark, ids = await changes_since(
+                session, previous.watermark if previous else None, limit=MAX_INCREMENT + 1
+            )
+            if len(ids) > MAX_INCREMENT or (previous and watermark.high < previous.watermark.high):
                 previous = None
             cache.mode = "incremental" if previous else "full"
             if previous and not ids:
@@ -289,19 +306,28 @@ async def request_report(session: AsyncSession, refresh: bool = False) -> Cache:
     if cache.task or (cache.failed and not refresh):
         return cache
     previous = cache.report
-    current = await inputs(session)
-    full = refresh or previous is None or current != previous.inputs
-    if not full:
-        watermark, ids = await changes_since(session, previous.watermark)
-        if not ids and watermark.high >= previous.watermark.high:
-            return cache
+    full = refresh or previous is None
+    ids: set[str] = set()
+    if full:
+        # Keep the one-time schema seed out of the read-only worker transaction.
+        # The worker itself takes the first expensive media/form fingerprint.
+        await ensure_content_types_initialized(session, get_settings())
+    elif previous is not None:
+        full = await inputs(session) != previous.inputs
+        if not full:
+            watermark, ids = await changes_since(
+                session, previous.watermark, limit=MAX_INCREMENT + 1
+            )
+            if not ids and watermark.high >= previous.watermark.high:
+                return cache
+            full = len(ids) > MAX_INCREMENT or watermark.high < previous.watermark.high
     # There is no await between the final generation check and task assignment.
     if cache.task is None and cache.report is previous:
         cache.failed = False
         cache.mode = "full" if full else "incremental"
         cache.processed = 0
         cache.total = 0 if full else len(ids)
-        cache.task = asyncio.create_task(_rebuild(engine, cache, refresh), name="site-audit")
+        cache.task = asyncio.create_task(_rebuild(engine, cache, full), name="site-audit")
     return cache
 
 

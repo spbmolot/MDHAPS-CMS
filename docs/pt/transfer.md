@@ -1,10 +1,10 @@
 # Importações e ambiente de testes
 
-**A versão `2.0.0-beta.2` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**A versão `2.0.0-beta.3` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
-O [MDHAPS 2.0.0-beta.2](releases.md) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
+O [MDHAPS 2.0.0-beta.3](releases.md) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
 
-Faça um backup do site e aplique as migrações até a `031` inclusive com `init_db.py`. Abra `/transfer` com a permissão `content:write`. Para importar por domínio, você também precisa de `settings:manage` e do Redis. O armazenamento temporário de imagens de arquivos também exige o Redis.
+Faça um backup do site e aplique as migrações até a `032` inclusive com `init_db.py`. Abra `/transfer` com a permissão `content:write`. Para importar por domínio, você também precisa de `settings:manage` e do Redis. O armazenamento temporário de imagens de arquivos também exige o Redis.
 
 ## Quem pode transferir conteúdo
 
@@ -45,6 +45,8 @@ Na área de importação, escolha WordPress em lotes. Confirme o acesso à insta
 Confira a lista e confirme a criação dos rascunhos em separado. Só nessa etapa as imagens entram na biblioteca. Os arquivos podem ter endereços públicos antes da publicação. O sistema salva as alterações e a posição de leitura de cada lote juntas. Você pode fechar a aba.
 
 Cada verificação permite 240 solicitações, incluindo a confirmação do acesso e das regras do site. Verifique o mesmo endereço novamente após 15 minutos ou ao atingir a cota. Um novo código substitui a sessão anterior. Após uma falha de conexão ou uma reinicialização, abra a tarefa e continue do último lote salvo. Se a lista de origem mudou, refaça a comparação.
+
+Após uma pausa, o assistente seleciona o último método de verificação registrado no histórico da tarefa e emite um novo código. O proprietário do site de origem publica o código e pode revogá-lo. O link para as configurações do plugin do WordPress não envia o código. Clique no botão de verificação. Após a confirmação, o assistente retoma o inventário ou a comparação. A criação de rascunhos ainda exige uma confirmação separada.
 
 Antes do lançamento, compare o original, a última importação e o rascunho atual. As alterações da equipe editorial são preservadas. Confira conflitos, itens ausentes e arquivos indisponíveis. O cancelamento mantém os arquivos e diferencia os rascunhos intactos dos editados. O proprietário deve aprovar a publicação e a troca de domínio separadamente.
 

@@ -1,23 +1,25 @@
 # Source and manual releases
 
-**`2.0.0-beta.2` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-beta.3` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 ## Changes in this beta
 
-In `2.0.0-beta.2` the database stays at revision `031`. Update the API, workers and admin together. Check the [backup](recovery.md), [queue](content.md), [translations](translations.md) and [launch readiness](seo.md) before continuing.
+Upgrading from `2.0.0-beta.2` to `2.0.0-beta.3` requires migration `031` → `032`. Update the API, workers and admin together. Check the [backup](recovery.md), [queue](content.md), [translations](translations.md) and [launch readiness](seo.md) before continuing.
+
+Migration `032` indexes tags on existing entries and published translations. The site uses this index to filter by tag and find related articles. Each tag edit updates the index in the same transaction. Time migration `032` on a copy of the site. Pause writes during the upgrade and allow disk space for both the backup and the tag index.
 
 ## What to download
 
-The files below come from one local build of `2.0.0-beta.2`. Published versions are on the [MDHAPS releases page](https://github.com/spbmolot/MDHAPS-CMS/releases).
+The files below come from one local build of `2.0.0-beta.3`. Published versions are on the [MDHAPS releases page](https://github.com/spbmolot/MDHAPS-CMS/releases).
 
 | File                           | Purpose                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------- |
-| `mdhaps-2.0.0-beta.2.tar.gz`          | Linux sources with installers and configuration examples                        |
-| `mdhaps-2.0.0-beta.2.zip`             | The same files in ZIP format for Windows                                        |
+| `mdhaps-2.0.0-beta.3.tar.gz`          | Linux sources with installers and configuration examples                        |
+| `mdhaps-2.0.0-beta.3.zip`             | The same files in ZIP format for Windows                                        |
 | `manifest.json`                | Git revision, tool versions, paths, sizes, permissions and SHA-256 of each file |
 | `SHA256SUMS`                   | Checksums for both source archives and the manifest                             |
-| `mdhaps-2.0.0-beta.2-docs.zip`        | Offline manual in ten languages                                                 |
-| `mdhaps-2.0.0-beta.2-docs.zip.sha256` | Manual checksum                                                                 |
+| `mdhaps-2.0.0-beta.3-docs.zip`        | Offline manual in ten languages                                                 |
+| `mdhaps-2.0.0-beta.3-docs.zip.sha256` | Manual checksum                                                                 |
 
 Use the project-named assets. GitHub’s automatic Source code archives may differ in content and checksums. Installation downloads dependencies over the network. To read the manual offline, extract the entire manual archive and open `index.html` in the resulting folder.
 
@@ -28,14 +30,14 @@ Download your platform archive and `SHA256SUMS` into one folder. Confirm the rep
 On Linux, run these commands in the download folder. To check all three files together, download both archives and the manifest and run `sha256sum --check SHA256SUMS`.
 
 ```bash
-grep -F '  mdhaps-2.0.0-beta.2.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-2.0.0-beta.2.tar.gz
+grep -F '  mdhaps-2.0.0-beta.3.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-2.0.0-beta.3.tar.gz
 ```
 
 On Windows, use PowerShell. Choose an unused extraction path.
 
 ```powershell
-$archive = "mdhaps-2.0.0-beta.2.zip"
+$archive = "mdhaps-2.0.0-beta.3.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -44,7 +46,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-After verification, open `mdhaps-2.0.0-beta.2` and follow the [installation guide](installation.md). Keep the manifest and archive so you can restore this exact program version during a rollback.
+After verification, open `mdhaps-2.0.0-beta.3` and follow the [installation guide](installation.md). Keep the manifest and archive so you can restore this exact program version during a rollback.
 
 ## Local builds for maintainers
 
@@ -76,8 +78,8 @@ python tools/release/manual.py
 Find sources in `dist/release` and the offline manual in `dist/manual`. Use empty output folders for a new build. You can choose a different source output directory. This example also checks that the requested tag matches the version number.
 
 ```sh
-python tools/release/source.py build --tag v2.0.0-beta.2 --output dist/candidate
-python tools/release/source.py verify --tag v2.0.0-beta.2 --output dist/candidate
+python tools/release/source.py build --tag v2.0.0-beta.3 --output dist/candidate
+python tools/release/source.py verify --tag v2.0.0-beta.3 --output dist/candidate
 ```
 
 The builder checks paths, file types, modes and contents in both archives against Git. It rejects links, case collisions, local environment files and common runtime data in source directories. Review the changes by hand before pushing. A path filter cannot detect a secret embedded in source code. Also review [licensing and attribution](licensing.md).
@@ -86,10 +88,10 @@ The builder checks paths, file types, modes and contents in both archives agains
 
 A release candidate requires three pilots with permission from their owners. On a services site, a publication and a catalogue, test migration, access handover, an enquiry or publication, upgrade and recovery. A stable release requires 30 days of observation for each project with no open critical bugs, lost acknowledged data or unexplained gaps. The 1.x support period is undecided.
 
-1. [CI](../../.github/workflows/ci.yml) tests SQLite and the [rollback check](../../.github/workflows/profile.yml) tests PostgreSQL through nginx. Both start with the code from `v1.0.0`, upgrade the schema from `026` to `031` and verify that the previous version and its data can be restored. To repeat the SQLite test locally, run `python deploy/installers/recovery_drill.py --require-node-build` in a Git clone with the release tag.
+1. [CI](../../.github/workflows/ci.yml) tests SQLite and the [rollback check](../../.github/workflows/profile.yml) tests PostgreSQL through nginx. Both start with the code from `v1.0.0`, upgrade the schema from `026` to `032` and verify that the previous version and its data can be restored. To repeat the SQLite test locally, run `python deploy/installers/recovery_drill.py --require-node-build` in a Git clone with the release tag.
 2. Test a candidate by manually running [Source distribution](../../.github/workflows/distribution.yml) in Actions. Linux and Windows build and verify both archives, extract the native format, check installer prerequisites and install dependencies from the lockfile.
 3. Locate `mdhaps-source-Linux`, `mdhaps-source-Windows` and `mdhaps-offline-manual` in CI results. Artifact retention is set to 14 days. A manual run finishes without creating a release.
-4. Only after deciding to release, push a new tag such as `v2.0.0-beta.2` for the verified commit. Protect `v*` tags with repository rules. Tag creation runs CI and the upgrade and rollback test again. On success a separate job with `contents: write` checks the manifests, checksums and tagged commit. It attaches files from one source build and the separate manual build to an [unpublished draft](https://cli.github.com/manual/gh_release_create).
+4. Only after deciding to release, push a new tag such as `v2.0.0-beta.3` for the verified commit. Protect `v*` tags with repository rules. Tag creation runs CI and the upgrade and rollback test again. On success a separate job with `contents: write` checks the manifests, checksums and tagged commit. It attaches files from one source build and the separate manual build to an [unpublished draft](https://cli.github.com/manual/gh_release_create).
 5. Open the draft, review the attachments and add migration and rollback instructions to the release notes. If the upload was interrupted, inspect any partial draft first. A maintainer publishes the release. [Publishing packages to npm](../../.github/workflows/release.yml) and [updating servers](../../.github/workflows/deploy.yml) are separate operations.
 
 Both checks cover `1.2.0` → `1.3.0` without a schema change and upgrades from `1.3.0` and `1.3.1` to the current version. The command below tests the last upgrade and rollback. Compare records, files and import mappings.
@@ -103,11 +105,11 @@ python deploy/installers/recovery_drill.py --from-ref v1.3.1 --require-node-buil
 From the candidate’s `core/api` directory set `DATABASE_URL` for a test copy, `CONFIG_DIR` and `THEMES_DIR`. For enabled plugins point `PLUGINS_DIR` at a copy of their files. SQLite requires an offline database with no nonempty journal or WAL. PostgreSQL uses one read-only transaction. Both commands print JSON and do not contact external services.
 
 ```sh
-python -B -m scripts.upgrade_preflight --target 2.0.0-beta.2
+python -B -m scripts.upgrade_preflight --target 2.0.0-beta.3
 python -B -m scripts.upgrade_preflight --target 2.0.0
 ```
 
-The first command checks requirements for 2.0.0-beta.2. The second forecasts 2.0.0 using known schemas, page blocks, themes, plugins, integrations and queues. The API version defaults to the target. Override versions with `--target-api`, `--target-sdk` and `--target-plugin-api`. In the 1.9.0 test installation the active Default theme accepts 1.9 and returns `theme_incompatible` for 2.0 because of the `<2.0.0` limit. Use a tested theme version. Editing the limit alone does not establish compatibility.
+The first command checks requirements for 2.0.0-beta.3. The second forecasts 2.0.0 using known schemas, page blocks, themes, plugins, integrations and queues. The API version defaults to the target. Override versions with `--target-api`, `--target-sdk` and `--target-plugin-api`. In the 1.9.0 test installation the active Default theme accepts 1.9 and returns `theme_incompatible` for 2.0 because of the `<2.0.0` limit. Use a tested theme version. Editing the limit alone does not establish compatibility.
 
 Exit code 0 means no known blockers, 1 a check error and 2 blockers or missing evidence. Resolve `blockers`, collect evidence for `unknowns` and review `warnings` and `not_checked`. Record approved exceptions separately with the reason, owner and review date. Exceptions do not clear a failure. Rerun after corrections.
 
@@ -119,7 +121,7 @@ From the root of a trusted clone with tag `v1.3.1`, prepare Python 3.12 with the
 python tests/compatibility/upgrade_path.py --latest-1x ../mdhaps-1.9.0 --candidate . --direct --require-2 --engine both --redis-docker --report upgrade-matrix.json
 ```
 
-On both SQLite and PostgreSQL test three routes including restoration from backup. Upgrade from 1.3.1 to 2.0.0-beta.2 directly or via the saved 1.9.0 snapshot. The third route starts at 1.9.0. Repeat `--via` for any extra intermediate versions in ascending order before the final 1.x.
+On both SQLite and PostgreSQL test three routes including restoration from backup. Upgrade from 1.3.1 to 2.0.0-beta.3 directly or via the saved 1.9.0 snapshot. The third route starts at 1.9.0. Repeat `--via` for any extra intermediate versions in ascending order before the final 1.x.
 
 Each step checks the database revision, record, translation, blocks, media file, form and leads. It tests a new publication and lead. For [rollback](recovery.md) the original archive is restored to a separate empty database with the previous code. The snapshot data must survive and later test records must disappear. On a live site pause writes in advance or agree how to transfer changes made after the backup.
 
@@ -152,10 +154,10 @@ Reboot the OS manually, set the variables again and wait for the services. The p
 python tests/compatibility/installation_probe.py rebooted --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
 ```
 
-Create and verify a backup, upgrade the site to 2.0.0-beta.2 and check old and new data.
+Create and verify a backup, upgrade the site to 2.0.0-beta.3 and check old and new data.
 
 ```sh
-python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.2 --receipt ../machine.json --disposable-site
+python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 2.0.0-beta.3 --receipt ../machine.json --disposable-site
 ```
 
 Restore the 1.3.1 code and the backed-up data, keeping the receipt.

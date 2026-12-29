@@ -23,29 +23,33 @@ A first response with status `202` contains progress. Poll with increasing inter
 
 After the first report, each API process checks the transaction journal every five seconds. Changes to language configuration, site domain, theme, schema, forms or media, and very large batches, can cause a full scan. Cache contents are process-local and rebuilt after restart. The audit examines stored content. Validate actual HTTP status codes, canonical URLs and external links separately.
 
+When you reopen `/launch`, the API recalculates translation counts for changed entries. The background SEO audit updates affected title groups and links. Each process keeps a local cache. The API checks permissions on every request.
+
 On the synthetic 100,000-record, ten-language dataset, one full scan took 234 seconds. With active polling, one edit reached the report in 457–548 ms. The final 32-editor run completed 1,152 requests with no errors. Its overall p95 was 2,932 ms. Use `tests/load/large_catalog.py` and `tests/load/editor_scale.py` only against a disposable local database with the `mdhaps_scale_` prefix. These measurements do not guarantee production latency.
 
-## Reproduce the 1.9 rehearsal
+## Test mixed traffic in 2.0.0-beta.3
 
-Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Free ports 65389–65393. Run these commands from the root as a regular user. Pick a new output directory name.
+Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Free ports 65389–65394. Run these commands from the root as a regular user. Pick a new output directory name.
+
+The lab starts dedicated Meilisearch 1.13.3 and ClickHouse 24.8 instances in Docker. To run Meilisearch locally, run `scale_run.py` and pass `--meili-binary` with the absolute path to a trusted 1.13.3 executable.
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm turbo run build --filter=@mdhaps/theme-default
+pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
-python tests/load/scale_run.py --profile full --output measurements
+python tests/load/scale_run.py --mixed --profile full --output measurements
 python tests/load/scale_gate.py measurements/full.json
 ```
 
-The temporary stack contains 100,000 items and 820,000 language versions across ten languages. Run 32 editors first, then 64. Each group runs three 30-minute trials with site reads, form submissions and background SEO checks. Use `--profile quick` for diagnostics. The older combined p95 above is not directly comparable to per-operation percentiles.
+The lab contains 100,000 posts, 820,000 translations across ten languages and one additional Studio page with blocks. Run 32 editors first, then 64. Each group runs three 30-minute trials with 1, 10 and 50 concurrent readers respectively. Search, analytics, form submissions and background SEO checks run concurrently. Use `--profile quick` for diagnostics.
 
-For each 32-editor trial the p95 limits are 1 s for lists, 1.5 s for saves and 3 s for publishing. At 64 editors measure delays and queue growth. Both groups require under 0.1% errors, preservation of all acknowledged edits and submissions, an up-to-date SEO report and an empty queue after draining.
+In each trial, p95 must be at most 1 s for lists and saves, 3 s for publishing and 1.5 s each for HTML on both themes, search and form submissions. Errors must stay below 0.1% for each operation type. Reconcile the ClickHouse counters and search indexes. Preserve all acknowledged changes and submissions, keep the SEO report current and check that queues drain completely.
 
 ## Separate queue worker
 
 By default the API handles search and theme cache jobs. To move them out, first run `python -m scripts.sync_worker` from `core/api` with `SYNC_EXTERNAL_WORKER=true`, the same database and the configured channel settings. Then enable this flag on every API instance and restart them. SEO stays in the API. To revert, first disable the flag and restart the API, then stop the separate worker.
 
-The lab stops the cache worker for 30 seconds midway through each trial. Track the oldest job’s age and time from restart until the accumulated jobs finish. Search and analytics are off. Agree on recovery time (RTO) and acceptable data loss (RPO) separately before each pilot.
+The lab stops the cache worker for 30 seconds midway through each trial. Track the oldest job’s age and time from restart until the accumulated jobs finish. Agree on recovery time (RTO) and acceptable data loss (RPO) separately before each pilot.
 
 ## 1.9 rehearsal results
 

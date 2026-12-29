@@ -1,10 +1,10 @@
 # Importations et bac à sable
 
-**`2.0.0-beta.2` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
+**`2.0.0-beta.3` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
 
-[MDHAPS 2.0.0-beta.2](releases.md) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
+[MDHAPS 2.0.0-beta.3](releases.md) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
 
-Sauvegardez le site et exécutez les migrations jusqu’à `031` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
+Sauvegardez le site et exécutez les migrations jusqu’à `032` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
 
 ## Qui peut transférer des contenus
 
@@ -45,6 +45,8 @@ Dans les imports, choisissez le transfert WordPress par lots. Vérifiez vos droi
 Vérifiez la liste et confirmez séparément la création des brouillons. Les images rejoignent alors la médiathèque. Les fichiers peuvent avoir une adresse publique avant la publication. Le système enregistre les modifications et la position de lecture de chaque lot ensemble. Vous pouvez fermer l’onglet.
 
 Chaque validation autorise 240 requêtes, y compris les contrôles des droits et des règles du site. Validez à nouveau la même adresse après 15 minutes ou à épuisement du quota. Un nouveau code remplace la session précédente. Après une coupure ou un redémarrage, ouvrez la tâche et reprenez à partir du dernier lot enregistré. Si la liste source a changé, relancez la comparaison.
+
+Après une pause, l’assistant reprend la dernière méthode de vérification du journal de la tâche et fournit un nouveau code. Le propriétaire du site source publie lui-même le code et peut le révoquer. Le lien vers les réglages de l’extension WordPress ne transmet pas le code. Cliquez sur le bouton de vérification. Une fois les droits confirmés, l’assistant reprend l’inventaire ou la comparaison. La création de brouillons exige toujours une confirmation distincte.
 
 Avant le lancement, comparez la source, le dernier import et le brouillon actuel. Les corrections de la rédaction sont conservées. Examinez les conflits, les éléments disparus et les fichiers indisponibles. L’annulation conserve les fichiers et distingue les brouillons intacts de ceux qui ont été modifiés. La publication et le changement de domaine nécessitent deux validations distinctes.
 

@@ -10,12 +10,14 @@ export type WordPressJob = {
   batch_size: number;
   phase: 'inventory' | 'apply' | 'recheck';
   status: 'running' | 'paused' | 'ready' | 'completed' | 'cancelled';
+  generation: number;
   processed: number;
   total: number;
   requests: number;
   batches: number;
   counts: Record<string, number>;
   proof_valid: boolean;
+  proof_method?: import('./DomainTransfer').Method;
   error?: string;
   updated_at: string;
   created_at: string;

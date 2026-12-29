@@ -12,6 +12,8 @@ Activa los idiomas y elige el predeterminado en `/settings/locales`. La interfaz
 
 Al cambiar `minimum_weeks` de 12 a 16, Studio actualiza la etiqueta automáticamente. Revise las descripciones que aún mencionan el plazo anterior. El ejemplo anterior supone que ambas traducciones lo incluyen. Cambiar un campo compartido por sí solo no obliga a revisar todos los idiomas.
 
+Al abrir una traducción nueva, el editor carga el esquema y el contenido en paralelo. Si falla alguna solicitud, vuelve a intentarlo. El editor espera ambas respuestas para evitar que aparezca un campo vacío.
+
 ## Cómo leer la matriz
 
 | Estado      | Qué hacer                                                                         |
@@ -25,7 +27,7 @@ Al cambiar `minimum_weeks` de 12 a 16, Studio actualiza la etiqueta automáticam
 
 La matriz cuenta celdas de idioma. Cada página de resultados contiene originales distintos. Si hay ediciones simultáneas, vuelve a abrir la traducción más reciente y concilia las diferencias antes de guardar. El servidor usa el identificador y la versión de la revisión para distinguir una traducción sustituida de una edición. La primera solicitud tras reiniciar crea un índice de estados en memoria.
 
-Para comparar traducciones en PostgreSQL, aplique todas las migraciones pendientes hasta la `031` inclusive. La matriz omite los estilos de los bloques en `_design` y los campos de primer nivel con `shared: true`. El historial conserva todos los cambios. Si queda una cifra anterior en la traducción, corríjala o confirme la diferencia. En la API envíe `confirm_numbers` junto con el valor actual de `expected_source_version`.
+Para comparar traducciones en PostgreSQL, aplique todas las migraciones pendientes hasta la `032` inclusive. La matriz omite los estilos de los bloques en `_design` y los campos de primer nivel con `shared: true`. El historial conserva todos los cambios. Si queda una cifra anterior en la traducción, corríjala o confirme la diferencia. En la API envíe `confirm_numbers` junto con el valor actual de `expected_source_version`.
 
 El porcentaje mide los campos de texto traducibles completados, incluidos los anidados. Excluye los campos compartidos y multimedia. Las cadenas vacías y las copias literales del original en borradores no cuentan. Al publicar se puede aprobar un texto idéntico. Puede omitir campos, pero los valores enviados deben respetar su tipo. Revise los datos antiguos si el editor indica una discrepancia.
 

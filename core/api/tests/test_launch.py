@@ -4,16 +4,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from app.config import get_settings
 from app.db.core_models import Content
-from app.db.models import AuditLog, WordPressJob, WordPressRecord
+from app.db.models import AuditLog, ContentTranslation, WordPressJob, WordPressRecord
 from app.db.session import get_session_context
 from app.schemas.fleet import Site
-from app.services import fleet, form_channels, form_delivery, themes, wp_reports
+from app.services import fleet, form_channels, form_delivery, launch, themes, wp_reports
 from tests.test_forms import create, definition, send, visitor
-from tests.test_i18n import create_locale, create_machine_key, create_post
+from tests.test_i18n import create_locale, create_machine_key, create_post, create_translation
 from tests.test_permissions import ROLES, USERS, as_user, create_role
 
 URL = "/api/launch"
@@ -28,10 +28,11 @@ def report(api):
     return {item["code"]: item for item in response.json()["items"]}
 
 
-def decide(api, item, action, reference="QA-725"):
+def decide(api, item, action, reference="QA-725", *, inline=False):
     client, headers = api
     return client.post(
         URL + "/decisions",
+        params={"include_report": inline},
         headers=headers,
         json={
             "code": item["code"],
@@ -286,13 +287,17 @@ def test_redirect_review_tracks_live_routes_and_published_state(api, monkeypatch
             ]
 
     asyncio.run(prepare())
+    summaries = AsyncMock(wraps=wp_reports.summary_for_job)
+    monkeypatch.setattr(wp_reports, "summary_for_job", summaries)
     first = report(api)["redirects"]
     assert first["state"] == "manual"
     assert decide(api, first, "verified").status_code == 204
     old = report(api)["redirects"]
     assert old["state"] == "verified"
+    assert summaries.await_count == 1
     asyncio.run(change(slug="updated"))
     current = report(api)["redirects"]
+    assert summaries.await_count == 2
     assert current["state"] == "manual" and current["snapshot"] != old["snapshot"]
     assert asyncio.run(targets()) == ["/blog/updated", "/blog/updated"]
     assert decide(api, old, "revoked").status_code == 409
@@ -315,7 +320,27 @@ def test_redirect_review_tracks_live_routes_and_published_state(api, monkeypatch
     monkeypatch.setattr(
         wp_reports, "get_active_manifest", lambda _: (theme, {**manifest, "version": "2.0.0"})
     )
-    assert report(api)["redirects"]["state"] == "manual"
+    reviewed = report(api)["redirects"]
+    assert reviewed["state"] == "manual"
+
+    async def reimport():
+        async with get_session_context() as session:
+            job = await session.get(WordPressJob, job_id)
+            job.scan += 1
+            await session.commit()
+
+    async def repair():
+        async with get_session_context() as session:
+            # Even a direct receipt repair without a job revision must invalidate the graph.
+            receipt = await session.get(WordPressRecord, (job_id, "post", 1))
+            receipt.state = "missing"
+            await session.commit()
+
+    asyncio.run(reimport())
+    assert reviewed["snapshot"] != report(api)["redirects"]["snapshot"]
+    asyncio.run(repair())
+    assert report(api)["redirects"]["state"] == "blocker"
+    assert decide(api, reviewed, "verified").status_code == 409
 
 
 def test_access_review_reads_fleet_assignments_without_writes(api, monkeypatch, tmp_path):
@@ -343,3 +368,108 @@ def test_access_review_reads_fleet_assignments_without_writes(api, monkeypatch, 
     failed = report(api)["access"]
     assert failed["state"] == "blocker"
     assert decide(api, failed, "verified").status_code == 409
+
+
+def test_inline_decision_reuses_checks_and_keeps_the_private_basis_hidden(api, monkeypatch):
+    counts = []
+    original = launch.checks
+
+    async def track(*args):
+        counts.append(1)
+        return await original(*args)
+
+    monkeypatch.setattr(launch, "checks", track)
+    row = report(api)["capacity"]
+    for action, expected in [("verified", "verified"), ("revoked", "manual")]:
+        before = len(counts)
+        response = decide(api, row, action, inline=True)
+        assert response.status_code == 200, response.text
+        assert len(counts) == before + 1
+        assert "no-store" in response.headers["cache-control"]
+        assert "_basis" not in response.text and "QA-725" not in response.text
+        new = {item["code"]: item for item in response.json()["items"]}["capacity"]
+        assert new["state"] == expected and new["snapshot"] != row["snapshot"]
+        assert ("decided_at" in new) == (expected == "verified")
+        assert decide(api, row, action, inline=True).status_code == 409
+        assert new["snapshot"] == report(api)["capacity"]["snapshot"]
+        row = new
+
+
+def test_launch_recounts_changed_sources_and_invalidates_locale_switches(api, monkeypatch):
+    client, headers = api
+    create_locale(client, headers, "en", "English", "English", is_default=True)
+    create_locale(client, headers)
+    first = create_post(client, headers)
+    second = create_post(client, headers, "other")
+    create_post(client, headers, "draft", "draft")
+    invalidations = []
+    original = launch.translation_totals
+
+    async def track(session, ids):
+        invalidations.append(ids)
+        return await original(session, ids)
+
+    monkeypatch.setattr(launch, "translation_totals", track)
+    row = report(api)["translations"]
+    assert row["count"] == 2
+    assert decide(api, row, "accepted").status_code == 204
+    assert report(api)["translations"]["state"] == "accepted"
+    assert invalidations == [None]
+    create_translation(client, headers, "hello", "ru", "published")
+    assert report(api)["translations"]["count"] == 1
+    assert invalidations[-1] == {first["id"]}
+    assert client.delete("/api/content/post/other", headers=headers).is_success
+    assert report(api)["translations"]["count"] == 0
+    assert invalidations[-1] == {second["id"]}
+    create_locale(client, headers, "fr", "French", "Français")
+    assert report(api)["translations"]["count"] == 1
+    assert invalidations == [None, {first["id"]}, {second["id"]}, None]
+    assert client.put("/api/i18n/locales/fr", headers=headers, json={"is_active": False}).is_success
+    assert report(api)["translations"]["count"] == 0
+    assert len(invalidations) == 5 and invalidations[-1] is None
+    monkeypatch.setattr(launch, "MAX_DELTA", 1)
+    for slug in ("entry-a", "entry-b", "entry-c"):
+        create_post(client, headers, slug)
+    assert report(api)["translations"]["count"] == 3
+    assert len(invalidations) == 6 and invalidations[-1] is None
+
+
+def test_launch_full_counts_match_changed_rows_for_every_baseline(api):
+    client, headers = api
+    english = create_locale(client, headers, "en", "English", "English", is_default=True)
+    create_locale(client, headers)
+    create_locale(client, headers, "fr", "French", "Français")
+    create_locale(client, headers, "de", "German", "Deutsch")
+    assert client.put("/api/i18n/locales/de", headers=headers, json={"is_active": False}).is_success
+    first = create_post(client, headers)["id"]
+    other = create_post(client, headers, "other")["id"]
+    hidden = create_post(client, headers, "hidden", "draft")["id"]
+    create_translation(client, headers, "hello", "ru", "published")
+    create_translation(client, headers, "other", "ru", "draft")
+    create_translation(client, headers, "other", "fr", "published")
+
+    async def check():
+        async with get_session_context() as session:
+            # The first source changed text. The other only changed version,
+            # and also carries a real default-language row with no baseline.
+            await session.execute(
+                update(Content).where(Content.id == first).values(
+                    version=2, fields={"title": "New", "body": "Text"}
+                )
+            )
+            await session.execute(update(Content).where(Content.id == other).values(version=2))
+            session.add(
+                ContentTranslation(
+                    content_id=other,
+                    locale_id=english["id"],
+                    status="published",
+                    fields={"title": "Unknown"},
+                    source_version=None,
+                )
+            )
+            await session.flush()
+            full = await launch.translation_totals(session, None)
+            assert full == await launch.translation_totals(session, {first, other, hidden})
+            assert full == {first: 2, other: 2}
+
+    asyncio.run(check())

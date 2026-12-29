@@ -1,10 +1,10 @@
 # Import und Testumgebung
 
-**`2.0.0-beta.2` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-beta.3` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
-[MDHAPS 2.0.0-beta.2](releases.md) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
+[MDHAPS 2.0.0-beta.3](releases.md) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
 
-Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `031` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
+Sichern Sie die Website und führen Sie die Migrationen bis einschließlich `032` mit `init_db.py` aus. Öffnen Sie `/transfer` mit `content:write`. Für die Übertragung per Domain benötigen Sie zusätzlich `settings:manage` und Redis. Auch für die Zwischenablage von Bildern aus Dateien benötigen Sie Redis.
 
 ## Wer Inhalte übertragen darf
 
@@ -45,6 +45,8 @@ Wählen Sie im Import die Übertragung von WordPress in Etappen. Bestätigen Sie
 Prüfen Sie die Liste und bestätigen Sie das Anlegen der Entwürfe ausdrücklich. Erst jetzt gelangen Bilder in die Mediathek. Hochgeladene Dateien können schon vor der Veröffentlichung öffentlich erreichbar sein. Änderungen und Leseposition werden je Gruppe gemeinsam gespeichert. Sie können den Tab schließen.
 
 Pro Bestätigung sind 240 Anfragen einschließlich der Zugriffsprüfung und der Website-Regeln möglich. Bestätigen Sie nach 15 Minuten oder bei ausgeschöpftem Kontingent dieselbe Adresse erneut. Eine neue Anforderung ersetzt die vorige Sitzung. Öffnen Sie nach einem Verbindungsabbruch oder Neustart den Auftrag und setzen Sie ihn ab der letzten gespeicherten Gruppe fort. Bei geänderter Quellliste starten Sie einen neuen Vergleich.
+
+Nach einer Pause wählt der Assistent die zuletzt im Auftragsprotokoll vermerkte Prüfmethode und stellt einen neuen Code aus. Der Inhaber der Quellwebsite veröffentlicht den Code selbst und kann ihn widerrufen. Der Link zu den Einstellungen des WordPress-Plugins überträgt den Code nicht. Klicken Sie auf die Schaltfläche zur Prüfung. Nach erfolgreicher Prüfung setzt der Assistent die Bestandsaufnahme oder den Abgleich fort. Die Erstellung von Entwürfen müssen Sie weiterhin gesondert bestätigen.
 
 Vergleichen Sie vor dem Start die Quelle, den letzten Import und den aktuellen Entwurf. Redaktionelle Änderungen bleiben erhalten. Prüfen Sie Konflikte, fehlende Einträge und nicht verfügbare Dateien. Beim Abbruch bleiben Dateien erhalten und unveränderte Entwürfe werden von bearbeiteten unterschieden. Veröffentlichung und Domainwechsel müssen getrennt freigegeben werden.
 

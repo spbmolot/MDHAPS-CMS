@@ -152,6 +152,11 @@ async def routes(
     )
 
 
+def _redirect_urls(url: str, alias: str, base: dict[str, Any]) -> dict[str, None]:
+    # Keep the CSV and the aggregate report aligned, including changed permalinks.
+    return dict.fromkeys(s for s in (url, alias, *base.get("previous_urls", [])) if s)
+
+
 async def entries(
     session: AsyncSession,
     job: WordPressJob,
@@ -177,11 +182,7 @@ async def entries(
             "version": row.baseline.get("version", 0),
         }
         if redirects and graph:
-            for url in dict.fromkeys(
-                [row.source_url, row.alias, *row.baseline.get("previous_urls", [])]
-            ):
-                if not url:
-                    continue
+            for url in _redirect_urls(row.source_url, row.alias, row.baseline):
                 state, target, reason = graph.link(url)
                 yield {
                     **base,
@@ -300,15 +301,37 @@ def download(job: WordPressJob, *, redirects: bool, headers: dict[str, str]) -> 
     )
 
 
+async def summary_for_job(
+    session: AsyncSession, job: WordPressJob, graph: Routes
+) -> tuple[dict[str, Counter[str]], Counter[str]]:
+    """One bounded pass for both summaries. No ORM objects or CSV rows are required."""
+    counts: dict[str, Counter[str]] = defaultdict(Counter)
+    redirects: Counter[str] = Counter()
+    stmt = select(
+        WordPressRecord.kind,
+        WordPressRecord.state,
+        WordPressRecord.images,
+        WordPressRecord.links,
+        WordPressRecord.source_url,
+        WordPressRecord.alias,
+        WordPressRecord.baseline,
+    ).where(WordPressRecord.job_id == job.id)
+    stream = await session.stream(stmt.execution_options(yield_per=256))
+    async for kind, state, images, links, url, alias, base in stream:
+        counts[kind][state] += 1
+        for image_state, _, _ in images.values():
+            counts["image"][image_state] += 1
+        for link in links:
+            counts["link"][graph.link(link)[0]] += 1
+        for address in _redirect_urls(url, alias, base):
+            redirects[graph.link(address)[0]] += 1
+    return counts, redirects
+
+
 async def summary(
     session: AsyncSession, job: WordPressJob, info: Entry, headers: dict[str, str]
 ) -> Response:
-    counts: dict[str, Counter[str]] = defaultdict(Counter)
-    async for entry in entries(session, job, "all"):
-        counts[entry["kind"]][entry["state"]] += 1
-    redirects: Counter[str] = Counter()
-    async for entry in entries(session, job, "all", redirects=True):
-        redirects[entry["state"]] += 1
+    counts, redirects = await summary_for_job(session, job, await routes(session, job))
     result = await session.scalars(
         select(WordPressBatch)
         .where(WordPressBatch.job_id == job.id)

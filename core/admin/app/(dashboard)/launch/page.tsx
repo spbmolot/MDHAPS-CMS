@@ -123,8 +123,9 @@ export default function Launch() {
     setBusy(true);
     setFailed(false);
     try {
+      let response: Response | undefined;
       if (item && item.state in action) {
-        const r = await apiFetch('/api/launch/decisions', {
+        response = await apiFetch('/api/launch/decisions?include_report=true', {
           method: 'POST',
           signal,
           headers: { 'Content-Type': 'application/json' },
@@ -135,9 +136,11 @@ export default function Launch() {
             reference: ref,
           }),
         });
-        if (!r.ok) throw Error();
+        if (!response.ok) throw Error();
       }
-      const response = await apiFetch('/api/launch', { cache: 'no-store', signal });
+      if (!response || response.status === 204) {
+        response = await apiFetch('/api/launch', { cache: 'no-store', signal });
+      }
       if (!response.ok) throw Error();
       const next: Review = await response.json();
       if (!signal.aborted) {

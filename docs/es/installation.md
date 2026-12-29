@@ -1,15 +1,17 @@
 # Instalación y actualización de MDHAPS
 
-**`2.0.0-beta.2` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-beta.3` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
 Para desarrollar en una estación de trabajo, usa el iniciador local. Escucha en la interfaz de bucle local y ejecuta Next.js en modo de desarrollo. Para un sitio público, usa el instalador de Linux o Windows Server en un servidor dedicado. Estos scripts instalan paquetes, modifican la configuración de servicios y del proxy y pueden emitir un certificado.
 
 ## Elige el origen del código
 
-Verifica la suma de comprobación del archivo local y extráelo en un directorio nuevo. Empieza en el directorio superior. Comprueba que `package.json` indique `2.0.0-beta.2`.
+Verifica la suma de comprobación del archivo local y extráelo en un directorio nuevo. Empieza en el directorio superior. Comprueba que `package.json` indique `2.0.0-beta.3`.
+
+Si actualizas desde 1.9.0 o `2.0.0-beta.2`, migra la base de datos de `031` a `032`. Mide la duración de la migración `032` en una copia del sitio. Pausa las escrituras durante la actualización y reserva espacio en disco para la copia de seguridad y el índice de etiquetas.
 
 ```sh
-cd mdhaps-2.0.0-beta.2
+cd mdhaps-2.0.0-beta.3
 node -p "require('./package.json').version"
 ```
 

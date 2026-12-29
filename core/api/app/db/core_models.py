@@ -131,6 +131,16 @@ class Content(Base, UUIDMixin, TimestampMixin):
 # Stable editor order, including ties. The count can use ix_content_type_status.
 Index("ix_content_editor_order", Content.content_type_id, Content.created_at.desc(), Content.id)
 
+# The same key supports the undated posts range (published_at IS NULL).
+Index(
+    "ix_content_post_order",
+    Content.content_type_id,
+    Content.status,
+    Content.published_at.desc(),
+    Content.created_at.desc(),
+    Content.id,
+)
+
 
 class Media(Base, UUIDMixin, TimestampMixin):
     """Media model"""

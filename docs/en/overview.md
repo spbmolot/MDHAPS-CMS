@@ -1,6 +1,6 @@
 # MDHAPS at a glance
 
-**`2.0.0-beta.2` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-beta.3` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
@@ -10,10 +10,10 @@
 
 ## Run locally
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. Verify the local archive checksum and extract it into a new directory. Start in its parent directory. Check that `package.json` reports `2.0.0-beta.2`.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows open PowerShell at a path with an uppercase drive letter. Verify the local archive checksum and extract it into a new directory. Start in its parent directory. Check that `package.json` reports `2.0.0-beta.3`.
 
 ```sh
-cd mdhaps-2.0.0-beta.2
+cd mdhaps-2.0.0-beta.3
 node -p "require('./package.json').version"
 node install.js --check
 node install.js
@@ -52,11 +52,11 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Upgrading to MDHAPS 2.0.0-beta.2
+## Upgrading to MDHAPS 2.0.0-beta.3
 
-Upgrading from `1.3.1` to `2.0.0-beta.2` requires migration `031`. Update the API, admin and active theme together. PostgreSQL changes how it compares translations. The migration leaves existing pages untouched. See [translation checks](translations.md).
+Upgrading from `1.3.1` to `2.0.0-beta.3` requires migration `032`. Update the API, admin and active theme together. PostgreSQL changes how it compares translations. The migration leaves existing pages untouched. See [translation checks](translations.md).
 
-Upgrading the saved 1.9.0 snapshot keeps database revision `031`. The beta bundles Default and Studio with the CMS and API range `>=1.8.0 <2.1.0`. Compatibility checks use the `2.0.0` contract. Repeat the [preflight check](releases.md) for your own themes and plugins.
+When upgrading from 1.9.0 or `2.0.0-beta.2`, migrate the database from `031` to `032`. The beta bundles Default and Studio with the CMS and API range `>=1.8.0 <2.1.0`. Compatibility checks use the `2.0.0` contract. Repeat the [preflight check](releases.md) for your own themes and plugins.
 
 A release candidate requires three pilots with permission from their owners. On a services site, a publication and a catalogue, test migration, access handover, an enquiry or publication, upgrade and recovery. A stable release requires 30 days of observation for each project with no open critical bugs, lost acknowledged data or unexplained gaps. The 1.x support period is undecided.
 

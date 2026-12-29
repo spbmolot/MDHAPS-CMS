@@ -2,6 +2,8 @@
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,7 +13,7 @@ from app.db.core_models import Role
 from app.db.session import get_session
 from app.security.auth import TokenData, require_human_user
 from app.services.audit import record_audit, request_ip
-from app.services.launch import ACTION, report
+from app.services.launch import ACTION, apply_decision, ready, report
 
 router = APIRouter()
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -36,18 +38,29 @@ class Decision(BaseModel):
     reference: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$")
 
 
-@router.get("")
-async def inspect_site(user: Actor, session: Session, cfg: Config, response: Response) -> dict:
-    response.headers["Cache-Control"] = "private, no-store"
-    data = await report(session, cfg, owner=user.role == "super_admin")
+def public_report(data: dict) -> dict:
     for item in data["items"]:
         item.pop("_basis", None)
     return data
 
 
-@router.post("/decisions", status_code=204)
+@router.get("")
+async def inspect_site(user: Actor, session: Session, cfg: Config, response: Response) -> dict:
+    response.headers["Cache-Control"] = "private, no-store"
+    data = await report(session, cfg, owner=user.role == "super_admin")
+    return public_report(data)
+
+
+@router.post(
+    "/decisions", status_code=204, responses={200: {"description": "Updated launch report"}}
+)
 async def decide(
-    body: Decision, request: Request, user: Actor, session: Session, cfg: Config
+    body: Decision,
+    request: Request,
+    user: Actor,
+    session: Session,
+    cfg: Config,
+    include_report: bool = False,
 ) -> Response:
     if user.role != "super_admin":
         raise HTTPException(403, "Only the site operator may attest owner approval")
@@ -63,7 +76,7 @@ async def decide(
     }
     if not item or item["snapshot"] != body.snapshot or allowed.get(item["state"]) != body.decision:
         raise HTTPException(409, "Check is no longer eligible. Refresh the report.")
-    record_audit(
+    decision = record_audit(
         session,
         user,
         ACTION,
@@ -72,4 +85,13 @@ async def decide(
         {"decision": body.decision, "reference": body.reference, "snapshot": item["_basis"]},
         request_ip(request),
     )
+    if include_report:
+        # Keep existing 204 clients compatible. The UI reuses the checks just
+        # performed under the decision lock, updating only the affected item.
+        await session.flush()
+        apply_decision(item, decision)
+        latest["ready"] = ready(latest["items"])
+        return JSONResponse(
+            jsonable_encoder(public_report(latest)), headers={"Cache-Control": "private, no-store"}
+        )
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

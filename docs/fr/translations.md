@@ -12,6 +12,8 @@ Dans `/settings/locales`, activez les langues et choisissez la langue par défau
 
 Quand `minimum_weeks` passe de 12 à 16, Studio actualise automatiquement le libellé. Relisez les descriptions où figure encore l’ancien délai. L’exemple précédent suppose que les deux traductions le mentionnent. Modifier un champ partagé ne suffit pas à justifier une révision de toutes les langues.
 
+À l’ouverture d’une nouvelle traduction, l’éditeur charge en parallèle le schéma et le contenu. Si une requête échoue, relancez le chargement. L’éditeur attend les deux réponses pour éviter d’afficher un champ vide.
+
 ## Lire la matrice
 
 | État        | Action                                                                     |
@@ -25,7 +27,7 @@ Quand `minimum_weeks` passe de 12 à 16, Studio actualise automatiquement le lib
 
 La matrice compte les cellules par langue. Chaque page de résultats présente des originaux distincts. En cas de modifications simultanées, rouvrez la dernière traduction et résolvez les différences avant d’enregistrer. Le serveur utilise l’identifiant de révision et la version pour distinguer le remplacement d’une traduction de sa modification. La première requête après redémarrage construit un index des états en mémoire.
 
-Pour comparer les traductions dans PostgreSQL, appliquez toutes les migrations en attente jusqu’à la migration `031` incluse. La matrice ignore les styles de bloc `_design` et les champs de premier niveau marqués `shared: true`. L’historique conserve toutes les modifications. Si le texte traduit contient encore un ancien nombre, corrigez-le ou confirmez l’écart. Dans l’API, envoyez `confirm_numbers` avec la valeur actuelle de `expected_source_version`.
+Pour comparer les traductions dans PostgreSQL, appliquez toutes les migrations en attente jusqu’à la migration `032` incluse. La matrice ignore les styles de bloc `_design` et les champs de premier niveau marqués `shared: true`. L’historique conserve toutes les modifications. Si le texte traduit contient encore un ancien nombre, corrigez-le ou confirmez l’écart. Dans l’API, envoyez `confirm_numbers` avec la valeur actuelle de `expected_source_version`.
 
 Le pourcentage mesure le remplissage des champs de texte traduisibles, y compris les champs imbriqués. Les champs partagés et les médias sont exclus. Les chaînes vides et les copies à l’identique dans un brouillon ne comptent pas. La publication permet de valider un texte identique. Vous pouvez omettre un champ, mais toute valeur transmise doit respecter son type. En cas d’écart, vérifiez les anciennes données.
 

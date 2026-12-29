@@ -212,6 +212,9 @@ async def seed(url: str, email: str, count: int) -> None:
                 translates += len(copies)
                 if (start - 1) % 5000 == 0:
                     print(f"Prepared {start - 1 + len(posts)}/{count} entries", flush=True)
+        # Keep the 1.x baseline runnable before the transactional tag index exists.
+        if await con.fetchval("SELECT to_regclass('content_tag_index') IS NOT NULL"):
+            await con.execute("ANALYZE content_tag_index")
         for table in ("content", "content_versions", "content_translations"):
             await con.execute(f"ANALYZE {table}")
         print(
