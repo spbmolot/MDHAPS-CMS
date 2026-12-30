@@ -59,10 +59,21 @@ def url(value, schemes, name):
     return value
 
 
+def selected_theme(saved=None):
+    previous = saved.get("MDHAPS_THEME", "default") if saved is not None else None
+    theme = os.getenv("MDHAPS_THEME") or previous or "default"
+    if theme not in ("default", "studio"):
+        sys.exit("MDHAPS_THEME must be default or studio.")
+    if previous is not None and previous != theme:
+        sys.exit("Refusing to change MDHAPS_THEME in an existing installation.")
+    return theme
+
+
 def settings():
     database = os.environ.get("MDHAPS_DATABASE_URL", SQLITE)
     redis = os.environ.get("MDHAPS_REDIS_URL", REDIS)
     compose = "MDHAPS_REDIS_URL" not in os.environ
+    saved = None
     if DOTENV.exists():
         with DOTENV.open(encoding="utf-8") as file:
             if file.readline().strip() != MARKER:
@@ -91,10 +102,18 @@ def settings():
         if not urlsplit(database).path.strip("/"):
             sys.exit("Include the database name in MDHAPS_DATABASE_URL.")
     url(redis, {"redis", "rediss"}, "MDHAPS_REDIS_URL")
-    return database, redis, compose
+    return database, redis, compose, selected_theme(saved)
 
 
-def preflight(compose):
+def preflight(compose, theme):
+    studio_files = (
+        "themes/studio/theme.json",
+        "deploy/installers/studio.py",
+        "examples/studio/site.json",
+        "examples/studio/content.json",
+        "examples/studio/translations.json",
+        "examples/studio/translations.py",
+    ) if theme == "studio" else ()
     for relative in (
         "package.json",
         "pnpm-lock.yaml",
@@ -103,7 +122,8 @@ def preflight(compose):
         "core/api/app/db/init_db.py",
         "packages/sdk/package.json",
         "core/admin/package.json",
-        "themes/default/package.json",
+        f"themes/{theme}/package.json",
+        *studio_files,
         "start.js",
         "docker-compose.yml",
     ):
@@ -144,7 +164,7 @@ def credentials(automatic):
     return email, password
 
 
-def configure(database, redis, compose):
+def configure(database, redis, compose, theme):
     if DOTENV.exists():
         return
     values = {
@@ -158,7 +178,12 @@ def configure(database, redis, compose):
         "SECRET_KEY": secrets.token_hex(32),
         "JWT_SECRET_KEY": secrets.token_hex(32),
         "REVALIDATE_SECRET": secrets.token_hex(32),
-        "THEME_REVALIDATE_URL": "http://127.0.0.1:3010/api/revalidate",
+        "MDHAPS_THEME": theme,
+        **(
+            {"THEME_RUNTIME_URL": "http://127.0.0.1:3012/api/theme-runtime"}
+            if theme == "studio"
+            else {"THEME_REVALIDATE_URL": "http://127.0.0.1:3010/api/revalidate"}
+        ),
     }
     with open(
         DOTENV,
@@ -179,7 +204,9 @@ def initialize(server=False):
     from dotenv import dotenv_values
     from redis import Redis
 
-    os.environ.update({k: v for k, v in dotenv_values(DOTENV).items() if v is not None})
+    saved = {k: v for k, v in dotenv_values(DOTENV).items() if v is not None}
+    theme = selected_theme(saved)
+    os.environ.update(saved)
     sys.path.insert(0, str(API))
     from app.db.init_db import init_database
 
@@ -193,13 +220,21 @@ def initialize(server=False):
     if server:
         email, password = credentials(True)
     else:
-        email, password = json.load(sys.stdin)
+        email, password, site_name = json.load(sys.stdin)
         with Redis.from_url(
             os.environ["REDIS_URL"], socket_connect_timeout=5, socket_timeout=5
         ) as redis:
             redis.ping()
     email = email_validator.validate_email(email, check_deliverability=False).normalized
-    asyncio.run(init_database(os.environ["DATABASE_URL"], email, password))
+    if theme == "studio":
+        sys.path.append(str(ROOT))
+        from deploy.installers.studio import install
+
+        if server:
+            site_name = os.getenv("MDHAPS_SITE_NAME", "")
+        asyncio.run(install(email, password, site_name))
+    else:
+        asyncio.run(init_database(os.environ["DATABASE_URL"], email, password))
 
 
 def main():
@@ -212,9 +247,18 @@ def main():
         action="store_true",
         help="Read MDHAPS_ADMIN_EMAIL and MDHAPS_ADMIN_PASSWORD",
     )
+    parser.add_argument(
+        "--theme",
+        choices=("default", "studio"),
+        help="Initial theme. Studio creates a demo site with ten languages in an empty database.",
+    )
     args = parser.parse_args()
-    database, redis, compose = settings()
-    pnpm = preflight(compose)
+    if args.theme:
+        if os.getenv("MDHAPS_THEME") and os.environ["MDHAPS_THEME"] != args.theme:
+            parser.error("--theme conflicts with MDHAPS_THEME")
+        os.environ["MDHAPS_THEME"] = args.theme
+    database, redis, compose, theme = settings()
+    pnpm = preflight(compose, theme)
     if args.check:
         return
     admin = credentials(args.yes or not sys.stdin.isatty())
@@ -236,14 +280,14 @@ def main():
     if compose:
         run(executable("docker"), "compose", "up", "-d", "--wait", "redis")
     (ROOT / "data").mkdir(exist_ok=True)
-    configure(database, redis, compose)
+    configure(database, redis, compose, theme)
     run(
         PYTHON,
         "-I",
         "-B",
         Path(__file__),
         "--initialize",
-        stdin=json.dumps(admin),
+        stdin=json.dumps([*admin, os.getenv("MDHAPS_SITE_NAME", "")]),
         cwd=API,
     )
     print("Local installation ready. Run node start.js")

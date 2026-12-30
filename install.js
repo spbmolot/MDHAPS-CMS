@@ -5,8 +5,16 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 const root = __dirname.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
-if (process.argv.slice(2).some((arg) => !['--help', '-h', '--check', '--yes'].includes(arg))) {
-  console.error('Use node install.js [--check | --yes]');
+const options = process.argv.slice(2);
+for (let i = 0; i < options.length; i++) {
+  const option = options[i];
+  if (['--help', '-h', '--check', '--yes'].includes(option)) continue;
+  if (option === '--theme' && ['default', 'studio'].includes(options[i + 1])) {
+    i++;
+    continue;
+  }
+  if (/^--theme=(default|studio)$/.test(option)) continue;
+  console.error('Use node install.js [--check | --yes] [--theme default|studio]');
   process.exit(1);
 }
 const candidates = process.env.MDHAPS_PYTHON
@@ -31,7 +39,7 @@ if (!selected) {
   const [executable, ...args] = selected;
   const child = spawnSync(
     executable,
-    [...args, '-I', '-B', path.join(root, 'deploy/installers/local.py'), ...process.argv.slice(2)],
+    [...args, '-I', '-B', path.join(root, 'deploy/installers/local.py'), ...options],
     { cwd: root, stdio: 'inherit', windowsHide: true }
   );
   if (child.error) console.error(child.error.message);

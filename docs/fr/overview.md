@@ -1,6 +1,6 @@
 # MDHAPS en bref
 
-**`2.0.0-beta.3` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
+**`2.0.0-rc.1` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
@@ -10,10 +10,10 @@
 
 ## Lancement local
 
-Utilisez Node.js 24.24.0, pnpm 8.15.0, Python 3.12 et Docker avec Compose pour Redis. Sous Windows, ouvrez PowerShell dans un chemin dont la lettre de lecteur est en majuscule. Vérifiez la somme de contrôle de l’archive locale et extrayez-la dans un nouveau dossier. Partez de son dossier parent. Vérifiez que `package.json` indique `2.0.0-beta.3`.
+Utilisez Node.js 24.24.0, pnpm 8.15.0, Python 3.12 et Docker avec Compose pour Redis. Sous Windows, ouvrez PowerShell dans un chemin dont la lettre de lecteur est en majuscule. Vérifiez la somme de contrôle de l’archive locale et extrayez-la dans un nouveau dossier. Partez de son dossier parent. Vérifiez que `package.json` indique `2.0.0-rc.1`.
 
 ```sh
-cd mdhaps-2.0.0-beta.3
+cd mdhaps-2.0.0-rc.1
 node -p "require('./package.json').version"
 node install.js --check
 node install.js
@@ -52,13 +52,15 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Passer à MDHAPS 2.0.0-beta.3
+## Passer à MDHAPS 2.0.0-rc.1
 
-Le passage de `1.3.1` à `2.0.0-beta.3` nécessite la migration `032`. Mettez à jour ensemble l’API, l’administration et le thème actif. La comparaison des traductions change sous PostgreSQL. La migration laisse les pages existantes intactes. Voir [Vérification des traductions](translations.md).
+Le passage de `1.3.1` à `2.0.0-rc.1` nécessite la migration `032`. Mettez à jour ensemble l’API, l’administration et le thème actif. La comparaison des traductions change sous PostgreSQL. La migration laisse les pages existantes intactes. Voir [Vérification des traductions](translations.md).
 
-Si vous partez de la version 1.9.0 ou `2.0.0-beta.2`, faites passer la base de `031` à `032`. Les thèmes Default et Studio livrés avec la bêta déclarent la plage `>=1.8.0 <2.1.0` pour le CMS et l’API. La compatibilité est vérifiée avec le contrat `2.0.0`. Répétez la [vérification préalable](releases.md) pour vos propres thèmes et extensions.
+Si vous partez de la version 1.9.1 ou `2.0.0-beta.2`, faites passer la base de `031` à `032`. Les thèmes Default et Studio livrés avec la version candidate déclarent la plage `>=1.8.0 <2.1.0` pour le CMS et l’API. La compatibilité est vérifiée avec le contrat `2.0.0`. Répétez la [vérification préalable](releases.md) pour vos propres thèmes et extensions.
 
-La version candidate exige trois projets pilotes avec l’accord de leurs propriétaires. Sur un site de services, une publication et un catalogue, testez la migration, le transfert des accès, une demande ou une publication, la mise à jour et la restauration. Une version stable exige 30 jours d’observation par projet sans anomalie critique ouverte, perte de données confirmées ni lacune inexpliquée. La durée de prise en charge de la branche 1.x reste à définir.
+La branche `maintenance/1.9` fournit la version de transition `1.9.1` avec vérification des fichiers de sauvegarde et révision `031` de la base. Conservez le code avec la sauvegarde du site. Depuis `2.0.0-beta.3`, la révision reste `032`. Pour revenir en arrière, restaurez ensemble les données et le code correspondant.
+
+Évaluez cette version sur des copies isolées. La version stable 2.0 exige l’accord de chaque propriétaire et 30 jours d’observation par projet. Vérifiez les demandes et le CRM pour les services, la validation et la publication pour un média, l’importation et la recherche pour un catalogue. Corrigez les erreurs critiques et résolvez les pertes de données ou les écarts inexpliqués avant la publication. La durée de prise en charge de la branche 1.x reste à définir.
 
 Avant de mettre à jour un site existant, [sauvegardez-le et testez la restauration](recovery.md). Lors de la [mise à jour du serveur](production.md), utilisez l’API, l’interface d’administration et le thème actif de la même version. Le passage de `1.0.1` à `1.2.0` fait passer la base de la révision `027` à `028`. Une nouvelle table relie les brouillons à leurs sources. Le retour au schéma précédent supprime ces liens, mais conserve les brouillons et les fichiers téléversés.
 

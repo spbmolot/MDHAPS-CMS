@@ -8,7 +8,7 @@
 
     Без вопросов (автоматизация): задайте переменные окружения и MDHAPS_NONINTERACTIVE=1:
       MDHAPS_INSTALL_DIR, MDHAPS_DOMAIN, MDHAPS_SITE_NAME, MDHAPS_PORT_API, MDHAPS_PORT_ADMIN,
-      MDHAPS_PORT_THEME, MDHAPS_DB (sqlite|postgresql), MDHAPS_DB_HOST, MDHAPS_DB_PORT,
+      MDHAPS_PORT_THEME, MDHAPS_THEME (default|studio), MDHAPS_DB (sqlite|postgresql), MDHAPS_DB_HOST, MDHAPS_DB_PORT,
       MDHAPS_DB_NAME, MDHAPS_DB_USER, MDHAPS_DB_PASSWORD, MDHAPS_ADMIN_EMAIL,
       MDHAPS_ADMIN_PASSWORD, MDHAPS_SOURCE_DIR (взять код из папки, а не git),
       MDHAPS_REDIS_URL (готовый Redis), MDHAPS_REDIS (1 — Memurai Developer для теста, 0 — готовый Redis),
@@ -159,7 +159,6 @@ Write-Header "Шаг 1: Настройка установки"
 
 $installDir = Read-Value "Директория установки" $DEFAULT_INSTALL_DIR $env:MDHAPS_INSTALL_DIR
 $domain = Read-Value "Домен сайта (например example.com)" "localhost" $env:MDHAPS_DOMAIN
-$siteName = Read-Value "Название сайта" "MDHAPS CMS" $env:MDHAPS_SITE_NAME
 
 Write-Host ""
 Write-Host "Порты (слушают только 127.0.0.1, снаружи доступ через IIS)" -ForegroundColor White
@@ -179,6 +178,18 @@ if (Test-Path $oldEnv) {
     $oldPorts.theme = Get-OldServicePort "mdhaps-theme"
     if ((Read-EnvValue $oldEnv "PLUGIN_HOST_URL") -match ':(\d+)$') { $oldPorts.plugins = $Matches[1] }
 }
+if (Test-Path -LiteralPath $oldEnv) {
+    $theme = Read-EnvValue $oldEnv "MDHAPS_THEME"
+    if (-not $theme) { $theme = "default" }
+    if ($env:MDHAPS_THEME -and $env:MDHAPS_THEME -cne $theme) {
+        Stop-Install "Переустановка не поддерживает смену темы."
+    }
+} else {
+    $theme = Read-Value "Тема сайта (default или studio с демоматериалами)" "default" $env:MDHAPS_THEME
+}
+if ($theme -cnotin @("default", "studio")) { Stop-Install "MDHAPS_THEME — допустимы default и studio" }
+$sampleName = if ($theme -eq "studio") { "Форма" } else { "MDHAPS CMS" }
+$siteName = Read-Value "Название сайта" $sampleName $env:MDHAPS_SITE_NAME
 $takenPorts = @()
 function Select-Port([string]$Prompt, [string]$Key, [string]$Preset) {
     $default = $oldPorts[$Key]
@@ -385,7 +396,7 @@ Write-Success "Код загружен в $installDir"
 
 $apiDir = Join-Path $installDir "core\api"
 $adminDir = Join-Path $installDir "core\admin"
-$themeDir = Join-Path $installDir "themes\default"
+$themeDir = Join-Path $installDir "themes\$theme"
 $dataDir = Join-Path $installDir "data"
 $uploadsDir = Join-Path $installDir "content\uploads"
 $configDir = Join-Path $installDir "config"
@@ -460,6 +471,11 @@ if (-not $offsite -and -not $keyFile) {
     $offsite = Read-EnvValue $envPath "MDHAPS_OFFSITE_DIR"
     $keyFile = Read-EnvValue $envPath "MDHAPS_BACKUP_KEY_FILE"
 }
+$themeEndpoint = if ($theme -eq "studio") {
+    "THEME_RUNTIME_URL=http://127.0.0.1:$portTheme/api/theme-runtime"
+} else {
+    "THEME_REVALIDATE_URL=http://127.0.0.1:$portTheme/api/revalidate"
+}
 $envContent = @"
 # Создано установщиком MDHAPS $(Get-Date -Format 'yyyy-MM-dd HH:mm')
 ENVIRONMENT=production
@@ -478,7 +494,8 @@ ADMIN_ORIGINS=https://$domain
 ALLOWED_HOSTS=$domain,localhost,127.0.0.1
 UPLOADS_DIR=$uploadsDir
 CONFIG_DIR=$configDir
-THEME_REVALIDATE_URL=http://127.0.0.1:$portTheme/api/revalidate
+MDHAPS_THEME=$theme
+$themeEndpoint
 REVALIDATE_SECRET=$revalidateSecret
 PLUGIN_HOST_URL=http://127.0.0.1:$portPlugins
 PLUGIN_HOST_SECRET=$pluginHostSecret
@@ -492,16 +509,19 @@ Write-Success ".env создан: $envPath"
 Write-Step "Создание таблиц и администратора..."
 $initLog = Join-Path $logDir "init_db.log"
 $env:PYTHONIOENCODING = "utf-8"
+$oldSiteName = $env:MDHAPS_SITE_NAME
 $oldAdminEmail = $env:MDHAPS_ADMIN_EMAIL
 $oldAdminPassword = $env:MDHAPS_ADMIN_PASSWORD
 Push-Location $apiDir
 try {
+    $env:MDHAPS_SITE_NAME = $siteName
     $env:MDHAPS_ADMIN_EMAIL = $adminEmail
     $env:MDHAPS_ADMIN_PASSWORD = $adminPass
     Invoke-Logged "Инициализация базы" $initLog {
         & $pythonExe -I (Join-Path $installDir "deploy\installers\local.py") --initialize-server
     }
 } finally {
+    $env:MDHAPS_SITE_NAME = $oldSiteName
     $env:MDHAPS_ADMIN_EMAIL = $oldAdminEmail
     $env:MDHAPS_ADMIN_PASSWORD = $oldAdminPassword
     Pop-Location
@@ -738,7 +758,7 @@ $env:NEXT_TELEMETRY_DISABLED = "1"
 Push-Location $installDir
 try {
     Invoke-Logged "Сборка" $buildLog {
-        pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/plugin-host
+        pnpm turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$theme" --filter=@mdhaps/plugin-host
     }
 } finally { Pop-Location }
 Write-Success "Сборка завершена"
@@ -772,6 +792,8 @@ $ok = (Test-Url "API" "http://127.0.0.1:$portApi/api/health/ready") -and $ok
 $ok = (Test-Url "Контроль сессий" "http://127.0.0.1:$portApi/api/health/editorial") -and $ok
 $ok = (Test-Url "Админка" "http://127.0.0.1:$portAdmin/admin/login") -and $ok
 $ok = (Test-Url "Сайт" "http://127.0.0.1:$portTheme/") -and $ok
+& $pythonExe -I (Join-Path $installDir "deploy\installers\verify_theme.py") $theme $portTheme $portApi
+if ($LASTEXITCODE -ne 0) { $ok = $false }
 $ok = (Test-Url "Плагины" "http://127.0.0.1:$portPlugins/health") -and $ok
 $searchUrl = Read-EnvValue $envPath "MEILISEARCH_URL"
 if ($installSearch) { $ok = (Test-Url "Поиск" "$searchUrl/health") -and $ok }

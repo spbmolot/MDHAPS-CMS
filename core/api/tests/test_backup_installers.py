@@ -1,10 +1,14 @@
 """Release copy and readiness checks shared by Linux and Windows installers."""
 
 import importlib.util
+import json
 import os
+import secrets
 import shutil
+import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -141,6 +145,7 @@ def test_deployment_requires_ready_instead_of_liveness(name):
     text = (INSTALLERS / name).read_text(encoding="utf-8-sig")
     check = next(line for line in text.splitlines() if 'check "API"' in line or 'Test-Url "API"' in line)
     assert "/api/health/ready" in check
+    assert "verify_theme.py" in text and "MDHAPS_THEME" in text
     if name.startswith("install"):
         # Checks must return nonzero before the installer prints its success message.
         handling = text[text.index(check):text.index("Установка завершена")]
@@ -151,3 +156,80 @@ def test_deployment_requires_ready_instead_of_liveness(name):
         hint = text[text.index("PostgreSQL: при смене схемы"):text.index("backup.py restore")]
         assert "DATABASE_URL" in hint and "пустой БД" in hint
         assert "docs/ru/recovery.md" in text.replace("\\", "/")
+
+
+def test_studio_production_seed_and_reinstall_preserve_edits(tmp_path):
+    site = tmp_path / "new site"
+    site.mkdir()
+    tree = release.files(INSTALLERS.parents[1])
+    release.copy_files(
+        {k: v for k, v in tree.items() if k.startswith((
+            "core/api/app/", "core/api/alembic", "deploy/installers/",
+            "examples/studio/", "examples/page-builder/", "themes/studio/theme.json",
+        ))},
+        site,
+    )
+    env = {
+        k: v for k, v in os.environ.items()
+        if k.upper() in {
+            "PATH", "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "USERPROFILE", "HOME", "APPDATA",
+            "LOCALAPPDATA", "TEMP", "TMP", "TMPDIR", "COMSPEC", "PATHEXT", "LANG",
+        }
+    }
+    env.update(
+        MDHAPS_ADMIN_EMAIL="studio@example.org",
+        MDHAPS_ADMIN_PASSWORD=secrets.token_hex(24),
+        MDHAPS_SITE_NAME="Бюро теста",
+        PYTHONIOENCODING="utf-8",
+    )
+    database = site / "database.sqlite"
+    write(
+        site,
+        "core/api/.env",
+        "\n".join([
+            "ENVIRONMENT=production",
+            "MDHAPS_THEME=studio",
+            f"DATABASE_URL=sqlite+aiosqlite:///{database.as_posix()}",
+            f"SECRET_KEY={secrets.token_hex(32)}",
+            f"JWT_SECRET_KEY={secrets.token_hex(32)}",
+            "ADMIN_ORIGINS=https://cms.test",
+            "CORS_ORIGINS=https://cms.test",
+            "ALLOWED_HOSTS=cms.test,localhost,127.0.0.1",
+            "THEME_RUNTIME_URL=http://127.0.0.1:9/api/theme-runtime",
+            "REDIS_URL=redis://127.0.0.1:9",
+        ]),
+    )
+
+    def initialize():
+        result = subprocess.run(
+            [sys.executable, "-I", "-B", str(site / "deploy/installers/local.py"), "--initialize-server"],
+            env=env, cwd=site / "core/api", capture_output=True, timeout=180,
+        )
+        assert env["MDHAPS_ADMIN_PASSWORD"].encode() not in result.stdout + result.stderr
+        return result
+
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute("create table existing (id int)")
+        assert initialize().returncode != 0
+        assert conn.execute("select name from sqlite_master where type='table'").fetchall() == [("existing",)]
+        conn.execute("drop table existing")
+    result = initialize()
+    assert result.returncode == 0, result.stderr[-1000:]
+    config = site / "config/site-settings.json"
+    assert json.loads(config.read_text(encoding="utf8"))["siteName"] == env["MDHAPS_SITE_NAME"]
+    with closing(sqlite3.connect(database)) as conn:
+        assert conn.execute("select code from locales where is_default").fetchall() == [("ru",)]
+        assert conn.execute("select count(*) from locales where is_active").fetchone() == (10,)
+        assert conn.execute("select direction from locales where code='ar'").fetchone() == ("rtl",)
+        assert conn.execute("select count(*) from content where status='published'").fetchone() == (6,)
+        assert conn.execute("select count(*) from content_translations where status='published'").fetchone() == (54,)
+        conn.execute("update content set status='draft' where slug='house'")
+        conn.commit()
+    env.update(MDHAPS_SITE_NAME="Changed", MDHAPS_ADMIN_EMAIL="another@example.org")
+    result = initialize()
+    assert result.returncode == 0, result.stderr[-1000:]
+    with closing(sqlite3.connect(database)) as conn:
+        assert conn.execute("select status from content where slug='house'").fetchall() == [("draft",)]
+        assert conn.execute("select email from users").fetchall() == [("studio@example.org",)]
+        assert conn.execute("select count(*) from content_translations").fetchone() == (54,)
+    assert json.loads(config.read_text(encoding="utf8"))["siteName"] == "Бюро теста"

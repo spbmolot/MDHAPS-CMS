@@ -23,6 +23,8 @@ from urllib.parse import urlsplit
 import httpx
 
 STEPS = ("installed", "rebooted", "upgraded", "restored")
+REQUIRED_SERVICES = {"mdhaps-api", "mdhaps-admin", "mdhaps-theme", "mdhaps-plugins"}
+OPTIONAL_SERVICES = {"mdhaps-search", "mdhaps-analytics"}
 
 
 def require(condition, message):
@@ -176,6 +178,61 @@ def machine_boot():
     return {"os": system, "host": digest(machine), "boot": digest(boot)}
 
 
+def running_services(system):
+    """Read the actual service manager. Do not start, enable or restart anything."""
+    def command(*args):
+        return subprocess.check_output(args, text=True, timeout=30)
+
+    running = set()
+    known = REQUIRED_SERVICES | OPTIONAL_SERVICES
+    if system == "Linux":
+        listing = command(
+            "systemctl", "list-unit-files", "--no-pager", "--no-legend", "--plain", "mdhaps-*.service"
+        )
+        for line in listing.splitlines():
+            if not line.strip():
+                continue
+            unit, mode, *_ = line.split()
+            name = unit.removesuffix(".service")
+            if name not in known:
+                continue
+            status = command(
+                "systemctl", "show", "--property=ActiveState,SubState,MainPID", unit
+            )
+            values = dict(line.split("=", 1) for line in status.splitlines())
+            require(
+                mode == "enabled"
+                and values.get("ActiveState") == "active"
+                and values.get("SubState") == "running"
+                and int(values.get("MainPID", 0)) > 0,
+                f"{name} must be enabled and running",
+            )
+            running.add(name)
+    elif system == "Windows":
+        data = command(
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+            "ConvertTo-Json -Compress -InputObject @("
+            "Get-CimInstance Win32_Service -Filter \"Name LIKE 'mdhaps-%'\" -ErrorAction Stop "
+            "| Select-Object Name,StartMode,State,ProcessId)",
+        )
+        for service in json.loads(data):
+            name = service["Name"].lower()
+            if name not in known:
+                continue
+            require(
+                service["StartMode"] == "Auto"
+                and service["State"] == "Running"
+                and service["ProcessId"] > 0,
+                f"{name} must be automatic and running",
+            )
+            running.add(name)
+    else:
+        raise RuntimeError("Supported service managers are systemd and Windows SCM")
+    missing = REQUIRED_SERVICES - running
+    require(not missing, f"Missing services: {', '.join(sorted(missing))}")
+    return sorted(running)
+
+
 def version_number(value):
     """Compare CMS release versions without equating prereleases to stable builds."""
     match = re.fullmatch(
@@ -215,6 +272,11 @@ def check_step(state, step, target, identity, version):
         "Resume on the original machine",
     )
     require(identity["boot"] != original["boot"], "No new OS boot observed")
+    if step == "rebooted":
+        require(
+            identity.get("services") == original.get("services"),
+            "The set of active services changed across the reboot",
+        )
     if step == "upgraded":
         require(
             version_number(version) > version_number(original["version"]), "Expected a newer release"
@@ -280,6 +342,7 @@ def main():
         else {"target": target, "history": [], "records": []}
     )
     identity = machine_boot()
+    identity["services"] = running_services(identity["os"])
     check_step(state, args.step, target, identity, args.version)
     credentials = {
         "email": os.environ["MDHAPS_ADMIN_EMAIL"],

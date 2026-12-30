@@ -2,7 +2,9 @@
 
 ## Frontend wählen
 
-Ein Theme besteht aus einer Next.js-Anwendung und einem Manifest `theme.json`. Der Websiteprozess liefert Seiten aus. Die API prüft Funktionen anhand des aktiven Manifests. Die Theme-Auswahl im Adminbereich ändert die Konfiguration. Stellen Sie das passende Frontend separat bereit und leiten Sie den Verkehr dorthin. Der Standardinstaller startet das Standard-Theme.
+Ein Theme besteht aus einer Next.js-Anwendung und einem Manifest `theme.json`. Der Websiteprozess liefert Seiten aus. Die API prüft Funktionen anhand des aktiven Manifests. Die Theme-Auswahl im Adminbereich ändert die Konfiguration. Stellen Sie das passende Frontend separat bereit und leiten Sie den Verkehr dorthin.
+
+Setzen Sie für eine neue Studio-Website `MDHAPS_THEME=studio`. Die Voreinstellung ist `default`. Für die Beispieldaten müssen Datenbank und Konfigurationsverzeichnis leer sein. Updates behalten das gewählte Theme bei. Die Installation prüft das aktive Theme der API und gleicht Version, Sprachen und Blöcke des laufenden Builds mit dem Manifest ab.
 
 | Theme   | Ort              | Lokaler Port | Seitenblöcke                                                                                           |
 | ------- | ---------------- | ------------ | ------------------------------------------------------------------------------------------------------ |

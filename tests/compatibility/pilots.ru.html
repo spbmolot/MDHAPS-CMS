@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MDHAPS · Журнал пилотов 2.0</title>
+<style>
+:root{color-scheme:light;--ink:#152d38;--teal:#006658;--gray:#4d6271;--line:#d5dfde;--sand:#fff5df}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:var(--ink);font:16px/1.5 system-ui,Segoe UI,sans-serif}
+header{background:#113743;color:white;border-top:5px solid #41bf98}
+.wrap{max-width:1120px;padding:26px 24px;margin:auto}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-1px;line-height:1.1;margin:.5em 0}
+h2{font-size:21px;margin:6px 0}header p{color:#def2ed;max-width:74ch}
+header b{letter-spacing:.12em;font-size:13px;color:#8ff0cf}
+button,input,.file{font:inherit;max-width:100%;border:1px solid #b9c9cc;border-radius:8px;padding:9px 12px;background:white;color:var(--ink)}
+button,.file{cursor:pointer;font-weight:600}button:hover,.file:hover{border-color:#019774}
+button.main{color:white;background:var(--teal);border-color:var(--teal)}
+button:focus-visible,input:focus-visible,.file:focus-within,summary:focus-visible{outline:3px solid #d68f24;outline-offset:1px}
+input{display:block;width:100%;font-size:16px;margin-top:5px}
+input:invalid{background:var(--sand);border-color:#b76818}
+label{display:block;font-weight:550;font-size:14px}
+.flex{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.file{position:relative;font-size:16px}.file input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+small,.muted{font-size:14px;color:var(--gray)}
+.note{background:var(--sand);padding:13px 16px;border-radius:10px;color:#76400e;font-size:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:20px 0 6px}
+.panel{padding:20px;background:white;border:1px solid var(--line);border-radius:15px;margin-bottom:16px}
+.tabs button{text-align:start;padding:15px;border:1px solid var(--line);border-radius:12px}
+.tabs button[aria-pressed=true]{background:#e0f6ef;border-color:#00806a;box-shadow:inset 0 0 0 1px #00806a}
+.tabs span,.tabs small{display:block}.tabs small{font-weight:450}
+.track{height:5px;background:#cedbdc;border-radius:8px;margin:11px 0;overflow:hidden}
+.track i{display:block;height:100%;background:#008c70}
+.tabs{margin:15px 0 22px}
+#status{font-size:15px;font-weight:650;color:#884800}
+#status.done{color:var(--teal)}
+summary{cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+li{padding-bottom:4px;font-size:14px}.danger{color:#942918}
+#report{margin:10px 0}
+.roll{width:100%;overflow:auto;margin-top:14px;max-height:560px}
+table{width:100%;min-width:685px;border-collapse:separate;border-spacing:0;font-size:14px}
+td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;line-height:1.25}
+th{background:#e9f1f1;position:sticky;top:0;font-size:13px;z-index:1;padding:10px 6px}
+td:first-child{font-weight:700;position:sticky;left:0;background:white;white-space:nowrap}
+td:nth-child(2){width:27%}td:nth-child(n+3){width:18%}
+td input{margin:0;min-width:0;padding:7px}
+tr.complete td:first-child{color:#006658;border-left:3px solid #02947c}
+tr.bad td:first-child{color:#942918;border-left:3px solid #ad5134}
+#message{min-height:1.6em;font-weight:600;font-size:14px}code{overflow-wrap:anywhere}
+@media(max-width:720px){.wrap{padding:18px 12px}.panel{padding:15px}.grid{grid-template-columns:1fr 1fr;gap:12px}.tabs{grid-template-columns:1fr}.tabs button{padding:10px 14px}.track{margin:6px 0}.actions{justify-content:stretch}.file,button.main{flex:auto;text-align:center}}
+@media(max-width:410px){.grid:not(.tabs){grid-template-columns:1fr}}
+@media print{.actions,.note,#message,.print{display:none}body{background:white}.roll{max-height:none;overflow:visible}table{min-width:0}.wrap{padding:0}.panel{border:0;padding:6px}header{background:white;color:#113743}header p,header b{color:#113743}tr{break-inside:avoid}input{border:0}th,td:first-child{position:static}td input{font-size:12px;padding:0}}
+</style></head><body>
+<header><div class="wrap"><b>MDHAPS &nbsp; / &nbsp; 2.0.0-rc.1 &nbsp; / &nbsp; ИСПЫТАНИЯ</b>
+<h1>Журнал трёх пилотов</h1>
+<p>Рабочая копия для координатора. Вносите номера актов и результаты сверки. Документы, адреса сайтов и личные данные оставьте в защищённом хранилище.</p>
+</div></header>
+<main class="wrap">
+<div class="flex">
+ <div id="status" role="status"></div>
+ <div class="flex actions"><label class="file">Открыть JSON<input id="file" type="file" accept=".json,application/json"></label>
+ <button type="button" class="main" id="save">Скачать журнал</button></div>
+</div>
+<div id="message" aria-live="polite"></div>
+<div class="note">Данные остаются в памяти этой вкладки. Перед закрытием скачайте журнал и сохраните его вне репозитория. Чтобы продолжить, откройте сохранённый JSON. Смена проекта сохраняет правки в этой вкладке.</div>
+<nav class="grid tabs" aria-label="Выбор проекта" id="tabs"></nav>
+<section class="panel">
+<div class="flex"><h2 id="title"></h2><button type="button" class="print" id="print">Печать проекта</button></div>
+<p class="muted" id="exercise"></p>
+<div class="grid" id="project"></div>
+<p class="muted">RTO задаёт допустимое время восстановления. RPO задаёт допустимую потерю данных по времени. Внесите согласованные с владельцем значения в секундах. Укажите фактическое время восстановления и интервал потери данных. Сохраните протокол замеров вместе с актом.</p>
+</section>
+<section class="panel"><h2>Подтверждения</h2>
+<p class="muted">Укажите номера документов из 3–64 латинских букв, цифр, точек, дефисов или знаков подчёркивания. Начните с буквы или цифры. Укажите результат каждой проверки. Если проверка провалена, оставьте поле пустым до исправления и повторной сверки.</p>
+<div class="grid" id="records"></div>
+</section>
+<section class="panel"><div class="flex"><h2>Наблюдение в течение 30 суток</h2><strong id="days" class="muted"></strong></div>
+<p class="muted">Каждый день нужен отдельный номер отчёта. Вносите ноль только после проверки. Зелёная отметка означает заполненные поля дня. Она не подтверждает устранение открытых ошибок. Даты указаны по UTC.</p>
+<div class="roll"><table><thead><tr><th>День</th><th>Номер отчёта</th><th>Открытые критические ошибки</th><th>Потери подтверждённых данных</th><th>Пропуски без объяснения</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<details class="panel" open><summary>Что ещё нужно по этому проекту</summary><div id="report"></div></details>
+<footer class="muted">Финальная проверка на компьютере с Python 3.12 &nbsp; <code>python pilot_readiness.py --check pilots.json</code>. Полнота записей не заменяет сверку разрешений, результатов нагрузочного теста и решение команды о выпуске.</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const sites={
+service:['Сайт услуг','Измените срок услуги в оригинале и проверьте отметку об устаревшем переводе. Обновите перевод и отправьте форму на языке клиента. Затем измените условия на сайте. В CRM сверьте цену, срок и язык на момент заявки. Повторите доставку с тем же ключом и убедитесь, что заявка осталась одна.'],
+publication:['Интернет-издание','Верните черновик автору с замечанием. После исправления второй редактор согласует материал. Проверьте выпуск по расписанию, видимость переводов и возврат к прежней версии. На изолированной копии воспроизведите согласованный пик чтения и правок. Сверьте время отклика и сохранность правок.'],
+catalog:['Большой каталог','Прервите и продолжите импорт на копии. Сверьте карточки, изображения, переводы, пропуски и дубли. Проверьте поиск по контрольным запросам и ссылки, перенаправления, canonical и hreflang. Сравните полную и повторную проверки SEO. Измерьте время ответов под согласованной нагрузкой.']};
+const topFields={project:'Код проекта',permission:'Разрешение владельца',start_utc:'Начало наблюдения, UTC',rto_seconds:'Предел RTO, с',rpo_seconds:'Предел RPO, с',actual_rto_seconds:'Восстановление заняло, с',actual_rpo_seconds:'Интервал потери данных, с'};
+const records={transfer:'Перенос и сверка',handover:'Передача доступа',upgrade:'Обновление',restore:'Пробное восстановление',launch_review:'Отчёт перед запуском'};
+const scenarios={
+  service:{translations:'Сверка переводов',terms:'Условия на момент заявки',submission:'Получение формы',crm:'Одна заявка в CRM'},
+  publication:{editing:'Правки автора',approval:'Независимое согласование',publication:'Выпуск и возврат',load:'Пиковая нагрузка'},
+  catalog:{bulk_import:'Массовый импорт',search:'Контрольные запросы',seo:'Проверка SEO',performance:'Скорость ответа'}
+};
+const counts=['critical_open','confirmed_losses','unexplained_omissions'];
+const all=Object.keys(sites);
+const template=Object.fromEntries(all.map(k=>[k,{
+ ...Object.fromEntries(Object.keys({...topFields,...records,...scenarios[k]}).map(name=>[name,name.endsWith('_seconds')?null:''])),
+ days:Array.from({length:30},(_,index)=>({day:index+1,record:'',...Object.fromEntries(counts.map(name=>[name,null]))}))
+}]));
+const valid=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$/.test(v);
+const int=v=>Number.isSafeInteger(v)&&v>=0;
+const today=()=>new Date().toISOString().slice(0,10);
+const addDays=(date,i)=>{if(!date||!/^\d{4}-\d\d-\d\d$/.test(date)||date.slice(0,4)==='0000')return '';const t=Date.parse(date+'T00:00:00Z');if(!Number.isFinite(t)||new Date(t).toISOString().slice(0,10)!==date)return '';return new Date(t+86400000*i).toISOString().slice(0,10)};
+let data=structuredClone(template),current='service',dirty=false;
+function node(parent,tag,value){
+ const el=document.createElement(tag);if(value!==undefined)el.textContent=value;parent.append(el);return el
+}
+function input(parent,model,key,name){
+ const field=node(parent,'input');
+ field.dataset.field=key;field.setAttribute('aria-label',name);
+ if(counts.includes(key)||key.endsWith('_seconds')){field.type='number';field.min='0';field.step='1';field.inputMode='numeric'}
+ else if(key==='start_utc'){field.type='date';field.max=today()}
+ else{field.pattern='[A-Za-z0-9][A-Za-z0-9._\\-]{2,63}';field.maxLength=64;field.autocomplete='off'}
+ field.value=model[key]??'';
+ field.oninput=()=>{
+   model[key]=field.type==='number'?(int(field.valueAsNumber)?field.valueAsNumber:null):field.value;
+   dirty=true;$('message').textContent='Есть несохранённые изменения.';update()
+ };
+}
+function block(id,map){
+ const p=$(id);p.replaceChildren();
+ for(const [key,title] of Object.entries(map))input(node(p,'label',title),data[current],key,title)
+}
+function selected(){
+ const s=data[current];$('title').textContent=sites[current][0];$('exercise').textContent=sites[current][1];
+ block('project',topFields);block('records',{...records,...scenarios[current]});
+ $('rows').replaceChildren();
+ for(const day of s.days){
+   const row=node($('rows'),'tr');node(row,'td');
+   ['record',...counts].forEach((k,i)=>input(node(row,'td'),day,k,'День '+day.day+' · '+document.querySelectorAll('thead th')[i+1].textContent))
+ }
+ update()
+}
+function evaluate(key){
+ const s=data[key], problems=[];
+ for(const [k,label] of Object.entries({...topFields,...records,...scenarios[key]})){
+  if(k==='start_utc')continue;
+  if(!(k.endsWith('_seconds')?int(s[k]):valid(s[k])))problems.push(label)
+ }
+ if(valid(s.project)&&all.some(k=>k!==key&&s.project.toLowerCase()===data[k].project.toLowerCase()))problems.push('Код проекта повторяется')
+ for(const goal of ['rto_seconds','rpo_seconds']){
+    if(int(s[goal])&&int(s['actual_'+goal])&&s['actual_'+goal]>s[goal])problems.push('Превышен предел '+goal.slice(0,3).toUpperCase())
+ }
+ const seen=new Set();
+ const end=addDays(s.start_utc,30);
+ if(!end||end.length!==10)problems.push('Дата начала наблюдения')
+ else if(end>today())problems.push('Полные 30 суток истекут '+end)
+ let filled=0;
+ for(const row of s.days){
+   const id=row.record.toLowerCase();
+   const duplicate=valid(id)&&seen.has(id);
+   if(duplicate)problems.push('Повтор номера отчёта за день '+row.day);
+   seen.add(id);
+   const full=!duplicate&&valid(row.record)&&counts.every(k=>int(row[k]));
+   if(full)filled++;
+   const bad=duplicate||row.confirmed_losses>0||row.unexplained_omissions>0||(row.day===30&&row.critical_open>0);
+   if(bad)problems.push('День '+row.day+' требует разбора результатов')
+   if(current===key){
+     const tr=$('rows').children[row.day-1];
+     tr.className=bad?'bad':full?'complete':'';
+     tr.firstChild.textContent=addDays(s.start_utc,row.day-1)||String(row.day)
+   }
+ }
+ if(filled<30)problems.push('Осталось заполнить дней — '+(30-filled))
+ return {problems,filled}
+}
+function update(){
+ let complete=0;
+ for(const key of all){
+   const {problems,filled}=evaluate(key),btn=$('tab-'+key);
+   btn.setAttribute('aria-pressed',String(key===current));
+   btn.querySelector('small').textContent=problems.length?'Дней заполнено — '+filled+' из 30':'Записи заполнены';
+   btn.querySelector('i').style.width=(filled/30*100)+'%';
+   if(!problems.length)complete++;
+   if(key===current){
+     $('days').textContent=filled+' / 30';
+     const panel=$('report');panel.replaceChildren();
+     if(problems.length){
+       const list=node(panel,'ul');
+       for(const text of problems)node(list,'li',text)
+     }else node(panel,'p','Записи заполнены. Сверьте их с актами и разрешением владельца.')
+   }
+ }
+ $('status').textContent='Заполнено проектов — '+complete+' из 3';$('status').className=complete===3?'done':''
+}
+for(const key of all){
+ const b=node($('tabs'),'button');b.id='tab-'+key;b.type='button';node(b,'span',sites[key][0]);
+ const bar=node(b,'span');bar.className='track';node(bar,'i');node(b,'small');
+ b.onclick=()=>{current=key;selected()}
+}
+$('file').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ if(dirty&&!confirm('Открыть другой файл и заменить несохранённые изменения?'))return;
+ try{
+   if(f.size>250000)throw Error();
+   const doc=JSON.parse((await f.text()).replace(/^\uFEFF/,''));
+   function validate(item,shape){
+     if(shape===null)return item===null||int(item);
+     if(typeof shape==='string')return typeof item==='string'&&item.length<=64;
+     if(typeof shape==='number')return item===shape;
+     return item!==null&&typeof item==='object'&&Array.isArray(item)===Array.isArray(shape)&&Object.keys(item).length===Object.keys(shape).length&&Object.keys(shape).every(k=>Object.hasOwn(item,k)&&validate(item[k],shape[k]))
+   }
+   if(!validate(doc,template))throw Error();
+   data=doc;dirty=false;selected();$('message').textContent='Журнал открыт.'
+ }catch{$('message').textContent='Не удалось прочитать журнал. Проверьте формат JSON и состав полей.'}
+};
+$('save').onclick=()=>{
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+ a.download='pilots.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+ dirty=false;$('message').textContent='Проверьте сохранённый файл в загрузках.'
+};
+$('print').onclick=()=>print();
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+selected()
+</script></body></html>

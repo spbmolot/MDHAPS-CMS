@@ -27,7 +27,7 @@ Al volver a abrir `/launch`, la API recalcula los recuentos de traducciones de l
 
 Con datos sintéticos de 100 000 registros en diez idiomas, un análisis completo tardó 234 segundos. Con consultas activas, un cambio apareció en el informe en 457–548 ms. La prueba final con 32 editores completó 1 152 solicitudes sin errores. El p95 global fue de 2 932 ms. Usa `tests/load/large_catalog.py` y `tests/load/editor_scale.py` solo con una base local desechable con prefijo `mdhaps_scale_`. Estas mediciones no garantizan la latencia en producción.
 
-## Prueba de carga mixta en 2.0.0-beta.3
+## Prueba de carga mixta en 2.0.0-rc.1
 
 Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Deje libres los puertos 65389–65394. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
 
@@ -73,7 +73,7 @@ No hubo errores en 236 280 operaciones. Se verificaron 97 233 cambios y 1 081 so
 
 ## Revisión antes del lanzamiento
 
-En la beta 2.0 abra `/launch` como administrador en una copia aislada. Revise la última importación de WordPress no cancelada por origen y tipo, medios, enlaces, traducciones, versiones de formularios, entregas, aprobaciones, tema, complementos, cola y controles manuales. Corrija en la sección indicada y repita la revisión. Pruebe las redirecciones, envíe cada versión activa de formulario, confirme la recepción, verifique los permisos del cliente y restaure una copia.
+En la versión candidata 2.0 abra `/launch` como administrador en una copia aislada. Revise la última importación de WordPress no cancelada por origen y tipo, medios, enlaces, traducciones, versiones de formularios, entregas, aprobaciones, tema, complementos, cola y controles manuales. Corrija en la sección indicada y repita la revisión. Pruebe las redirecciones, envíe cada versión activa de formulario, confirme la recepción, verifique los permisos del cliente y restaure una copia.
 
 Solo un superadministrador puede confirmar controles manuales, registrar excepciones a las advertencias autorizadas por el propietario o revocar decisiones. Guarde las pruebas aparte e introduzca una referencia como `QA-123`. Corrija los bloqueos. Revise las decisiones tras realizar cambios. El registro recoge la declaración del operador sin comprobar por sí mismo el consentimiento.
 

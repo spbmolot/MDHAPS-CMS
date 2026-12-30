@@ -1,8 +1,8 @@
 # Importations et bac à sable
 
-**`2.0.0-beta.3` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
+**`2.0.0-rc.1` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
 
-[MDHAPS 2.0.0-beta.3](releases.md) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
+[MDHAPS 2.0.0-rc.1](releases.md) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
 
 Sauvegardez le site et exécutez les migrations jusqu’à `032` incluse avec `init_db.py`. Ouvrez `/transfer` avec le droit `content:write`. L’import par domaine exige aussi `settings:manage` et Redis. Le stockage temporaire des images importées depuis des fichiers nécessite également Redis.
 

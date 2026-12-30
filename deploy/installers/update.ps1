@@ -101,6 +101,12 @@ $portApi = Read-EnvValue "API_PORT"
 if (-not $portApi) { $portApi = "8020" }
 $portAdmin = Get-ServicePort "mdhaps-admin" 3011
 $portTheme = Get-ServicePort "mdhaps-theme" 3010
+$theme = Read-EnvValue "MDHAPS_THEME"
+if (-not $theme) { $theme = "default" }
+if ($theme -cnotin @("default", "studio")) { throw "MDHAPS_THEME — допустимы default и studio" }
+if ($env:MDHAPS_THEME -and $env:MDHAPS_THEME -cne $theme) {
+    throw "Обновление не поддерживает смену темы."
+}
 Write-Info "В production запускаются только версии плагинов из plugins/approved.json."
 $isGit = Test-Path (Join-Path $installDir ".git")
 $prevCommit = if ($isGit) { (git -c $safeDir -C $installDir rev-parse HEAD).Trim() } else { "" }
@@ -249,7 +255,7 @@ try {
     Push-Location $installDir
     try {
         Invoke-Logged "Сборка" {
-            pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/plugin-host
+            pnpm turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$theme" --filter=@mdhaps/plugin-host
         }
     } finally { Pop-Location }
     Write-Success "Готово"
@@ -272,6 +278,8 @@ try {
     $ok = (Test-Url "API" "http://127.0.0.1:$portApi/api/health/ready") -and $ok
     $ok = (Test-Url "Админка" "http://127.0.0.1:$portAdmin/admin/login") -and $ok
     $ok = (Test-Url "Сайт" "http://127.0.0.1:$portTheme/") -and $ok
+    & $pythonExe -I (Join-Path $installDir "deploy\installers\verify_theme.py") $theme $portTheme $portApi
+    if ($LASTEXITCODE -ne 0) { $ok = $false }
     $pluginHostUrl = Read-EnvValue "PLUGIN_HOST_URL"
     if ($pluginHostUrl) { $ok = (Test-Url "Плагины" "$pluginHostUrl/health") -and $ok }
     if ($hasSearch) { $ok = (Test-Url "Поиск" "$(Read-EnvValue "MEILISEARCH_URL")/health") -and $ok }

@@ -9,7 +9,7 @@
 #   sudo --preserve-env=MDHAPS_ADMIN_PASSWORD MDHAPS_NONINTERACTIVE=1 MDHAPS_DOMAIN=example.com \
 #        MDHAPS_ADMIN_EMAIL=me@example.com MDHAPS_SOURCE_DIR="$PWD" bash deploy/installers/install.sh
 # Переменные: MDHAPS_INSTALL_DIR, MDHAPS_DOMAIN, MDHAPS_SITE_NAME, MDHAPS_PORT_API,
-#   MDHAPS_PORT_ADMIN, MDHAPS_PORT_THEME, MDHAPS_DB (sqlite|postgresql), MDHAPS_DB_HOST,
+#   MDHAPS_PORT_ADMIN, MDHAPS_PORT_THEME, MDHAPS_THEME (default|studio), MDHAPS_DB (sqlite|postgresql), MDHAPS_DB_HOST,
 #   MDHAPS_DB_PORT, MDHAPS_DB_NAME, MDHAPS_DB_USER, MDHAPS_DB_PASSWORD,
 #   MDHAPS_ADMIN_EMAIL, MDHAPS_ADMIN_PASSWORD, MDHAPS_SOURCE_DIR (взять код из папки, а не git),
 #   MDHAPS_SEARCH (1 — поставить Meilisearch для поиска по сайту, 0 — без поиска), MDHAPS_PORT_SEARCH,
@@ -117,7 +117,6 @@ print_header "Шаг 1: Настройки"
 
 INSTALL_DIR=$(ask "Директория установки" "$DEFAULT_INSTALL_DIR" "${MDHAPS_INSTALL_DIR:-}")
 DOMAIN=$(ask "Домен сайта (без http://)" "localhost" "${MDHAPS_DOMAIN:-}")
-SITE_NAME=$(ask "Название сайта" "MDHAPS CMS" "${MDHAPS_SITE_NAME:-}")
 
 echo ""
 echo -e "${WHITE}Порты (слушают только 127.0.0.1, снаружи всё идёт через nginx)${NC}"
@@ -132,6 +131,18 @@ if [ -f "$OLD_ENV" ]; then
     OLD_THEME=$(old_unit_port mdhaps-theme)
     OLD_PLUGINS=$(old_env PLUGIN_HOST_URL | grep -oE '[0-9]+$' || true)
 fi
+if [ -f "$OLD_ENV" ]; then
+    THEME=$(old_env MDHAPS_THEME); THEME=${THEME:-default}
+    [ "${MDHAPS_THEME:-$THEME}" = "$THEME" ] || die "Переустановка не поддерживает смену темы."
+else
+    THEME=$(ask "Тема сайта (default или studio с демоматериалами)" default "${MDHAPS_THEME:-}")
+fi
+case "$THEME" in
+    default) SAMPLE_NAME="MDHAPS CMS" ;;
+    studio) SAMPLE_NAME="Форма" ;;
+    *) die "MDHAPS_THEME: допустимы default и studio" ;;
+esac
+SITE_NAME=$(ask "Название сайта" "$SAMPLE_NAME" "${MDHAPS_SITE_NAME:-}")
 pick_port() {  # pick_port "Вопрос" порт_по_умолчанию прежний_порт переменная_окружения
     local port
     port=$(ask "$1" "${3:-$(find_free_port "$2")}" "$4")
@@ -385,6 +396,11 @@ MEILISEARCH_URL=${PREV_SEARCH_URL:-http://127.0.0.1:$DEFAULT_PORT_SEARCH}
 MEILISEARCH_MASTER_KEY=${MEILISEARCH_MASTER_KEY:-}"
 fi
 
+if [ "$THEME" = studio ]; then
+    THEME_ENDPOINT="THEME_RUNTIME_URL=http://127.0.0.1:$PORT_THEME/api/theme-runtime"
+else
+    THEME_ENDPOINT="THEME_REVALIDATE_URL=http://127.0.0.1:$PORT_THEME/api/revalidate"
+fi
 install -m 600 /dev/null "$ENV_FILE"
 cat > "$ENV_FILE" << EOF
 # Создано установщиком MDHAPS $(date -Iseconds)
@@ -411,7 +427,8 @@ ALLOWED_HOSTS=$DOMAIN,localhost,127.0.0.1
 UPLOADS_DIR=$INSTALL_DIR/content/uploads
 CONFIG_DIR=$INSTALL_DIR/config
 
-THEME_REVALIDATE_URL=http://127.0.0.1:$PORT_THEME/api/revalidate
+MDHAPS_THEME=$THEME
+$THEME_ENDPOINT
 REVALIDATE_SECRET=$REVALIDATE_SECRET
 
 # Плагины (Node.js) работают в сервисе mdhaps-plugins; сами плагины — в $INSTALL_DIR/plugins
@@ -428,7 +445,7 @@ print_success ".env создан: $ENV_FILE"
 print_step "Создание таблиц и администратора..."
 INIT_LOG="$INSTALL_DIR/init_db.log"
 install -m 600 /dev/null "$INIT_LOG"
-(cd "$API_DIR" && MDHAPS_ADMIN_EMAIL="$ADMIN_EMAIL" MDHAPS_ADMIN_PASSWORD="$ADMIN_PASS" \
+(cd "$API_DIR" && MDHAPS_SITE_NAME="$SITE_NAME" MDHAPS_ADMIN_EMAIL="$ADMIN_EMAIL" MDHAPS_ADMIN_PASSWORD="$ADMIN_PASS" \
     "$API_DIR/venv/bin/python" -I "$INSTALL_DIR/deploy/installers/local.py" --initialize-server \
     > "$INIT_LOG" 2>&1) || { tail -20 "$INIT_LOG"; die "Не удалось создать базу, лог: $INIT_LOG"; }
 grep -E '✓|already exists' "$INIT_LOG" | sed 's/^ */  /' || true
@@ -534,7 +551,7 @@ After=network.target mdhaps-api.service
 [Service]
 User=$SERVICE_USER
 Group=$SERVICE_USER
-WorkingDirectory=$INSTALL_DIR/themes/default
+WorkingDirectory=$INSTALL_DIR/themes/$THEME
 Environment=NODE_ENV=production
 Environment=MDHAPS_API_URL=http://127.0.0.1:$PORT_API/api
 Environment=REVALIDATE_SECRET=$REVALIDATE_SECRET
@@ -731,10 +748,10 @@ install -m 600 /dev/null "$INSTALL_DIR/build.log"
 ADMIN_BASE_PATH=/admin NEXT_PUBLIC_API_URL="" \
     NEXT_PUBLIC_SITE_URL="$PUBLIC_URL" NEXT_PUBLIC_ADMIN_URL="$PUBLIC_URL/admin" \
     MDHAPS_API_URL="http://127.0.0.1:$PORT_API/api" NEXT_TELEMETRY_DISABLED=1 \
-    pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/plugin-host \
+    pnpm turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$THEME" --filter=@mdhaps/plugin-host \
     > "$INSTALL_DIR/build.log" 2>&1 \
     || { tail -30 "$INSTALL_DIR/build.log"; die "Сборка не удалась, полный лог: $INSTALL_DIR/build.log"; }
-chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/core/admin/.next" "$INSTALL_DIR/themes/default/.next"
+chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/core/admin/.next" "$INSTALL_DIR/themes/$THEME/.next"
 print_success "Сборка готова"
 (cd "$API_DIR" && venv/bin/python scripts/backup.py create --label installation --keep 2)
 
@@ -766,6 +783,7 @@ if [ "$HAS_SYSTEMD" = "1" ]; then
     check "API" "$SCHEME://$DOMAIN/api/health/ready"
     check "Контроль сессий" "$SCHEME://$DOMAIN/api/health/editorial"
     check "Сайт" "$SCHEME://$DOMAIN/"
+    "$API_DIR/venv/bin/python" -I "$INSTALL_DIR/deploy/installers/verify_theme.py" "$THEME" "$PORT_THEME" "$PORT_API" || ok=false
     check "Админка" "$SCHEME://$DOMAIN/admin/login"
     check "Плагины" "http://127.0.0.1:$PORT_PLUGINS/health"
     if [ "$SEARCH" = "1" ]; then check "Поиск" "http://127.0.0.1:$PORT_SEARCH/health"; fi

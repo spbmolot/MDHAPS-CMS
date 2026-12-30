@@ -17,7 +17,7 @@ def release(version, digest="test"):
 
 BASE = release("1.3.1")
 MIDDLE = release("1.4.0")
-LAST = release("1.9.0")
+LAST = release("1.9.1")
 CANDIDATE = release("2.0.0-rc.1")
 
 
@@ -176,13 +176,13 @@ def test_published_source_never_treats_beta_or_current_as_the_previous_release()
 
 
 def test_require_2_rejects_earlier_1x_even_if_distinct(monkeypatch, capsys):
-    releases = iter((BASE, release("1.8.0"), CANDIDATE))
+    releases = iter((BASE, release("1.9.0"), CANDIDATE))
     monkeypatch.setattr(runner, "release", lambda *args: next(releases))
     monkeypatch.setattr(sys, "argv", ["upgrade_path.py", "--latest-1x", "unused", "--require-2"])
     with pytest.raises(SystemExit) as stopped:
         runner.main()
     assert stopped.value.code == 2
-    assert "at least 1.9.0" in capsys.readouterr().err
+    assert "at least 1.9.1" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -190,8 +190,9 @@ def test_require_2_rejects_earlier_1x_even_if_distinct(monkeypatch, capsys):
     [
         ("1.3.1", False, False),
         ("1.8.0", False, False),
-        ("1.9.0", False, True),
-        ("1.9.0", True, True),
+        ("1.9.0", False, False),
+        ("1.9.1", False, True),
+        ("1.9.1", True, True),
     ],
 )
 def test_two_ready_requires_the_last_1x_and_all_routes(

@@ -1,17 +1,17 @@
 # Instalação e atualização do MDHAPS
 
-**A versão `2.0.0-beta.3` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 Para desenvolver em uma estação de trabalho, use o inicializador local. Ele escuta na interface de loopback e executa o Next.js em modo de desenvolvimento. Para um site público, use o instalador de Linux ou Windows Server em um servidor dedicado. Esses scripts instalam pacotes, alteram configurações de serviços e do proxy e podem emitir um certificado.
 
 ## Escolha a origem do código
 
-Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-beta.3`.
+Verifique a soma de verificação do arquivo local e extraia-o em um novo diretório. Comece no diretório pai. Confira se `package.json` indica `2.0.0-rc.1`.
 
-Ao atualizar a partir da versão 1.9.0 ou `2.0.0-beta.2`, migre o banco de dados de `031` para `032`. Meça o tempo da migração `032` em uma cópia do site. Suspenda as gravações durante a atualização e reserve espaço em disco para o backup e o índice de tags.
+Ao atualizar a partir da versão 1.9.1 ou `2.0.0-beta.2`, migre o banco de dados de `031` para `032`. Meça o tempo da migração `032` em uma cópia do site. Suspenda as gravações durante a atualização e reserve espaço em disco para o backup e o índice de tags.
 
 ```sh
-cd mdhaps-2.0.0-beta.3
+cd mdhaps-2.0.0-rc.1
 node -p "require('./package.json').version"
 ```
 
@@ -53,6 +53,17 @@ Quando solicitado, informe o e-mail do administrador e uma senha exclusiva com n
 | API | [http://127.0.0.1:8020/docs](http://127.0.0.1:8020/docs) | `API_PORT` |
 
 Use sempre o mesmo nome de host para a administração e a API. Ao iniciar, o inicializador lê o tema ativo de `config/theme-settings.json`. O tema padrão usa a porta `3010` e o Studio usa `3012`. Pressione `Ctrl+C` para parar o inicializador. Os serviços do Compose continuam em execução. Para parar apenas o Redis incluído depois que a API encerrar, use `docker compose stop redis`. Para iniciá-lo novamente, execute `docker compose up -d --wait redis`.
+
+## Instalar o Studio com conteúdo de exemplo
+
+Num site novo, escolha o Studio antes da primeira instalação. Use uma base de dados e uma pasta de configuração vazias. O instalador cria seis conteúdos e 54 traduções. Abra [Studio](http://127.0.0.1:3012/services/house?lang=ar) e confirme a leitura da direita para a esquerda. A reinstalação preserva as alterações. Ignore esta opção para um site padrão.
+
+```sh
+node install.js --check --theme studio
+node install.js --theme studio
+node start.js --check
+node start.js
+```
 
 ## Automação local
 

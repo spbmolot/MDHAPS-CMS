@@ -1,6 +1,6 @@
 # Instalação, atualização e monitoramento do servidor
 
-**A versão `2.0.0-beta.3` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 Use os instaladores de serviços em um servidor isolado onde o MDHAPS possa controlar o site, nomes de serviços, portas escolhidas e configuração do proxy. Em uma estação de trabalho, use o [instalador local](installation.md). Antes de alterar uma instalação existente, agende uma janela de manutenção e prepare um [backup testado](recovery.md).
 
@@ -78,6 +78,7 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 | Variável                                                                           | Significado                                                                                                                                            |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | Nome do site e nome do host sem esquema nem caminho.                                                                                                   |
+| `MDHAPS_THEME` | Para um site novo com o Studio, defina `MDHAPS_THEME=studio`. O valor inicial é `default`. Os exemplos requerem uma base de dados e uma pasta de configuração vazias. As atualizações mantêm o tema escolhido. O instalador verifica o tema ativo na API e compara a versão, os idiomas e os blocos em execução com o manifesto. |
 | `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Portas internas. Valores iniciais `8020`, `3011`, `3010`, `8030`. Use portas livres distintas.                                                         |
 | `MDHAPS_DB`                                                                        | `sqlite` ou `postgresql`. Para PostgreSQL, defina também `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
 | `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` para instalar Meilisearch local, `0` para pular.                                                                                                   |
@@ -144,11 +145,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. Repita as verificações de prontidão e um login real. Confirme a retomada dos backups agendados e do monitoramento. Se a atualização falhar, mantenha o tráfego pausado e siga [Recuperação](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-rc.1 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-rc.1'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +158,5 @@ Se a instalação acompanha o Git diretamente, remova a variável `MDHAPS_SOURCE
 Para usar a API separadamente, crie a imagem na raiz do projeto. O exemplo usa Python 3.12. Use volumes persistentes para dados, configuração, arquivos enviados e cópias. Passe os dados de conexão e as duas chaves secretas pelo ambiente. O exemplo de serviço Linux executa `core/api/start.sh` com `ENVIRONMENT=production`. Após reiniciar, verifique `GET /api/health/ready`. Se o banco estiver indisponível, espere HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-rc.1 -f core/api/Dockerfile .
 ```

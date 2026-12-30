@@ -3,7 +3,7 @@
 Examples from the repository root with Python 3.12 and the API dependencies:
 
     python tests/compatibility/upgrade_path.py --latest-1x /tmp/release-1.x --engine sqlite
-    python tests/compatibility/upgrade_path.py --latest-ref v1.9.0 --candidate /tmp/rc \
+    python tests/compatibility/upgrade_path.py --latest-ref v1.9.1 --candidate /tmp/rc \
         --engine both --require-2 --report upgrade.json
 
 Only supply trusted code. No DSNs, existing installations or populated databases are
@@ -39,6 +39,8 @@ from smoke_restore import site_environment  # noqa: E402
 
 PROBE = Path(__file__).with_name("upgrade_probe.py")
 BASELINE = "v1.3.1"
+# The maintenance build verifies media digests before restoring the archive.
+SUPPORTED_1X = (1, 9, 1)
 
 
 def require(condition, message):
@@ -519,8 +521,8 @@ def main():
             parser.error("A separate last 1.x release is required for 2.x acceptance")
         if args.require_2 and candidate.numeric[0] != 2:
             parser.error("Supply actual 2.x candidate sources")
-        if args.require_2 and latest.numeric < (1, 9, 0):
-            parser.error("The 2.x drill needs the last stable 1.x source tree (at least 1.9.0)")
+        if args.require_2 and latest.numeric < SUPPORTED_1X:
+            parser.error("The 2.x drill needs the last stable 1.x source tree (at least 1.9.1)")
         via = [release(p, work / f"via-{i}") for i, p in enumerate(args.via)]
         routes = paths(baseline, via, latest, candidate, args.direct or args.require_2)
         require(len(routes[0]) <= 16, "Too many intermediate versions")
@@ -580,7 +582,7 @@ def main():
         report["two_ready"] = (
             clean
             and candidate.numeric[0] == 2
-            and latest.numeric >= (1, 9, 0)
+            and latest.numeric >= SUPPORTED_1X
             and args.engine == "both"
             and len(routes) == 3
             and len(report["runs"]) == 6

@@ -40,7 +40,7 @@ jobs:
           if report["candidate"].startswith("2.") and not report["two_ready"]:
               message = (
                   f"Latest available 1.x tag is v{report['latest_1x']}. "
-                  "A separate stable 1.x tag (at least v1.9.0) and six successful "
+                  "A separate stable 1.x tag (at least v1.9.1) and six successful "
                   "SQLite/PostgreSQL routes are required before releasing 2.x."
               )
               with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as output:

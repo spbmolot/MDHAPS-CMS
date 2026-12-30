@@ -2,11 +2,14 @@
 
 import json
 import os
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
 
+import reboot_report
 from installation import local_env, ports
 from installation_probe import (
     check_step,
@@ -17,9 +20,15 @@ from installation_probe import (
     origin_url,
     publish,
     require_local_origin,
+    running_services,
+    REQUIRED_SERVICES,
     verify,
     version_number,
 )
+
+
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[2] / "deploy/installers"), *sys.path]):
+    import verify_theme
 
 
 class InstallationTests(unittest.TestCase):
@@ -36,6 +45,88 @@ class InstallationTests(unittest.TestCase):
             self.state["records"].append({"post": "example"})
         if step == "upgraded":
             self.state["candidate_record"] = {"post": "example"}
+
+    def test_running_build_must_match_all_manifest_fields_and_api(self):
+        for theme in ("studio", "default"):
+            manifest = json.loads(
+                (verify_theme.ROOT / "themes" / theme / "theme.json").read_text(encoding="utf8")
+            )
+            runtime = dict(manifest, theme=theme)
+            api = {"theme": theme}
+            with patch.object(verify_theme, "get_json", side_effect=[runtime, api]):
+                verify_theme.verify(theme, 3012, 8020)
+            for key in ("theme", "version", "pageBlocks", "locales", "reservedSlugs"):
+                with self.subTest(theme=theme, key=key), patch.object(
+                    verify_theme, "get_json", side_effect=[{**runtime, key: "wrong"}, api]
+                ), self.assertRaises(ValueError):
+                    verify_theme.verify(theme, 3012, 8020)
+            with patch.object(verify_theme, "get_json", side_effect=[runtime, {}]), self.assertRaises(ValueError):
+                verify_theme.verify(theme, 3012, 8020)
+
+    def test_probe_rejects_missing_inactive_or_manual_services(self):
+        names = sorted(REQUIRED_SERVICES)
+        for name, mode, state, pid in (
+            (None, "Auto", "Running", 23),
+            (names[-1], "Manual", "Running", 23),
+            (names[-1], "Auto", "Stopped", 13),
+            (names[-1], "Auto", "Running", 0),
+            (names[-1], "Auto", "Running", 23),
+        ):
+            services = [dict(Name=s, StartMode="Auto", State="Running", ProcessId=11) for s in names[:-1]]
+            if name:
+                services.append(dict(Name=name, StartMode=mode, State=state, ProcessId=pid))
+            with patch("installation_probe.subprocess.check_output", return_value=json.dumps(services)):
+                if name and mode == "Auto" and state == "Running" and pid:
+                    self.assertEqual(running_services("Windows"), names)
+                else:
+                    with self.assertRaises(RuntimeError):
+                        running_services("Windows")
+        listing = "".join(f"{name}.service enabled enabled\n" for name in names)
+        status = "ActiveState=active\nSubState=running\nMainPID=32\n"
+        with patch("installation_probe.subprocess.check_output", side_effect=[listing] + [status] * 4):
+            self.assertEqual(running_services("Linux"), names)
+        for invalid in (listing.replace(" enabled ", " disabled ", 1), listing.splitlines()[0]):
+            with patch("installation_probe.subprocess.check_output", side_effect=[invalid, status]):
+                with self.assertRaises(RuntimeError):
+                    running_services("Linux")
+
+    def test_service_set_must_be_unchanged_after_boot(self):
+        first = dict(self.vm, services=sorted(REQUIRED_SERVICES | {"mdhaps-search"}))
+        self.record("installed", "2.0.0-rc.1", first)
+        with self.assertRaisesRegex(RuntimeError, "set of active services"):
+            self.record("rebooted", "2.0.0-rc.1", dict(self.new, services=sorted(REQUIRED_SERVICES)))
+        self.record("rebooted", "2.0.0-rc.1", dict(self.new, services=first["services"]))
+
+    def test_boot_summary_checks_identity_and_redacts_private_details(self):
+        version = "2.0.0-rc.1"
+        identity = dict(
+            os="Linux", version=version, host="f"*64, services=sorted(REQUIRED_SERVICES)
+        )
+        steps = [
+            dict(identity, step="installed", boot="a"*64),
+            dict(identity, step="rebooted", boot="b"*64),
+        ]
+        state = {
+            "target": self.target,
+            "history": steps,
+            "records": [
+                {k: f"private-{i}-{k}" for k in ("slug", "post", "form", "lead")}
+                for i in (1, 2)
+            ],
+        }
+        summary = reboot_report.report(state, version)
+        self.assertTrue(summary["os_reboot_verified"])
+        text = json.dumps(summary)
+        for private in ("site.test", "private-", identity["host"], steps[0]["boot"]):
+            self.assertNotIn(private, text)
+        for invalid in (
+            {"host": "0" * 64}, {"boot": "a" * 64}, {"services": []},
+            {"version": "1.9.1"}, {"step": "installed"}, {"os": "Windows"},
+        ):
+            with self.assertRaises(RuntimeError):
+                reboot_report.report(dict(state, history=[steps[0], {**steps[1], **invalid}]), version)
+        with self.assertRaisesRegex(RuntimeError, "distinct"):
+            reboot_report.report(dict(state, records=state["records"][:1]*2), version)
 
     def test_requires_real_reboot_on_same_host(self):
         self.record("installed", "1.3.1", self.vm)

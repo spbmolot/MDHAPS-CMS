@@ -2,7 +2,9 @@
 
 ## Choose the frontend
 
-A theme is a Next.js application plus a `theme.json` manifest. The site process serves the pages. The API reads the active manifest to validate features. Selecting a theme in the admin panel changes the configuration. Deploy the matching frontend and route traffic to it separately. The standard installer starts the default theme.
+A theme is a Next.js application plus a `theme.json` manifest. The site process serves the pages. The API reads the active manifest to validate features. Selecting a theme in the admin panel changes the configuration. Deploy the matching frontend and route traffic to it separately.
+
+Set `MDHAPS_THEME=studio` for a new Studio site. The default is `default`. Sample data requires an empty database and configuration directory. Updates keep the selected theme. The installer checks the API theme and compares the running build with its manifest, including version, languages and blocks.
 
 | Theme   | Location         | Local port | Page blocks                                                                                            |
 | ------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------ |

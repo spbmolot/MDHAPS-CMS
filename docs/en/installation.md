@@ -1,17 +1,17 @@
 # Installing and updating MDHAPS
 
-**`2.0.0-beta.3` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 Use the local launcher on a workstation for development. It binds to the loopback interface and runs Next.js in development mode. For a public site use the Linux or Windows Server installer on a dedicated server. These scripts install packages, change service and proxy settings, and may issue a certificate.
 
 ## Choose the source
 
-Verify the local archive checksum and extract it into a new directory. Start in its parent directory. Check that `package.json` reports `2.0.0-beta.3`.
+Verify the local archive checksum and extract it into a new directory. Start in its parent directory. Check that `package.json` reports `2.0.0-rc.1`.
 
-When upgrading from 1.9.0 or `2.0.0-beta.2`, migrate the database from `031` to `032`. Time migration `032` on a copy of the site. Pause writes during the upgrade and allow disk space for both the backup and the tag index.
+When upgrading from 1.9.1 or `2.0.0-beta.2`, migrate the database from `031` to `032`. Time migration `032` on a copy of the site. Pause writes during the upgrade and allow disk space for both the backup and the tag index.
 
 ```sh
-cd mdhaps-2.0.0-beta.3
+cd mdhaps-2.0.0-rc.1
 node -p "require('./package.json').version"
 ```
 
@@ -53,6 +53,17 @@ Enter an administrator email and a unique password when prompted. Use at least 8
 | API       | [http://127.0.0.1:8020/docs](http://127.0.0.1:8020/docs) | `API_PORT`    |
 
 Always use the same hostname for the admin and API. The launcher reads the active theme from `config/theme-settings.json` at startup. The default theme uses port `3010` and Studio uses `3012`. Use `Ctrl+C` to stop the launcher. Compose services continue to run. To stop only the bundled Redis after the API exits, use `docker compose stop redis`. To start it again, run `docker compose up -d --wait redis`.
+
+## Install Studio with sample content
+
+Choose Studio before the first installation on a new site. Start with an empty database and no existing configuration. The installer creates six entries and 54 translations. Open [Studio](http://127.0.0.1:3012/services/house?lang=ar) and check the right-to-left layout. Reinstalling preserves edits. Skip this option for a standard site.
+
+```sh
+node install.js --check --theme studio
+node install.js --theme studio
+node start.js --check
+node start.js
+```
 
 ## Local automation
 

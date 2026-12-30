@@ -27,7 +27,7 @@ Beim erneuten Öffnen von `/launch` berechnet die API die Übersetzungszahlen f�
 
 Beim synthetischen Datensatz mit 100.000 Einträgen und zehn Sprachen dauerte eine Vollprüfung 234 Sekunden. Bei aktiver Abfrage erschien eine Änderung nach 457–548 ms im Bericht. Der letzte Lauf mit 32 Redaktionsmitgliedern verarbeitete 1.152 Anfragen fehlerfrei. Der Gesamtwert für p95 lag bei 2.932 ms. Nutzen Sie `tests/load/large_catalog.py` und `tests/load/editor_scale.py` nur mit einer entbehrlichen lokalen Testdatenbank mit Präfix `mdhaps_scale_`. Die Messwerte garantieren keine Produktionslatenz.
 
-## Gemischte Last mit 2.0.0-beta.3 testen
+## Gemischte Last mit 2.0.0-rc.1 testen
 
 Verwenden Sie eine eigene Arbeitskopie ohne `.env`-Dateien. Sie brauchen Python 3.12, Node.js 24, pnpm, Docker für Redis und PostgreSQL mit `initdb`, `pg_ctl` und `createdb` im Suchpfad. Halten Sie die Ports 65389–65394 frei. Führen Sie die Befehle im Stammverzeichnis ohne Root-Rechte aus. Wählen Sie einen neuen Namen für das Ausgabeverzeichnis.
 
@@ -73,7 +73,7 @@ Bei 236.280 Vorgängen traten keine Fehler auf. 97.233 Änderungen und 1.081 Anf
 
 ## Website vor dem Start prüfen
 
-Öffnen Sie in der Beta 2.0 als Administrator `/launch` auf einer isolierten Kopie. Prüfen Sie den letzten nicht abgebrochenen WordPress-Import je Quelle und Typ, Medien, Links, Übersetzungen, Formularversionen, Zustellung, Freigaben, Theme, Plugins, Warteschlange und manuelle Schritte. Öffnen Sie den Bereich und prüfen Sie nach der Korrektur erneut. Testen Sie Weiterleitungen, senden Sie jede aktive Formularversion ab, prüfen Sie Empfang und Kundenrechte und stellen Sie eine Kopie wieder her.
+Öffnen Sie in Version 2.0 RC als Administrator `/launch` auf einer isolierten Kopie. Prüfen Sie den letzten nicht abgebrochenen WordPress-Import je Quelle und Typ, Medien, Links, Übersetzungen, Formularversionen, Zustellung, Freigaben, Theme, Plugins, Warteschlange und manuelle Schritte. Öffnen Sie den Bereich und prüfen Sie nach der Korrektur erneut. Testen Sie Weiterleitungen, senden Sie jede aktive Formularversion ab, prüfen Sie Empfang und Kundenrechte und stellen Sie eine Kopie wieder her.
 
 Nur ein Superadministrator kann manuelle Prüfungen bestätigen, vom Inhaber genehmigte Ausnahmen für Warnungen erfassen oder Entscheidungen widerrufen. Bewahren Sie Nachweise getrennt auf und geben Sie eine Nummer wie `QA-123` ein. Blockaden müssen behoben werden. Prüfen Sie Entscheidungen nach Änderungen erneut. Das Protokoll erfasst die Aussage des Betreibers und prüft die Zustimmung nicht selbstständig.
 

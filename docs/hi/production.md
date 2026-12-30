@@ -1,6 +1,6 @@
 # सर्वर पर इंस्टॉलेशन, अपडेट और निगरानी
 
-**`2.0.0-beta.3` अभी प्रकाशित नहीं हुआ है। केवल अलग रखी गई परीक्षण प्रति का इस्तेमाल करें। अपडेट से पहले पुराना कोड सहेजें, डेटा का बैकअप लें और वापस लौटने की प्रक्रिया आज़माएँ।**
+**`2.0.0-rc.1` अभी प्रकाशित नहीं हुआ है। केवल अलग रखी गई परीक्षण प्रति का इस्तेमाल करें। अपडेट से पहले पुराना कोड सहेजें, डेटा का बैकअप लें और वापस लौटने की प्रक्रिया आज़माएँ।**
 
 सेवाओं के इंस्टॉलर ऐसे अलग सर्वर पर चलाएँ जहाँ साइट, सेवा नाम, चुने हुए पोर्ट और प्रॉक्सी का कॉन्फ़िगरेशन MDHAPS के नियंत्रण में हो। वर्कस्टेशन पर [स्थानीय इंस्टॉलर](installation.md) इस्तेमाल करें। मौजूदा इंस्टॉलेशन में बदलाव से पहले रखरखाव का समय तय करें और [जाँचा हुआ बैकअप](recovery.md) तैयार रखें।
 
@@ -78,6 +78,7 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 | वेरिएबल                                                                            | अर्थ                                                                                                                                                  |
 | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | साइट और होस्ट के नाम, स्कीम या पथ के बिना।                                                                                                            |
+| `MDHAPS_THEME` | नई Studio साइट के लिए `MDHAPS_THEME=studio` सेट करें। शुरुआती मान `default` है। उदाहरणों के लिए डेटाबेस और कॉन्फ़िगरेशन फ़ोल्डर खाली होने चाहिए। अपडेट में चुनी हुई थीम बनी रहती है। इंस्टॉलर API की सक्रिय थीम जाँचता है और चालू बिल्ड का संस्करण, भाषाएँ और ब्लॉक मैनिफ़ेस्ट से मिलाता है। |
 | `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | आंतरिक पोर्ट। शुरुआती डिफ़ॉल्ट मान `8020`, `3011`, `3010`, `8030` हैं। अलग-अलग उपलब्ध पोर्ट चुनें।                                                    |
 | `MDHAPS_DB`                                                                        | `sqlite` या `postgresql`। PostgreSQL के लिए `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD` भी सेट करें। |
 | `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | स्थानीय Meilisearch इंस्टॉल करने के लिए `1` और छोड़ने के लिए `0`।                                                                                     |
@@ -144,11 +145,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. तैयारी की जाँच दोहराएँ और वास्तव में साइन इन करें। सुनिश्चित करें कि तय बैकअप और निगरानी फिर शुरू हो गए हैं। अपडेट विफल होने पर ट्रैफ़िक रोककर रखें और [बहाली](recovery.md) की प्रक्रिया अपनाएँ।
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-rc.1 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-rc.1'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +158,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 अलग API के लिए प्रोजेक्ट की मूल डायरेक्टरी से इमेज बनाएँ। उदाहरण में Python 3.12 है। डेटा, कॉन्फ़िगरेशन, अपलोड और बैकअप के लिए स्थायी वॉल्यूम लगाएँ। कनेक्शन सेटिंग और दोनों गुप्त कुंजियाँ परिवेश चर से दें। Linux सेवा का उदाहरण `ENVIRONMENT=production` के साथ `core/api/start.sh` चलाता है। पुनः आरंभ के बाद `GET /api/health/ready` जाँचें। डेटाबेस उपलब्ध न होने पर HTTP 503 मिलना चाहिए।
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-rc.1 -f core/api/Dockerfile .
 ```

@@ -8,19 +8,19 @@
 
 [Read the manual](docs/en/README.md) · [Server installation](docs/en/production.md) · [Release archives](docs/en/releases.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 
-## MDHAPS 2.0.0-beta.3
+## MDHAPS 2.0.0-rc.1
 
-This beta speeds up related posts, repeated launch reviews and background SEO checks. The editor fetches the schema and material together. When renewing a WordPress transfer, the wizard suggests the previous verification method and the owner approves a fresh code.
+The Windows and Linux installers now deploy Default or Studio. For a fresh local Studio site run `node install.js --theme studio` in a clean project copy. Studio listens on port `3012`. On a server select `MDHAPS_THEME=studio`. Setup creates six entries and 54 translations. Updates keep the theme and your edits.
 
-Upgrading from beta 2 requires migration `032`. Allow time and disk space for indexing tags across existing posts and published translations. Test [backup recovery](docs/en/recovery.md) before [upgrading](docs/en/production.md). See the [mixed load test](docs/en/seo.md) and the [WordPress transfer drill](tests/load/wordpress.md).
+Upgrading from 1.9.1 or beta 2 requires migration `032`. Allow time and disk space for indexing tags across existing posts and published translations. Test [backup recovery](docs/en/recovery.md) before [upgrading](docs/en/production.md). See the [mixed load test](docs/en/seo.md) and the [WordPress transfer drill](tests/load/wordpress.md).There is no schema change from beta 3.
 
-This preview is for an isolated site copy. The [launch report](docs/en/seo.md) brings together import, translation, submission, approval, queue, theme and plugin checks. A super administrator can document restore tests and exceptions approved by the owner. Read the [upgrade and rollback guide](docs/en/releases.md) for the paths from 1.3.1 and 1.9.0.
+This preview is for an isolated site copy. The [launch report](docs/en/seo.md) brings together import, translation, submission, approval, queue, theme and plugin checks. A super administrator can document restore tests and exceptions approved by the owner. Read the [upgrade and rollback guide](docs/en/releases.md) for the paths from 1.3.1 and 1.9.1.
 
-The beta has not been published on GitHub. For a production installation, use the [published releases](https://github.com/spbmolot/MDHAPS-CMS/releases). Test upgrades on a separate database and file copy after verifying that you can restore them.
+The release candidate has not been published on GitHub. For a production installation, use the [published releases](https://github.com/spbmolot/MDHAPS-CMS/releases). Test upgrades on a separate database and file copy after verifying that you can restore them.
 
 ## Run locally
 
-Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows use an uppercase drive letter in PowerShell. Run the following commands inside the beta source directory or the extracted `mdhaps-2.0.0-beta.3` archive.
+Use Node.js 24.24.0, pnpm 8.15.0, Python 3.12 and Docker with Compose for Redis. On Windows use an uppercase drive letter in PowerShell. Run the following commands inside the candidate source directory or the extracted `mdhaps-2.0.0-rc.1` archive.
 
 ```sh
 node install.js --check
@@ -35,6 +35,7 @@ Enter your own administrator email and password when prompted. The installer cre
 | ------------------------------ | ---------------------------------------------- |
 | Administration                 | [http://127.0.0.1:3011](http://127.0.0.1:3011) |
 | Default theme                  | [http://127.0.0.1:3010](http://127.0.0.1:3010) |
+| Studio theme                   | [http://127.0.0.1:3012](http://127.0.0.1:3012) |
 | API health                     | [Health](http://127.0.0.1:8020/api/health)     |
 | Interactive API in development | [OpenAPI](http://127.0.0.1:8020/docs)          |
 

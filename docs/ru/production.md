@@ -1,6 +1,6 @@
 # Установка на сервере, обновления и мониторинг
 
-**`2.0.0-beta.3` пока не опубликована. Работайте только на изолированной тестовой копии. Сохраните предыдущий код, создайте резервную копию данных и проверьте возврат до обновления.**
+**`2.0.0-rc.1` пока не опубликована. Работайте только на изолированной тестовой копии. Сохраните предыдущий код, создайте резервную копию данных и проверьте возврат до обновления.**
 
 Используйте установщики служб на выделенном сервере, где MDHAPS может управлять сайтом, именами служб, выбранными портами и конфигурацией прокси. Для рабочей станции есть [локальный установщик](installation.md). До изменений действующего сайта выделите окно обслуживания и подготовьте [проверенную резервную копию](recovery.md).
 
@@ -78,6 +78,7 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 | Переменная                                                                         | Назначение                                                                                                                                                    |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | Имя сайта и домен без протокола и пути.                                                                                                                       |
+| `MDHAPS_THEME` | Для новой установки со Studio задайте `MDHAPS_THEME=studio`. По умолчанию используется `default`. Для демоматериалов нужны пустая база и свободный каталог настроек. Обновление сохраняет выбранную тему. Сборка и API должны совпадать по теме, версии, языкам и блокам. |
 | `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | Внутренние порты. По умолчанию подбор начинается с `8020`, `3011`, `3010`, `8030`. Выбирайте разные свободные порты.                                          |
 | `MDHAPS_DB`                                                                        | `sqlite` или `postgresql`. Для PostgreSQL дополнительно задайте `MDHAPS_DB_HOST`, `MDHAPS_DB_PORT`, `MDHAPS_DB_NAME`, `MDHAPS_DB_USER`, `MDHAPS_DB_PASSWORD`. |
 | `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` для установки локального Meilisearch, `0` для пропуска.                                                                                                   |
@@ -144,11 +145,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. Повторите проверки готовности и вход. Убедитесь, что резервирование по расписанию и мониторинг возобновились. Если возникла ошибка, оставьте трафик закрытым и перейдите к разделу [Восстановление](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-rc.1 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-rc.1'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +158,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 Для отдельного API соберите образ из корня проекта. Пример ниже использует Python 3.12. Настройте постоянные тома для данных, конфигурации, загрузок и копий. Передайте параметры подключения и оба секретных ключа через окружение. В Linux пример службы запускает `core/api/start.sh` с `ENVIRONMENT=production`. После перезапуска проверьте `GET /api/health/ready`. При недоступной базе ожидается HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-rc.1 -f core/api/Dockerfile .
 ```

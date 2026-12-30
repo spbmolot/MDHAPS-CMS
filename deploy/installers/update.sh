@@ -82,6 +82,9 @@ git_() { git -c safe.directory="$INSTALL_DIR" -C "$INSTALL_DIR" "$@"; }
 PORT_API=$(env_value API_PORT); PORT_API=${PORT_API:-8020}
 PORT_ADMIN=$(unit_port mdhaps-admin); PORT_ADMIN=${PORT_ADMIN:-3011}
 PORT_THEME=$(unit_port mdhaps-theme); PORT_THEME=${PORT_THEME:-3010}
+THEME=$(env_value MDHAPS_THEME); THEME=${THEME:-default}
+case "$THEME" in default|studio) ;; *) die "MDHAPS_THEME: допустимы default и studio" ;; esac
+[ "${MDHAPS_THEME:-$THEME}" = "$THEME" ] || die "Обновление не поддерживает смену темы."
 PLUGIN_HOST_URL=$(env_value PLUGIN_HOST_URL)
 # До остановки сайта проверяем адрес, который будет встроен в оба приложения.
 PUBLIC_URL=$("$PYTHON" - "$INSTALL_DIR/config/site-settings.json" "$(env_value ALLOWED_HOSTS)" <<'PY'
@@ -234,9 +237,9 @@ print_step "Сборка админки и сайта (несколько мин
 run_logged "Сборка" env ADMIN_BASE_PATH=/admin NEXT_PUBLIC_API_URL="" \
     NEXT_PUBLIC_SITE_URL="$PUBLIC_URL" NEXT_PUBLIC_ADMIN_URL="$PUBLIC_URL/admin" \
     MDHAPS_API_URL="http://127.0.0.1:$PORT_API/api" NEXT_TELEMETRY_DISABLED=1 \
-    pnpm --dir "$INSTALL_DIR" turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/plugin-host
+    pnpm --dir "$INSTALL_DIR" turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$THEME" --filter=@mdhaps/plugin-host
 chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/config" "$INSTALL_DIR/content" "$INSTALL_DIR/data" \
-    "$INSTALL_DIR/core/admin/.next" "$INSTALL_DIR/themes/default/.next"
+    "$INSTALL_DIR/core/admin/.next" "$INSTALL_DIR/themes/$THEME/.next"
 chown "$SERVICE_USER:$SERVICE_USER" "$ENV_FILE"
 [ -d "$INSTALL_DIR/backups" ] && chown -R root:root "$INSTALL_DIR/backups" && chmod 700 "$INSTALL_DIR/backups"
 print_success "Готово"
@@ -278,6 +281,7 @@ if [ "$STOPPED" = "1" ]; then
     check "API" "http://127.0.0.1:$PORT_API/api/health/ready"
     check "Админка" "http://127.0.0.1:$PORT_ADMIN/admin/login"
     check "Сайт" "http://127.0.0.1:$PORT_THEME/"
+    "$PYTHON" -I "$INSTALL_DIR/deploy/installers/verify_theme.py" "$THEME" "$PORT_THEME" "$PORT_API" || ok=false
     if [ -n "$PLUGIN_HOST_URL" ]; then check "Плагины" "$PLUGIN_HOST_URL/health"; fi
     if [ "$SEARCH" = "1" ]; then check "Поиск" "$(env_value MEILISEARCH_URL)/health"; fi
     if [ "$ANALYTICS" = "1" ]; then check "Аналитика" "http://127.0.0.1:$(env_value CLICKHOUSE_PORT)/ping"; fi

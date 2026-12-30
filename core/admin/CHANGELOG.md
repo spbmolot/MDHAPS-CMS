@@ -1,5 +1,10 @@
 # @mdhaps/admin
 
+## 2.0.0-rc.1
+
+- Ship the editorial workspace alongside the automatic Studio installation.
+- Keep the API contract at 2.0.0 and database revision at 032.
+
 ## 2.0.0-beta.3
 
 - Open a new translation consistently regardless of response order.

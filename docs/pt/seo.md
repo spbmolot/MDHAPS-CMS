@@ -27,7 +27,7 @@ Ao reabrir `/launch`, a API recalcula os totais de traduções dos conteúdos al
 
 Com dados sintéticos de 100.000 registros em dez idiomas, uma análise completa levou 234 segundos. Com consultas ativas, uma alteração apareceu no relatório em 457–548 ms. O teste final com 32 editores concluiu 1.152 solicitações sem erros. O p95 geral foi de 2.932 ms. Use `tests/load/large_catalog.py` e `tests/load/editor_scale.py` apenas com um banco local descartável com o prefixo `mdhaps_scale_`. Essas medições não garantem a latência em produção.
 
-## Testar carga mista na versão 2.0.0-beta.3
+## Testar carga mista na versão 2.0.0-rc.1
 
 Use uma cópia separada sem arquivos `.env`. São necessários Python 3.12, Node.js 24, pnpm, Docker para o Redis e PostgreSQL com `initdb`, `pg_ctl` e `createdb` no caminho de busca. Libere as portas 65389–65394. Execute os comandos na raiz como usuário comum. Escolha um nome novo para o diretório de resultados.
 
@@ -73,7 +73,7 @@ Não houve erros em 236.280 operações. Foram conferidas 97.233 alterações e 
 
 ## Revisão antes do lançamento
 
-Na versão beta 2.0, abra `/launch` como administrador em uma cópia isolada. Verifique a última importação WordPress não cancelada por origem e tipo, mídia, links, traduções, versões de formulários, entregas, aprovações, tema, plugins, fila e verificações manuais. Corrija na seção indicada e repita o teste. Teste os redirecionamentos, envie cada versão ativa do formulário, confirme o recebimento, confira as permissões do cliente e restaure um backup.
+Na versão candidata 2.0, abra `/launch` como administrador em uma cópia isolada. Verifique a última importação WordPress não cancelada por origem e tipo, mídia, links, traduções, versões de formulários, entregas, aprovações, tema, plugins, fila e verificações manuais. Corrija na seção indicada e repita o teste. Teste os redirecionamentos, envie cada versão ativa do formulário, confirme o recebimento, confira as permissões do cliente e restaure um backup.
 
 Somente um superadministrador pode confirmar uma verificação manual, registrar uma exceção a um aviso aprovada pelo proprietário ou revogar decisões. Guarde os comprovantes separadamente e informe uma referência como `QA-123`. Resolva os bloqueios. Revise as decisões após mudanças. O registro documenta a declaração do operador sem validar o consentimento de forma independente.
 

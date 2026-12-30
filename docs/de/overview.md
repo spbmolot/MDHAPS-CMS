@@ -1,6 +1,6 @@
 # MDHAPS im Überblick
 
-**`2.0.0-beta.3` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-rc.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
@@ -10,10 +10,10 @@
 
 ## Lokal starten
 
-Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `2.0.0-beta.3` angibt.
+Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `2.0.0-rc.1` angibt.
 
 ```sh
-cd mdhaps-2.0.0-beta.3
+cd mdhaps-2.0.0-rc.1
 node -p "require('./package.json').version"
 node install.js --check
 node install.js
@@ -52,13 +52,15 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Auf MDHAPS 2.0.0-beta.3 aktualisieren
+## Auf MDHAPS 2.0.0-rc.1 aktualisieren
 
-Für den Wechsel von `1.3.1` auf `2.0.0-beta.3` ist die Migration `032` erforderlich. Aktualisieren Sie API, Verwaltung und aktives Theme zusammen. Der Vergleich von Übersetzungen in PostgreSQL ändert sich. Bestehende Seiten bleiben bei der Migration unverändert. Siehe [Übersetzungen prüfen](translations.md).
+Für den Wechsel von `1.3.1` auf `2.0.0-rc.1` ist die Migration `032` erforderlich. Aktualisieren Sie API, Verwaltung und aktives Theme zusammen. Der Vergleich von Übersetzungen in PostgreSQL ändert sich. Bestehende Seiten bleiben bei der Migration unverändert. Siehe [Übersetzungen prüfen](translations.md).
 
-Beim Wechsel von 1.9.0 oder `2.0.0-beta.2` aktualisieren Sie die Datenbank von `031` auf `032`. Die mitgelieferten Themes Default und Studio geben für CMS und API den Bereich `>=1.8.0 <2.1.0` an. Für die Kompatibilitätsprüfung gilt der Vertrag `2.0.0`. Wiederholen Sie die [Vorabprüfung](releases.md) für eigene Themes und Plugins.
+Beim Wechsel von 1.9.1 oder `2.0.0-beta.2` aktualisieren Sie die Datenbank von `031` auf `032`. Die mitgelieferten Themes Default und Studio geben für CMS und API den Bereich `>=1.8.0 <2.1.0` an. Für die Kompatibilitätsprüfung gilt der Vertrag `2.0.0`. Wiederholen Sie die [Vorabprüfung](releases.md) für eigene Themes und Plugins.
 
-Für einen Release-Kandidaten sind drei Pilotprojekte mit Zustimmung der Eigentümer erforderlich. Testen Sie bei einer Dienstleistungswebsite, einem Magazin und einem Katalog die Migration, die Zugangsübergabe, eine Anfrage oder Veröffentlichung, das Update und die Wiederherstellung. Eine stabile Version erfordert pro Projekt 30 Tage Beobachtung ohne offene kritische Fehler, Verlust bestätigter Daten oder ungeklärte Lücken. Die Supportdauer für 1.x steht noch nicht fest.
+Der Zweig `maintenance/1.9` enthält die Übergangsversion `1.9.1` mit Dateiprüfung der Sicherung und Datenbankrevision `031`. Bewahren Sie den Code zusammen mit der Sicherung auf. Bei einem Wechsel von `2.0.0-beta.3` bleibt die Revision `032` erhalten. Stellen Sie beim Zurücksetzen den passenden Code und die Daten gemeinsam wieder her.
+
+Testen Sie den Kandidaten auf isolierten Kopien. Für die stabile Version 2.0 sind die Zustimmung aller Betreiber und 30 Beobachtungstage je Projekt nötig. Prüfen Sie Anfragen und CRM bei einem Dienstleister, Freigabe und Veröffentlichung in einer Redaktion sowie Import und Suche in einem Katalog. Klären Sie Datenverluste und Abweichungen und beheben Sie kritische Fehler vor der Freigabe. Die Unterstützungsdauer für 1.x steht noch aus.
 
 Erstellen Sie vor dem Update einer bestehenden Website [eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Verwenden Sie beim [Serverupdate](production.md) API, Verwaltungsoberfläche und aktives Theme aus derselben Version. Beim Wechsel von `1.0.1` auf `1.2.0` wechselt die Datenbank von Revision `027` auf `028`. Eine neue Tabelle ordnet Entwürfe ihren Quellen zu. Bei einer Rückkehr zum früheren Schema gehen diese Zuordnungen verloren. Entwürfe und hochgeladene Dateien bleiben erhalten.
 

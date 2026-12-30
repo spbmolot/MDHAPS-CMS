@@ -1,17 +1,17 @@
 # 安装与更新 MDHAPS
 
-**`2.0.0-beta.3` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+**`2.0.0-rc.1` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
 
 在开发工作站使用本地启动器。它绑定回环接口，以开发模式运行 Next.js。公开站点请在专用服务器上使用 Linux 或 Windows Server 安装程序。脚本会安装软件包、更改服务和代理设置，还可能申请证书。
 
 ## 选择源码
 
-核对本地压缩包的校验和，解压到新目录。从它的上级目录开始，确认 `package.json` 中的版本为 `2.0.0-beta.3`。
+核对本地压缩包的校验和，解压到新目录。从它的上级目录开始，确认 `package.json` 中的版本为 `2.0.0-rc.1`。
 
-从 1.9.0 或 `2.0.0-beta.2` 升级时，请将数据库从 `031` 迁移到 `032`。请先在网站副本上测量迁移 `032` 所需的时间。升级期间暂停写入，并为备份和标签索引预留足够的磁盘空间。
+从 1.9.1 或 `2.0.0-beta.2` 升级时，请将数据库从 `031` 迁移到 `032`。请先在网站副本上测量迁移 `032` 所需的时间。升级期间暂停写入，并为备份和标签索引预留足够的磁盘空间。
 
 ```sh
-cd mdhaps-2.0.0-beta.3
+cd mdhaps-2.0.0-rc.1
 node -p "require('./package.json').version"
 ```
 
@@ -53,6 +53,17 @@ node start.js
 | API       | [http://127.0.0.1:8020/docs](http://127.0.0.1:8020/docs) | `API_PORT`    |
 
 管理后台与 API 必须使用相同主机名。启动器启动时从 `config/theme-settings.json` 读取当前主题。默认主题使用端口 `3010`，Studio 使用 `3012`。按 `Ctrl+C` 停止启动器，Compose 服务会继续运行。API 退出后，如只需停止随附的 Redis，执行 `docker compose stop redis`。重新启动请运行 `docker compose up -d --wait redis`。
+
+## 安装带示例内容的 Studio
+
+在新站点首次安装时选择 Studio。请使用空数据库和空配置目录。安装程序会创建 6 条内容和 54 条译文。打开 [Studio](http://127.0.0.1:3012/services/house?lang=ar) 检查从右向左的排版。重新安装会保留修改。使用标准站点时可跳过此步骤。
+
+```sh
+node install.js --check --theme studio
+node install.js --theme studio
+node start.js --check
+node start.js
+```
 
 ## 本地自动化
 

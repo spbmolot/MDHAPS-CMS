@@ -2,7 +2,9 @@
 
 ## Escolha a interface
 
-Um tema é uma aplicação Next.js com um manifesto `theme.json`. O processo do site serve as páginas. A API lê o manifesto ativo para validar recursos. Escolher um tema no painel altera a configuração. Implante a interface correspondente separadamente e encaminhe o tráfego a ela. O instalador padrão inicia o tema padrão.
+Um tema é uma aplicação Next.js com um manifesto `theme.json`. O processo do site serve as páginas. A API lê o manifesto ativo para validar recursos. Escolher um tema no painel altera a configuração. Implante a interface correspondente separadamente e encaminhe o tráfego a ela.
+
+Para um site novo com o Studio, defina `MDHAPS_THEME=studio`. O valor inicial é `default`. Os exemplos requerem uma base de dados e uma pasta de configuração vazias. As atualizações mantêm o tema escolhido. O instalador verifica o tema ativo na API e compara a versão, os idiomas e os blocos em execução com o manifesto.
 
 | Tema    | Local            | Porta local | Blocos de página                                                                                       |
 | ------- | ---------------- | ----------- | ------------------------------------------------------------------------------------------------------ |

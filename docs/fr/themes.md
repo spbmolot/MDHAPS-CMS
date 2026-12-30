@@ -2,7 +2,9 @@
 
 ## Choisir l’interface
 
-Un thème réunit une application Next.js et un manifeste `theme.json`. Le processus du site sert les pages. L’API valide les fonctionnalités en lisant le manifeste actif. Sélectionner un thème dans l’administration modifie la configuration. Déployez séparément l’interface correspondante et dirigez le trafic vers elle. L’installateur standard lance le thème par défaut.
+Un thème réunit une application Next.js et un manifeste `theme.json`. Le processus du site sert les pages. L’API valide les fonctionnalités en lisant le manifeste actif. Sélectionner un thème dans l’administration modifie la configuration. Déployez séparément l’interface correspondante et dirigez le trafic vers elle.
+
+Pour un nouveau site Studio, définissez `MDHAPS_THEME=studio`. La valeur initiale est `default`. Les exemples nécessitent une base et un dossier de configuration vides. Les mises à jour conservent le thème choisi. Le programme vérifie le thème actif de l’API et compare la version, les langues et les blocs déployés au manifeste.
 
 | Thème   | Emplacement      | Port local | Blocs de page                                                                                          |
 | ------- | ---------------- | ---------- | ------------------------------------------------------------------------------------------------------ |

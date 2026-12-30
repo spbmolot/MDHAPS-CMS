@@ -1,6 +1,6 @@
 # التثبيت على الخادم والتحديثات والمراقبة
 
-**لم يُنشر الإصدار `2.0.0-beta.3` بعد. استخدم نسخة اختبار معزولة فقط. احتفظ بالشيفرة السابقة وأنشئ نسخة احتياطية للبيانات وجرّب الرجوع قبل التحديث.**
+**لم يُنشر الإصدار `2.0.0-rc.1` بعد. استخدم نسخة اختبار معزولة فقط. احتفظ بالشيفرة السابقة وأنشئ نسخة احتياطية للبيانات وجرّب الرجوع قبل التحديث.**
 
 استخدم مثبّتات الخدمات على خادم معزول يستطيع فيه MDHAPS التحكم بالموقع وأسماء الخدمات والمنافذ المختارة وإعدادات الوكيل. استخدم [المثبّت المحلي](installation.md) على محطة العمل. حدّد فترة صيانة وجهّز [نسخة احتياطية مجرّبة](recovery.md) قبل تغيير تثبيت قائم.
 
@@ -78,6 +78,7 @@ Get-Content -LiteralPath 'C:\Sites\mdhaps\logs\install.log' -Tail 60
 | المتغير                                                                            | المعنى                                                                                                                                                 |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `MDHAPS_SITE_NAME`, `MDHAPS_DOMAIN`                                                | اسم الموقع واسم المضيف دون بروتوكول أو مسار.                                                                                                           |
+| `MDHAPS_THEME` | لإنشاء موقع Studio جديد اضبط `MDHAPS_THEME=studio`. القيمة المبدئية هي `default`. تتطلب الأمثلة قاعدة بيانات ومجلد إعدادات فارغين. تحتفظ التحديثات بالقالب المختار. يتحقق المثبّت من القالب النشط في واجهة API ويطابق الإصدار واللغات والكتل العاملة مع ملف التعريف. |
 | `MDHAPS_PORT_API`, `MDHAPS_PORT_ADMIN`, `MDHAPS_PORT_THEME`, `MDHAPS_PORT_PLUGINS` | المنافذ الداخلية. تبدأ القيم الافتراضية من `8020` و`3011` و`3010` و`8030`. استخدم منافذ متاحة ومختلفة.                                                 |
 | `MDHAPS_DB`                                                                        | `sqlite` أو `postgresql`. وفي حالة PostgreSQL اضبط أيضًا `MDHAPS_DB_HOST` و`MDHAPS_DB_PORT` و`MDHAPS_DB_NAME` و`MDHAPS_DB_USER` و`MDHAPS_DB_PASSWORD`. |
 | `MDHAPS_SEARCH`, `MDHAPS_PORT_SEARCH`                                              | `1` لتثبيت Meilisearch محليًا و`0` لتخطيه.                                                                                                             |
@@ -144,11 +145,11 @@ core/api/venv/bin/python deploy/operations/monitor.py check --config /etc/mdhaps
 3. أعد فحوص الجاهزية وتسجيل الدخول الفعلي. تأكد من استئناف النسخ الاحتياطي المجدول والمراقبة. عند فشل التحديث أبقِ الزيارات معلّقة واتبع [الاستعادة](recovery.md).
 
 ```bash
-sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-beta.3 bash /var/www/mdhaps/deploy/installers/update.sh
+sudo MDHAPS_SOURCE_DIR=/srv/releases/mdhaps-2.0.0-rc.1 bash /var/www/mdhaps/deploy/installers/update.sh
 ```
 
 ```powershell
-$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
+$env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-rc.1'
 & 'C:\Sites\mdhaps\deploy\installers\update.ps1'
 ```
 
@@ -157,5 +158,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-2.0.0-beta.3'
 لبناء صورة الواجهة البرمجية المستقلة نفّذ الأمر من جذر المشروع. يستخدم المثال Python 3.12. خصّص وحدات تخزين دائمة للبيانات والإعدادات والملفات المرفوعة والنسخ الاحتياطية. مرّر إعدادات الاتصال والمفتاحين السريين عبر متغيرات البيئة. يشغّل مثال خدمة Linux الملف `core/api/start.sh` مع `ENVIRONMENT=production`. بعد إعادة التشغيل افحص `GET /api/health/ready`. يُتوقع HTTP 503 عند تعذّر الاتصال بقاعدة البيانات.
 
 ```sh
-docker build -t mdhaps-api:2.0.0-beta.3 -f core/api/Dockerfile .
+docker build -t mdhaps-api:2.0.0-rc.1 -f core/api/Dockerfile .
 ```

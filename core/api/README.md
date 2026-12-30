@@ -107,11 +107,11 @@ pytest-watch
 Задайте разрешённые адреса панели и сайта. Создайте резервную копию базы до запуска.
 
 ```bash
-docker build -f core/api/Dockerfile -t mdhaps-api:2.0.0-beta.3 .
+docker build -f core/api/Dockerfile -t mdhaps-api:2.0.0-rc.1 .
 docker run -d --name mdhaps-api -p 127.0.0.1:8000:8000 \
   --env-file /etc/mdhaps/api.env \
   -v mdhaps-config:/app/config -v mdhaps-uploads:/app/content/uploads \
-  -v mdhaps-backups:/app/backups -v mdhaps-data:/app/data mdhaps-api:2.0.0-beta.3
+  -v mdhaps-backups:/app/backups -v mdhaps-data:/app/data mdhaps-api:2.0.0-rc.1
 curl -fsS http://127.0.0.1:8000/api/health/ready
 ```
 

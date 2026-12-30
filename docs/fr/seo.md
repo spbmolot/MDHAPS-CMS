@@ -27,7 +27,7 @@ Lorsque vous rouvrez `/launch`, l’API recalcule les totaux de traduction des c
 
 Sur le jeu synthétique de 100 000 fiches en dix langues, une analyse complète a pris 234 secondes. Avec interrogation active, une modification est apparue dans le rapport en 457 à 548 ms. Le dernier test à 32 rédacteurs a traité 1 152 requêtes sans erreur, avec un p95 global de 2 932 ms. Utilisez `tests/load/large_catalog.py` et `tests/load/editor_scale.py` uniquement sur une base locale jetable préfixée par `mdhaps_scale_`. Ces mesures ne garantissent pas la latence en production.
 
-## Tester une charge mixte avec 2.0.0-beta.3
+## Tester une charge mixte avec 2.0.0-rc.1
 
 Utilisez une copie distincte sans fichiers `.env`. Prévoyez Python 3.12, Node.js 24, pnpm, Docker pour Redis et PostgreSQL avec `initdb`, `pg_ctl` et `createdb` dans le chemin de recherche. Libérez les ports 65389–65394. Lancez les commandes à la racine sans privilèges élevés. Choisissez un nouveau nom de dossier de sortie.
 
@@ -73,7 +73,7 @@ Aucune erreur sur 236 280 opérations. Les 97 233 modifications et les 1 081 dem
 
 ## Contrôle avant la mise en ligne
 
-Dans la bêta 2.0, ouvrez `/launch` comme administrateur sur une copie isolée. Vérifiez le dernier import WordPress non annulé par source et type, les médias, liens, traductions, versions des formulaires, livraisons, validations, thème, extensions, file et contrôles manuels. Corrigez dans la rubrique indiquée puis relancez. Testez les redirections, envoyez chaque version active de formulaire, confirmez la réception, contrôlez les droits du client et restaurez une sauvegarde.
+Dans la version candidate 2.0, ouvrez `/launch` comme administrateur sur une copie isolée. Vérifiez le dernier import WordPress non annulé par source et type, les médias, liens, traductions, versions des formulaires, livraisons, validations, thème, extensions, file et contrôles manuels. Corrigez dans la rubrique indiquée puis relancez. Testez les redirections, envoyez chaque version active de formulaire, confirmez la réception, contrôlez les droits du client et restaurez une sauvegarde.
 
 Seul le superadministrateur peut confirmer un contrôle manuel, consigner une exception autorisée par le propriétaire pour un avertissement ou révoquer une décision. Conservez la preuve séparément et saisissez une référence comme `QA-123`. Corrigez les blocages. Réexaminez les décisions après modification. Le journal consigne la déclaration de l’opérateur sans vérifier le consentement de manière indépendante.
 

@@ -27,7 +27,7 @@ When you reopen `/launch`, the API recalculates translation counts for changed e
 
 On the synthetic 100,000-record, ten-language dataset, one full scan took 234 seconds. With active polling, one edit reached the report in 457–548 ms. The final 32-editor run completed 1,152 requests with no errors. Its overall p95 was 2,932 ms. Use `tests/load/large_catalog.py` and `tests/load/editor_scale.py` only against a disposable local database with the `mdhaps_scale_` prefix. These measurements do not guarantee production latency.
 
-## Test mixed traffic in 2.0.0-beta.3
+## Test mixed traffic in 2.0.0-rc.1
 
 Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Free ports 65389–65394. Run these commands from the root as a regular user. Pick a new output directory name.
 
@@ -73,7 +73,7 @@ No errors occurred in 236,280 operations. We verified 97,233 changes and 1,081 s
 
 ## Review a site before launch
 
-In the 2.0 beta open `/launch` as an administrator on an isolated copy. Review the latest non-cancelled WordPress import per source and type, media and link issues, translations, form versions, deliveries, editorial review, theme and plugin compatibility, the queue and manual checks. Open a section, fix issues and check again. Manually test live redirects, submit each active form version and confirm receipt, verify client permissions and restore a backup.
+In the 2.0 release candidate open `/launch` as an administrator on an isolated copy. Review the latest non-cancelled WordPress import per source and type, media and link issues, translations, form versions, deliveries, editorial review, theme and plugin compatibility, the queue and manual checks. Open a section, fix issues and check again. Manually test live redirects, submit each active form version and confirm receipt, verify client permissions and restore a backup.
 
 Only a super administrator can attest a manual check, record an owner-approved exception to a warning or revoke a decision. Keep proof separately and enter a record ID such as `QA-123`. Blockers must be fixed. Revisit decisions after changes. The audit trail records an operator’s statement and cannot independently establish consent.
 

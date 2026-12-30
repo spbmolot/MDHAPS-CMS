@@ -1,14 +1,17 @@
 """Rehearse a local installation, service restart, real data upgrade and restore.
 
-Run from a checkout with the trusted v1.3.1 tag. Each release is installed in
-a fresh directory. This test does not reboot a machine or install OS services.
-For actual server installation receipts use installation_probe.py on the VM.
+Run --clean in a verified source archive, or use a checkout with the trusted
+v1.3.1 tag for the full upgrade exercise. Each installation gets a fresh path,
+database and Redis namespace. This test does not reboot a machine or install
+OS services. For server installation receipts use installation_probe.py on the VM.
 """
 
 import argparse
+import html
 import json
 import os
 import platform
+import re
 import secrets
 import shutil
 import socket
@@ -60,6 +63,7 @@ def local_env():
         "HUSKY": "0",
         "PYTHONUTF8": "1",
         "NEXT_TELEMETRY_DISABLED": "1",
+        "TURBO_TELEMETRY_DISABLED": "1",
     }
 
 
@@ -86,7 +90,39 @@ def ports():
 
 
 @contextmanager
-def cache(fixture):
+def cache(fixture, local_redis=False):
+    if local_redis:
+        # For disposable Linux build containers without a Docker socket.
+        # Do not connect to a pre-existing Redis, even if the port was reclaimed.
+        password = secrets.token_hex(32)
+        port = ports()[0]
+        with tempfile.TemporaryDirectory(prefix="mdhaps-redis-") as tmp:
+            process = subprocess.Popen(
+                ["redis-server", "-"],
+                cwd=tmp,
+                env=local_env(),
+                stdin=subprocess.PIPE,
+            )
+            try:
+                process.stdin.write(
+                    f'bind {HOST}\nport {port}\nrequirepass {password}\nsave ""\nappendonly no\n'.encode()
+                )
+                process.stdin.close()
+                for _ in range(100):
+                    require(process.poll() is None, "Private Redis could not start")
+                    try:
+                        with socket.create_connection((HOST, port), timeout=1) as connection:
+                            connection.sendall(f"AUTH {password}\r\n".encode())
+                            require(connection.recv(5) == b"+OK\r\n", "Private Redis failed")
+                            break
+                    except OSError:
+                        time.sleep(0.1)
+                else:
+                    raise RuntimeError("Private Redis timed out")
+                yield f"redis://:{password}@{HOST}:{port}"
+            finally:
+                stop(process)
+        return
     if fixture:
         from fakeredis import TcpFakeServer
 
@@ -134,7 +170,8 @@ def cache(fixture):
         subprocess.run(["docker", "rm", "-fv", cid], check=True, stdout=subprocess.DEVNULL)
 
 
-def install(site, env, redis, password, studio=False):
+def install(site, env, redis, password, theme="default"):
+    require(theme in {"default", "studio"}, "Unknown theme")
     require(
         not (site / "data/mdhaps.db").exists() and not (site / "core/api/.env").exists(),
         "Expected a fresh release export",
@@ -146,11 +183,11 @@ def install(site, env, redis, password, studio=False):
         MDHAPS_ADMIN_PASSWORD=password,
         MDHAPS_REDIS_URL=redis,
     )
-    run("node", "install.js", "--check", cwd=site, env=private)
-    run("node", "install.js", "--yes", cwd=site, env=private)
-    targets = ["--filter=@mdhaps/admin", "--filter=@mdhaps/theme-default"]
-    if studio:
-        targets.append("--filter=@mdhaps/theme-studio")
+    # Old releases only understand the original Default invocation.
+    options = ("--theme", "studio") if theme == "studio" else ()
+    run("node", "install.js", "--check", *options, cwd=site, env=private)
+    run("node", "install.js", "--yes", *options, cwd=site, env=private)
+    targets = ["--filter=@mdhaps/admin", f"--filter=@mdhaps/theme-{theme}"]
     run(shutil.which("pnpm"), "turbo", "run", "build", "--concurrency=1", *targets, cwd=site, env=env)
 
 
@@ -229,64 +266,60 @@ def services(site, env, http_ports, theme="default"):
         require(
             client.get(public + "/api/theme-runtime").json()["theme"] == theme, "Wrong Next.js build"
         )
+        if release(site) != BASELINE[1:]:
+            run(
+                python(site), "-I", site / "deploy/installers/verify_theme.py",
+                theme, str(site_port), str(api_port), cwd=site, env=server_env,
+            )
         yield client, public, admin_login
 
 
-def studio(candidate, work, env, http_ports, credentials):
-    # A separate site uses the same binaries, a different database and config.
-    root = work / "studio"
-    root.mkdir()
-    redis = next(
-        line.split("=", 1)[1]
-        for line in (candidate / "core/api/.env").read_text(encoding="utf8").splitlines()
-        if line.startswith("REDIS_URL=")
-    )
-    local = dict(
-        env,
-        REDIS_URL=redis.rsplit("/", 1)[0] + "/3",
-        DATABASE_URL="sqlite+aiosqlite:///" + (root / "studio.db").as_posix(),
-        CONFIG_DIR=str(root / "config"),
-        UPLOADS_DIR=str(root / "uploads"),
-        BACKUPS_DIR=str(root / "backups"),
-        THEMES_DIR=str(candidate / "themes"),
-    )
-    api = candidate / "core/api"
-    command = (
-        "import asyncio, os; from app.db.init_db import init_database; "
-        "asyncio.run(init_database(os.environ['DATABASE_URL'], os.environ['EMAIL'], os.environ['PASSWORD']))"
-    )
+def studio_languages(site, client, public):
+    """Only for fresh automated installs. A configured customer may edit these titles."""
+    examples = site / "examples/studio"
+    translations = json.loads((examples / "translations.json").read_text(encoding="utf8"))
+    entries = json.loads((examples / "content.json").read_text(encoding="utf8"))
+    titles = {code: values["house"]["title"] for code, values in translations.items()}
+    titles["ru"] = next(item["fields"]["title"] for item in entries if item["slug"] == "house")
+    require(set(titles) == set("ru en de es fr hi pt ar ja zh".split()), "Incomplete language pack")
+    for lang, title in titles.items():
+        page = client.get(public + "/services/house", params={"lang": lang}).raise_for_status()
+        first = re.search(r"<html\b[^>]*>", page.text)
+        heading = re.search(r"<h1\b[^>]*>([^<]*)</h1>", page.text)
+        direction = "rtl" if lang == "ar" else "ltr"
+        require(
+            first and f'lang="{lang}"' in first[0] and f'dir="{direction}"' in first[0]
+            and heading and html.unescape(heading[1]) == title,
+            f"Unexpected initial Studio translation or page direction for {lang}",
+        )
+
+
+def fresh(site, env, http_ports, credentials, theme):
+    """Verify installation state and read/write after stopping all three processes."""
+    target = release(site)
+    api_port, public_port, admin_port = map(str, http_ports)
     run(
-        python(candidate),
-        "-c",
-        command,
-        cwd=api,
-        env=dict(local, EMAIL=credentials["email"], PASSWORD=credentials["password"]),
+        "node", "start.js", "--check", cwd=site,
+        env=dict(env, API_PORT=api_port, THEME_PORT=public_port, ADMIN_PORT=admin_port),
     )
-    with services(candidate, local, http_ports, theme="studio") as (client, public, admin):
-        access = (
-            client.post("/api/auth/login", json=credentials).raise_for_status().json()["access_token"]
-        )
-        sample = candidate / "examples/studio"
-        run(
-            python(candidate),
-            "-m",
-            "scripts.site_bundle",
-            "import",
-            sample / "site.json",
-            "--content",
-            sample / "content.json",
-            "--apply",
-            "--url",
-            str(client.base_url).rstrip("/"),
-            cwd=api,
-            env=dict(local, MDHAPS_TOKEN=access),
-        )
-        headers = login(client, credentials, release(candidate), "studio", admin)
-        record = publish(client, headers, "studio")
-        verify(client, headers, "studio", public, record)
-    with services(candidate, local, http_ports, theme="studio") as (client, public, admin):
-        headers = login(client, credentials, release(candidate), "studio", admin)
-        verify(client, headers, "studio", public, record)
+    with services(site, env, http_ports, theme) as (client, public, admin):
+        headers = login(client, credentials, target, theme, admin)
+        if theme == "studio":
+            studio_languages(site, client, public)
+        record = publish(client, headers, theme)
+        verify(client, headers, theme, public, record)
+    print("PASS", theme, "install", flush=True)
+
+    with services(site, env, http_ports, theme) as (client, public, admin):
+        headers = login(client, credentials, target, theme, admin)
+        if theme == "studio":
+            studio_languages(site, client, public)
+        verify(client, headers, theme, public, record)
+        another = publish(client, headers, theme)
+        verify(client, headers, theme, public, another)
+        verify(client, headers, theme, public, record)
+    print("PASS", theme, "service restart", flush=True)
+    return record
 
 
 def exercise(previous, candidate, work, env, http_ports, password):
@@ -337,23 +370,16 @@ def exercise(previous, candidate, work, env, http_ports, password):
     archive(previous, "verify", backup, "--match-release", "--expected-revision", "028")
     passed("backup")
 
-    with services(candidate, env, http_ports) as (client, public, admin):
-        headers = login(client, credentials, target, "default", admin)
-        fresh = publish(client, headers, "default")
-        verify(client, headers, "default", public, fresh)
-        passed("candidate-install")
-
-    with services(candidate, env, http_ports) as (client, public, admin):
-        headers = login(client, credentials, target, "default", admin)
-        verify(client, headers, "default", public, fresh)
-        passed("candidate-service-restart")
+    fresh_record = fresh(candidate, env, http_ports, credentials, "default")
+    passed("candidate-install")
+    passed("candidate-service-restart")
 
     archive(candidate, "restore", backup, "--expected-revision", "028", "--yes", "--no-safety-backup")
     run(python(candidate), "app/db/init_db.py", cwd=candidate / "core/api", env=env)
     with services(candidate, env, http_ports) as (client, public, admin):
         headers = login(client, credentials, target, "default", admin)
         verify(client, headers, "default", public, record)
-        confirm_rollback(client, headers, "default", fresh)
+        confirm_rollback(client, headers, "default", fresh_record)
         upgraded = publish(client, headers, "default")
         verify(client, headers, "default", public, upgraded)
         passed("upgraded-with-data")
@@ -379,12 +405,6 @@ def exercise(previous, candidate, work, env, http_ports, password):
         results["rollback_seconds"] = round(time.monotonic() - started, 2)
         passed("restored-release-and-data")
 
-    studio(candidate, work, env, http_ports, credentials)
-    passed("studio-install-and-service-restart")
-
-    # The Studio example uses two additional temporary databases and its own ports.
-    run(python(candidate), "examples/studio/smoke.py", cwd=candidate, env=env)
-    passed("studio-browser")
     return results
 
 
@@ -392,6 +412,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
+        "--clean", action="store_true",
+        help="Only install and restart Default and Studio. No Git history or browser required.",
+    )
+    store = parser.add_mutually_exclusive_group()
+    store.add_argument(
+        "--redis-server", action="store_true",
+        help="Launch a private local redis-server instead of a Docker container",
+    )
+    store.add_argument(
         "--tcp-fixture",
         action="store_true",
         help="Use an isolated Redis protocol emulator on runners without Linux containers",
@@ -401,7 +430,6 @@ def main():
         parser.error("The installation report already exists")
     sys.path.insert(0, str(ROOT / "deploy/installers"))
     from local_source import files, copy_files
-    from recovery_baseline import export_previous
 
     http_ports = ports()
     api, public, admin = (f"http://{HOST}:{p}" for p in http_ports)
@@ -409,15 +437,43 @@ def main():
         local_env(), NEXT_PUBLIC_API_URL=api, NEXT_PUBLIC_SITE_URL=public, NEXT_PUBLIC_ADMIN_URL=admin
     )
     password = secrets.token_hex(24)
-    with tempfile.TemporaryDirectory(prefix="mdhaps-install-") as tmp, cache(args.tcp_fixture) as redis:
+    with (
+        tempfile.TemporaryDirectory(prefix="mdhaps-install-") as tmp,
+        cache(args.tcp_fixture, args.redis_server) as redis,
+    ):
         work = Path(tmp).resolve()
-        previous, candidate = work / "previous", work / "candidate"
-        export_previous(previous, BASELINE)
-        copy_files(files(ROOT), candidate)
-        install(previous, env, redis + "/1", password)
-        install(candidate, env, redis + "/2", password, studio=True)
-        result = exercise(previous, candidate, work, env, http_ports, password)
-        result["redis"] = "fakeredis-tcp" if args.tcp_fixture else "redis:7-alpine"
+        previous, candidate, studio = work / "previous", work / "candidate", work / "studio"
+        source = files(ROOT)
+        credentials = {"email": EMAIL, "password": password}
+        if not args.clean:
+            from recovery_baseline import export_previous
+
+            export_previous(previous, BASELINE)
+            install(previous, env, redis + "/1", password)
+        copy_files(source, candidate)
+        install(candidate, env, redis + "/2", password)
+        if args.clean:
+            fresh(candidate, env, http_ports, credentials, "default")
+            result = {
+                "os": platform.system(),
+                "target": release(candidate),
+                "os_reboot_verified": False,
+                "steps": ["candidate-install", "candidate-service-restart"],
+            }
+        else:
+            result = exercise(previous, candidate, work, env, http_ports, password)
+
+        # Studio must work straight from the installer without a manual API import.
+        copy_files(source, studio)
+        install(studio, env, redis + "/3", password, theme="studio")
+        fresh(studio, env, http_ports, credentials, "studio")
+        result["steps"].extend(["studio-install-and-service-restart", "studio-ten-languages"])
+        if not args.clean:
+            run(python(studio), "examples/studio/smoke.py", cwd=studio, env=env)
+            result["steps"].append("studio-browser")
+        result["redis"] = (
+            "fakeredis-tcp" if args.tcp_fixture else "redis-server" if args.redis_server else "redis:7-alpine"
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf8") as stream:
         json.dump(result, stream, indent=2)
