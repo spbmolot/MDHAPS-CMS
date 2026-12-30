@@ -20,6 +20,7 @@ EMAIL = "owner@example.org"
 PG_PORT = 65389
 API = origin(65390)
 SITE = origin(65391)
+RENDER_PORT = 65395
 
 
 def isolated_env():
@@ -47,7 +48,7 @@ def private_folder(folder):
 
 
 @contextmanager
-def stack(size):
+def stack(size, *, render_workers=0):
     if not (THEME / ".next/BUILD_ID").is_file():
         raise ValueError("Build the default theme first")
     for project in (API_DIR, THEME):
@@ -56,7 +57,10 @@ def stack(size):
             for path in project.glob(".env*")
         ):
             raise ValueError("Run in an isolated checkout without environment files")
-    for port in (PG_PORT, 65390, 65391, 65392, 65393):
+    ports = [PG_PORT, 65390, 65391, 65392, 65393]
+    if render_workers:
+        ports.append(RENDER_PORT)
+    for port in ports:
         with socket.socket() as sock:
             sock.bind((HOST, port))
     with ExitStack() as cleanup:
@@ -222,9 +226,12 @@ async def ready(url, proc):
 
 
 class Servers:
-    def __init__(self, folder, env):
+    def __init__(self, folder, env, *, render_workers=0):
         self.folder, self.env = folder, env
         self.worker = None
+        self.render_api = None
+        self.render_workers = render_workers
+        self.render_origin = origin(RENDER_PORT) if render_workers else API
 
     @contextmanager
     def running(self):
@@ -245,7 +252,7 @@ class Servers:
                 dict(
                     isolated_env(),
                     NEXT_TELEMETRY_DISABLED="1",
-                    MDHAPS_API_URL=API + "/api",
+                    MDHAPS_API_URL=self.render_origin + "/api",
                     NEXT_PUBLIC_API_URL=API,
                     NEXT_PUBLIC_SITE_URL=SITE,
                     REVALIDATE_SECRET=self.env["REVALIDATE_SECRET"],
@@ -275,6 +282,34 @@ class Servers:
             self.resume()
             resources.callback(self.pause)
             asyncio.run(ready(API + "/api/health", self.api))
+            if self.render_workers:
+                # Only the two Next.js servers use this origin. Keep the
+                # public API, forms, analytics, search and audit owner intact.
+                self.render_api = start(
+                    self.folder,
+                    "render-api",
+                    [
+                        sys.executable,
+                        "-m",
+                        "uvicorn",
+                        "app.main:app",
+                        "--host",
+                        HOST,
+                        "--port",
+                        str(RENDER_PORT),
+                        "--workers",
+                        str(self.render_workers),
+                        "--no-access-log",
+                        "--log-level",
+                        "warning",
+                        "--timeout-keep-alive",
+                        "30",
+                    ],
+                    API_DIR,
+                    dict(self.env, DB_POOL_SIZE="8", DB_POOL_MAX_OVERFLOW="2"),
+                )
+                resources.callback(stop, self.render_api)
+                asyncio.run(ready(self.render_origin + "/api/health", self.render_api))
             asyncio.run(ready(SITE + "/api/theme-runtime", self.theme))
             yield self
 

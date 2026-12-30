@@ -47,6 +47,13 @@ The lab contains 100,000 posts, 820,000 translations across ten languages and on
 
 In each trial, p95 must be at most 1 s for lists and saves, 3 s for publishing and 1.5 s each for HTML on both themes, search and form submissions. Errors must stay below 0.1% for each operation type. Reconcile the ClickHouse counters and search indexes. Preserve all acknowledged changes and submissions, keep the SEO report current and check that queues drain completely.
 
+Start with three API processes in the lab. Two serve editors and one serves all other requests. For comparison, dedicate two additional Uvicorn workers at `127.0.0.1:65395` to the themes. Only server-side Next.js requests use the alternate origin via `MDHAPS_API_URL`. Allow up to ten PostgreSQL connections per additional worker. Compare `render_workers` and `api_processes` across reports. The installer keeps its existing startup configuration.
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## Separate queue worker
 
 By default the API handles search and theme cache jobs. To move them out, first run `python -m scripts.sync_worker` from `core/api` with `SYNC_EXTERNAL_WORKER=true`, the same database and the configured channel settings. Then enable this flag on every API instance and restart them. SEO stays in the API. To revert, first disable the flag and restart the API, then stop the separate worker.

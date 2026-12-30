@@ -20,7 +20,7 @@ AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
 
 
 @contextmanager
-def studio(folder, env):
+def studio(folder, env, *, render_origin=API):
     theme = THEME.parent / "studio"
     if not (theme / ".next/BUILD_ID").is_file() or any(
         p.name not in (".env.example", ".env.sample") for p in theme.glob(".env*")
@@ -34,7 +34,7 @@ def studio(folder, env):
         dict(
             isolated_env(),
             NEXT_TELEMETRY_DISABLED="1",
-            MDHAPS_API_URL=API + "/api",
+            MDHAPS_API_URL=render_origin + "/api",
             NEXT_PUBLIC_API_URL=API,
             NEXT_PUBLIC_SITE_URL=STUDIO,
             REVALIDATE_SECRET=env["REVALIDATE_SECRET"],

@@ -47,6 +47,13 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 各試験での p95 の上限は、一覧表示と保存が 1 秒、公開が 3 秒、各テーマの HTML 読み込み、検索、フォーム送信がそれぞれ 1.5 秒です。エラー率は操作の種類ごとに 0.1% 未満とします。ClickHouse のカウンターと検索インデックスを照合し、確認済みの変更や問い合わせがすべて保持され、SEO レポートが最新で、処理後のキューが空であることを確認してください。
 
+まず API を3プロセスで試験します。2つは編集者向けで、残りの1つがその他のリクエストを処理します。比較用にテーマ専用の Uvicorn プロセスを `127.0.0.1:65395` に2つ追加できます。`MDHAPS_API_URL` で指定した別の接続先を使うのは Next.js のサーバー側のみです。追加プロセスごとに最大10本の PostgreSQL 接続を確保してください。各レポートの `render_workers` と `api_processes` を比較します。インストーラーの起動設定は変わりません。
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## キュー専用のワーカー
 
 通常、検索とテーマのキャッシュ処理は API が担います。分離するには、同じデータベースと有効なチャネルの設定で `SYNC_EXTERNAL_WORKER=true` とし、まず `core/api` から `python -m scripts.sync_worker` を起動します。続いてすべての API インスタンスでこの設定を有効にし再起動します。SEO 監査は API に残ります。戻すには設定を無効にして API を再起動してから専用ワーカーを停止します。

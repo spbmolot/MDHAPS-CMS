@@ -47,6 +47,13 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 每轮测试要求列表和保存的 p95 不超过 1 秒，发布不超过 3 秒，各主题的 HTML 加载、搜索和表单提交分别不超过 1.5 秒。每类操作的错误率均须低于 0.1%。请核对 ClickHouse 计数和搜索索引，确认所有已确认的修改和表单提交都已保留，SEO 报告是最新的，所有队列在处理完毕后均已清空。
 
+先在测试环境启动三个 API 进程，两个负责编辑请求，另一个处理其余请求。作为对照，可在 `127.0.0.1:65395` 为主题增加两个 Uvicorn 进程。只有 Next.js 服务端请求会通过 `MDHAPS_API_URL` 使用此地址。每个新增进程最多需要十个 PostgreSQL 连接。请对比报告中的 `render_workers` 和 `api_processes`。安装程序保留原有的启动配置。
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## 独立的队列处理进程
 
 默认由 API 处理搜索和主题缓存任务。要分离进程，请使用同一数据库和已配置的通道，设置 `SYNC_EXTERNAL_WORKER=true`，先在 `core/api` 下运行 `python -m scripts.sync_worker`。再在所有 API 实例上启用此选项并重启。SEO 审核仍在 API 中执行。恢复时先关闭选项并重启 API，再停止独立进程。

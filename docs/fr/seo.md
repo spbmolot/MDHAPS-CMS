@@ -47,6 +47,13 @@ Le jeu de données comprend 100 000 articles, 820 000 traductions en dix langues
 
 À chaque essai, le p95 doit rester inférieur ou égal à 1 s pour les listes et l’enregistrement, à 3 s pour la publication et à 1,5 s pour le chargement HTML de chaque thème, la recherche et l’envoi de formulaires. Le taux d’erreur doit rester inférieur à 0,1 % par type d’opération. Vérifiez les compteurs ClickHouse et les index de recherche. Tous les changements et envois confirmés doivent être conservés, le rapport SEO doit être à jour et les files d’attente doivent se vider entièrement.
 
+Commencez avec trois processus API sur le banc de test. Deux servent la rédaction et le troisième traite les autres requêtes. Pour comparer, réservez aux thèmes deux processus Uvicorn supplémentaires sur `127.0.0.1:65395`. Seules les requêtes côté serveur de Next.js utilisent cette adresse via `MDHAPS_API_URL`. Prévoyez jusqu’à dix connexions PostgreSQL par processus supplémentaire. Comparez `render_workers` et `api_processes` dans les rapports. Le programme d’installation conserve sa configuration de démarrage habituelle.
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## Processus distinct pour la file
 
 Par défaut, l’API traite les tâches de recherche et de cache du thème. Pour les isoler, lancez d’abord depuis `core/api` la commande `python -m scripts.sync_worker` avec `SYNC_EXTERNAL_WORKER=true`, la même base et les mêmes canaux configurés. Activez ensuite cette option sur chaque instance de l’API et redémarrez-les. L’audit SEO reste dans l’API. Pour revenir en arrière, désactivez l’option et redémarrez l’API avant d’arrêter le processus distinct.

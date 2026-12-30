@@ -47,6 +47,13 @@ Die Testumgebung umfasst 100.000 Beiträge, 820.000 Übersetzungen in zehn Sprac
 
 Für jeden Lauf gelten p95-Obergrenzen von 1 s für Listen und Speichern, 3 s für das Veröffentlichen und jeweils 1,5 s für HTML in beiden Themes, Suche und Formularübermittlung. Die Fehlerquote muss je Vorgangstyp unter 0,1 % liegen. Gleichen Sie die ClickHouse-Zähler und Suchindizes ab. Alle bestätigten Änderungen und Anfragen müssen erhalten bleiben, der SEO-Bericht muss aktuell sein und die Warteschlangen müssen sich vollständig leeren.
 
+Starten Sie den Test mit drei API-Prozessen. Zwei bedienen die Redaktion, der dritte alle anderen Anfragen. Zum Vergleich können zwei zusätzliche Uvicorn-Prozesse auf `127.0.0.1:65395` die Themes bedienen. Nur serverseitige Next.js-Anfragen verwenden die alternative Adresse über `MDHAPS_API_URL`. Planen Sie bis zu zehn PostgreSQL-Verbindungen je zusätzlichem Prozess ein. Vergleichen Sie `render_workers` und `api_processes` in den Berichten. Das Installationsprogramm behält die bisherigen Startoptionen bei.
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## Eigener Prozess für die Warteschlange
 
 Die API verarbeitet standardmäßig Such- und Theme-Cache-Aufträge. Zum Auslagern starten Sie zunächst in `core/api` den Befehl `python -m scripts.sync_worker` mit `SYNC_EXTERNAL_WORKER=true`, derselben Datenbank und den konfigurierten Kanälen. Aktivieren Sie danach das Flag auf allen API-Instanzen und starten Sie diese neu. SEO bleibt in der API. Für die Rückkehr deaktivieren Sie das Flag, starten die API neu und stoppen dann den separaten Prozess.

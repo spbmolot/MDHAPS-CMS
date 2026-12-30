@@ -47,6 +47,13 @@ El entorno contiene 100 000 entradas, 820 000 traducciones en diez idiomas y una
 
 En cada prueba, el p95 no debe superar 1 s para listar y guardar, 3 s para publicar y 1,5 s para cargar HTML en cada tema, buscar y enviar formularios. La tasa de errores debe ser inferior al 0,1 % por tipo de operación. Contraste los contadores de ClickHouse y los índices de búsqueda. Deben conservarse todos los cambios y envíos confirmados, el informe SEO debe estar al día y las colas deben quedar vacías.
 
+Inicie la prueba con tres procesos de la API. Dos atienden a los editores y uno al resto. Para comparar, dedique dos procesos adicionales de Uvicorn a los temas en `127.0.0.1:65395`. Solo las solicitudes del servidor de Next.js usan la dirección alternativa mediante `MDHAPS_API_URL`. Reserve hasta diez conexiones de PostgreSQL por cada proceso adicional. Compare `render_workers` y `api_processes` en los informes. El instalador mantiene la configuración de arranque habitual.
+
+```bash
+python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
+python tests/load/scale_gate.py --require-mixed measurements-split/full.json
+```
+
 ## Proceso independiente para la cola
 
 Por defecto, la API procesa las tareas de búsqueda y caché del tema. Para separarlas, ejecute primero desde `core/api` el comando `python -m scripts.sync_worker` con `SYNC_EXTERNAL_WORKER=true`, la misma base y los canales configurados. Luego active la opción en todas las instancias de la API y reinícielas. El SEO sigue en la API. Para volver, desactive la opción y reinicie la API antes de detener el proceso independiente.

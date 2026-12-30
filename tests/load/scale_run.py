@@ -102,7 +102,10 @@ async def perform(service, password, size, action, out, *, mixed=False):
             node=subprocess.check_output(["node", "--version"], text=True).strip(),
             postgresql=version,
             redis="7-alpine",
-            api_processes=1,
+            api_processes=1 + service.render_workers,
+            render_workers=service.render_workers,
+            render_pool=8 if service.render_workers else 0,
+            render_overflow=2 if service.render_workers else 0,
             sync_workers=1,
             db_pool=20,
             db_overflow=10,
@@ -158,7 +161,7 @@ async def perform(service, password, size, action, out, *, mixed=False):
         )
         origins = await editorial_pool(resources, service)
         meta.update(
-            api_processes=1 + len(origins),
+            api_processes=1 + len(origins) + service.render_workers,
             editor_processes=len(origins),
             editor_pool=12,
             editor_overflow=6,
@@ -216,7 +219,16 @@ def main():
         type=Path,
         help="Trusted local Meilisearch 1.13.3 executable for --mixed",
     )
+    parser.add_argument(
+        "--render-workers",
+        type=int,
+        choices=[0, 1, 2],
+        default=0,
+        help="Optional loopback API workers for Next.js server requests only",
+    )
     args = parser.parse_args()
+    if args.render_workers and not args.mixed:
+        parser.error("--render-workers needs --mixed")
     if args.meili_binary and not args.mixed:
         parser.error("--meili-binary needs --mixed")
     if not 100 <= args.size <= 100000 or (
@@ -226,7 +238,11 @@ def main():
             "A full run requires exactly 100000 posts. Quick supports 100 to 100000."
         )
     args.output.mkdir(parents=True, exist_ok=False)
-    with stack(args.size) as (folder, env, admin), ExitStack() as resources:
+    with stack(args.size, render_workers=args.render_workers) as (
+        folder,
+        env,
+        admin,
+    ), ExitStack() as resources:
         if args.mixed:
             from scale_mixed import add_page, studio
             from scale_services import rebuild, services
@@ -242,8 +258,12 @@ def main():
 
             asyncio.run(prepare())
             rebuild(env)
-            resources.enter_context(studio(folder, env))
-        with Servers(folder, env).running() as servers:
+        service = Servers(folder, env, render_workers=args.render_workers)
+        if args.mixed:
+            resources.enter_context(
+                studio(folder, env, render_origin=service.render_origin)
+            )
+        with service.running() as servers:
             result = asyncio.run(
                 perform(
                     servers,

@@ -213,3 +213,48 @@ def test_release_workflow_requires_mixed_services_launch_and_upgrade_checks():
     for status in ("unknown", "blocked", None):
         meta["target_2_forecast"] = status
         assert not evaluate(report, require_mixed=True)["ok"]
+
+
+@pytest.mark.parametrize("workers", [0, 1, 2])
+def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, workers):
+    import scale_mixed
+    import scale_stack
+
+    started = {}
+    stopped = []
+    for theme in ("default", "studio"):
+        build = tmp_path / theme / ".next"
+        build.mkdir(parents=True)
+        (build / "BUILD_ID").write_text("fixture", encoding="utf8")
+
+    def spawn(folder, name, command, cwd, env):
+        started[name] = command, env
+        return name
+
+    async def ready(url, proc):
+        assert url.startswith("http://127.0.0.1:")
+
+    for module in (scale_stack, scale_mixed):
+        monkeypatch.setattr(module, "start", spawn)
+        monkeypatch.setattr(module, "stop", stopped.append)
+        monkeypatch.setattr(module, "ready", ready)
+        monkeypatch.setattr(module, "THEME", tmp_path / "default")
+    env = {"REVALIDATE_SECRET": "fixture", "SYNC_EXTERNAL_WORKER": "true"}
+    servers = scale_stack.Servers(tmp_path, env, render_workers=workers)
+    with scale_mixed.studio(tmp_path, env, render_origin=servers.render_origin):
+        with servers.running():
+            api = scale_stack.API
+            target = "http://127.0.0.1:65395" if workers else api
+            for name in ("site", "studio"):
+                assert started[name][1]["MDHAPS_API_URL"] == target + "/api"
+                assert started[name][1]["NEXT_PUBLIC_API_URL"] == api
+            if workers:
+                cmd, config = started["render-api"]
+                assert cmd[cmd.index("--workers") + 1] == str(workers)
+                assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
+                assert config["SYNC_EXTERNAL_WORKER"] == "true"
+                assert config["DB_POOL_SIZE"] == "8"
+                assert "DB_POOL_SIZE" not in started["api"][1]
+            else:
+                assert "render-api" not in started
+    assert sorted(stopped) == sorted(started)
