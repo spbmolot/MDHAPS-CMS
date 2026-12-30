@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+Use `--require-mixed` for release checks. The report must cover both themes, search, analytics and two launch review timings. The result in `preflight-2.0.0.json` must be `no_blockers_found`. The fixture registers the page schema from `examples/page-builder/content-types.json` before creating the Studio page.
 
 The lab contains 100,000 posts, 820,000 translations across ten languages and one additional Studio page with blocks. Run 32 editors first, then 64. Each group runs three 30-minute trials with 1, 10 and 50 concurrent readers respectively. Search, analytics, form submissions and background SEO checks run concurrently. Use `--profile quick` for diagnostics.
 

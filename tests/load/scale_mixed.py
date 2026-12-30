@@ -7,7 +7,7 @@ from time import monotonic
 import httpx
 
 from editor_scale import draft
-from lab import HOST, THEME, origin, stop
+from lab import HOST, ROOT, THEME, origin, stop
 from large_catalog import TEXT, uid
 from scale_scenario import Phase
 from scale_stack import API, isolated_env, ready, start
@@ -61,7 +61,21 @@ async def add_page(db):
             ],
         }
     )
+    # A raw page insert bypasses the editor. Install the same block schema as
+    # the page builder so the upgrade inventory can verify the live hero.
+    schema = ROOT / "examples/page-builder/content-types.json"
+    page = json.loads(schema.read_text(encoding="utf8"))["page"]
     async with db.transaction():
+        await db.execute(
+            """
+            insert into content_types (id, name, label, fields)
+            values ($1, 'page', $2, $3)
+            on conflict (name) do update set fields = excluded.fields
+            """,
+            uid("type/page"),
+            page["label"],
+            json.dumps(page["fields"]),
+        )
         created = await db.fetchval(
             """
             insert into content (id,content_type_id,slug,status,version,fields,created_by,

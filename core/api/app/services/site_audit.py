@@ -145,6 +145,46 @@ def inspect_values(
     return references, headings
 
 
+def heading_fallback(kind: str, fields: dict[str, Any]) -> dict[str, Any]:
+    """Retain the source facts needed by H1 checks without keeping its text or artwork."""
+    result: dict[str, Any] = {}
+    if text(fields.get("title")):
+        result["title"] = "x"
+    if kind != "page":
+        return result
+
+    # Keep body and content separate until after overlay_translation_fields.
+    # An empty paragraph shadows the other field but does not supply body text.
+    for name in ("body", "content"):
+        value = text(fields.get(name))
+        if value:
+            result[name] = "x" if value.replace("<p></p>", "").strip() else "<p></p>"
+
+    blocks = fields.get("blocks")
+    if isinstance(blocks, list):
+        # Positions affect both the opening cover and the reported field path.
+        covers: list[dict[str, Any] | None] = [None] * len(blocks)
+        for i, block in enumerate(blocks):
+            if not isinstance(block, dict) or block.get("type") != "hero":
+                continue
+            cover: dict[str, Any] = {"type": "hero"}
+            if text(block.get("title")):
+                cover["title"] = "x"
+            design = block.get("_design")
+            if isinstance(design, dict):
+                visibility: dict[str, Any] = {}
+                if isinstance(design.get("hidden"), bool):
+                    visibility["hidden"] = design["hidden"]
+                for device in ("tablet", "mobile"):
+                    layer = design.get(device)
+                    if isinstance(layer, dict) and isinstance(layer.get("hidden"), bool):
+                        visibility[device] = {"hidden": layer["hidden"]}
+                cover["_design"] = visibility
+            covers[i] = cover
+        result["blocks"] = covers
+    return result
+
+
 def missing_page_heading(fields: dict[str, Any], studio: bool) -> str | None:
     """Return the first missing H1 source across desktop, tablet and phone."""
     title = text(fields.get("title"))

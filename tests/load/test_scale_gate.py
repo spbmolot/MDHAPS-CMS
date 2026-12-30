@@ -195,3 +195,21 @@ def test_mixed_must_include_all_services_and_languages():
     report = mixed()
     del report["meta"]["search_documents"]["ar"]
     assert not evaluate(report)["ok"]
+
+
+def test_release_workflow_requires_mixed_services_launch_and_upgrade_checks():
+    # Historical non-mixed measurements remain readable, but cannot pass CI.
+    old = complete()
+    old["meta"].update(target_2_forecast="no_blockers_found", launch_s=[1, 0.2])
+    assert not evaluate(old, require_mixed=True)["ok"]
+    report = mixed()
+    meta = report["meta"]
+    meta.update(target_2_forecast="no_blockers_found", launch_s=[5, 0.2])
+    assert evaluate(report, require_mixed=True)["ok"]
+    for samples in (None, [], [4], [4, False], [1, math.inf], [0, 0]):
+        meta["launch_s"] = samples
+        assert not evaluate(report, require_mixed=True)["ok"]
+    meta["launch_s"] = [4, 0.1]
+    for status in ("unknown", "blocked", None):
+        meta["target_2_forecast"] = status
+        assert not evaluate(report, require_mixed=True)["ok"]

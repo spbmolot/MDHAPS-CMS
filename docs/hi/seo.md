@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+रिलीज़ की जाँच के लिए `--require-mixed` इस्तेमाल करें। दोनों थीम, खोज और विश्लेषण की जाँच करें और लॉन्च से पहले की समीक्षा का समय दो बार मापें। `preflight-2.0.0.json` में परिणाम `no_blockers_found` होना चाहिए। परीक्षण के दौरान Studio पेज बनाने से पहले `examples/page-builder/content-types.json` से पेज का स्कीमा दर्ज होता है।
 
 परीक्षण के लिए 100,000 पोस्ट, दस भाषाओं में 820,000 अनुवाद और ब्लॉक वाला एक अतिरिक्त Studio पेज है। पहले 32 और फिर 64 संपादक काम करते हैं। हर समूह के लिए 30 मिनट के तीन दौर चलते हैं। इनमें एक साथ क्रमशः 1, 10 और 50 पाठक होते हैं। खोज, विश्लेषण, फ़ॉर्म भेजना और बैकग्राउंड SEO ऑडिट साथ चलते हैं। समस्या की जाँच के लिए `--profile quick` इस्तेमाल करें।
 

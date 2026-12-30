@@ -202,8 +202,11 @@ def _post_slice(size, *, anchor=None, newer=False):
             # for the anchor can make PostgreSQL walk the date index from
             # its beginning and apply the boundary as a join filter.
             rows = rows.where(boundary, or_(date != anchor.c.date, tie)).correlate(anchor)
-        order = _post_order(date, Content.created_at, Content.id, newer)
-        branch = rows.order_by(*(order[1:] if missing else order)).limit(size).subquery()
+        # Keep the complete composite order on both branches. Although every
+        # undated post has the same NULL publication date, dropping this key
+        # lets PostgreSQL scan the entire editor index looking for missing dates.
+        order = _post_order(Content.published_at, Content.created_at, Content.id, newer)
+        branch = rows.order_by(*order).limit(size).subquery()
         branches.append(select(branch))
     merged = union_all(*branches).subquery()
     order = _post_order(merged.c.date, merged.c.created_at, merged.c.id, newer)

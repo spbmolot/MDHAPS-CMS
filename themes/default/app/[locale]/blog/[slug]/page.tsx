@@ -62,44 +62,41 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
 export default async function PostPage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
-  const { localizedHref } = await getRouting();
-  const dict = await getDictionary(locale);
   const config = createServerConfig({ revalidate: 60 });
-  const post = await getContentBySlug('post', params.slug, config);
+  const [{ localizedHref }, dict, post] = await Promise.all([
+    getRouting(),
+    getDictionary(locale),
+    getContentBySlug('post', params.slug, config),
+  ]);
 
   if (!post) {
     notFound();
   }
 
-  // The translation fetch is deduplicated with the one in generateMetadata
-  // (same URL, same render pass), so this overlay costs no extra request.
-  const fields = (await localizedContent(post, locale)).fields as Record<string, string>;
+  // Translation and navigation only depend on the post. A navigation outage
+  // must not hide a readable article or suppress translation errors.
+  type Neighbour = { slug: string; fields: { title?: string } };
+  type Navigation = {
+    newer?: Neighbour;
+    older?: Neighbour;
+    related?: Array<{ id: string; slug: string; fields: Record<string, string> }>;
+  };
+  const [translated, navigation] = await Promise.all([
+    localizedContent(post, locale),
+    fetch(
+      `${config.apiUrl}/content/post/${encodeURIComponent(post.slug)}/navigation?locale=${encodeURIComponent(locale)}`,
+      { next: { revalidate: 60, tags: ['content-post', 'content'] } }
+    )
+      .then((response): Promise<Navigation> | null => (response.ok ? response.json() : null))
+      .catch(() => null),
+  ]);
+  const neighbours = navigation ?? {};
+  const related = Array.isArray(neighbours.related) ? neighbours.related : [];
+  const fields = translated.fields as Record<string, string>;
   const tags = parseTags(fields.tags);
   const title = fields.title || post.slug;
   const author = fields.author || dict.postCard.anonymous;
   const bodyHtml = fields.body || fields.content || '';
-
-  // The API ranks across the entire archive. Fetch the two labels and at
-  // most three related cards, without downloading unrelated article bodies.
-  const neighbours: {
-    newer?: { slug: string; fields: { title?: string } };
-    older?: { slug: string; fields: { title?: string } };
-  } = {};
-  let related: Array<{ id: string; slug: string; fields: Record<string, string> }> = [];
-  try {
-    const response = await fetch(
-      `${config.apiUrl}/content/post/${encodeURIComponent(post.slug)}/navigation?locale=${encodeURIComponent(locale)}`,
-      { next: { revalidate: 60, tags: ['content-post', 'content'] } }
-    );
-    if (response.ok) {
-      const data = await response.json();
-      neighbours.newer = data.newer;
-      neighbours.older = data.older;
-      related = data.related;
-    }
-  } catch {
-    // A navigation outage must not hide a readable article.
-  }
 
   const images = await getImageMetadata([
     fields.featured_image,

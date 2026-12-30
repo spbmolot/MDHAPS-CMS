@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+Pour valider la version, utilisez `--require-mixed`. Il faut tester les deux thèmes, la recherche et les statistiques, mesurer deux fois la durée du contrôle avant lancement et obtenir `no_blockers_found` dans `preflight-2.0.0.json`. Le banc de test enregistre le schéma de `examples/page-builder/content-types.json` avant de créer la page Studio.
 
 Le jeu de données comprend 100 000 articles, 820 000 traductions en dix langues et une page Studio supplémentaire avec des blocs. Les essais font intervenir 32 rédacteurs, puis 64. Chaque groupe effectue trois essais de 30 minutes avec respectivement 1, 10 et 50 lecteurs simultanés. Recherche, statistiques, envoi de formulaires et audit SEO en arrière-plan fonctionnent en parallèle. Utilisez `--profile quick` pour le diagnostic.
 

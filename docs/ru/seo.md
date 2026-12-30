@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+Для проверки выпуска укажите `--require-mixed`. Нужны обе темы, поиск, аналитика, два замера отчёта перед запуском и результат `no_blockers_found` в `preflight-2.0.0.json`. Стенд регистрирует схему страницы из `examples/page-builder/content-types.json` до создания страницы Studio.
 
 На стенде 100 000 записей, 820 000 переводов на десяти языках и одна дополнительная страница Studio с блоками. Сначала работают 32 редактора, затем 64. Для каждой группы проходят три серии по 30 минут с 1, 10 и 50 одновременными читателями соответственно. Параллельно работают поиск, аналитика, формы и фоновый SEO-аудит. Для отладки используйте `--profile quick`.
 

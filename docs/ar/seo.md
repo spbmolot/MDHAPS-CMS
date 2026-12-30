@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+استخدم `--require-mixed` للتحقق من الإصدار. يلزم اختبار القالبين والبحث والتحليلات وقياس زمن مراجعة ما قبل الإطلاق مرتين، ويجب أن يعرض ملف `preflight-2.0.0.json` النتيجة `no_blockers_found`. تسجّل بيئة الاختبار مخطط الصفحة من `examples/page-builder/content-types.json` قبل إنشاء صفحة Studio.
 
 تضم البيئة 100 000 مقالة و820 000 ترجمة بعشر لغات وصفحة Studio إضافية تحتوي على كتل. ابدأ بمجموعة من 32 محررًا ثم بمجموعة من 64 محررًا. تنفّذ كل مجموعة ثلاث جولات مدة كل منها 30 دقيقة مع 1 ثم 10 ثم 50 قارئًا في الوقت نفسه. يعمل البحث والتحليل وإرسال النماذج وتدقيق SEO في الخلفية بالتوازي. استخدم `--profile quick` للتشخيص.
 

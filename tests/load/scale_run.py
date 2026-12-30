@@ -260,7 +260,11 @@ def main():
                 write(args.output / "public-read.json", asyncio.run(check_public()))
     from scale_gate import evaluate
 
-    verdict = evaluate(result, strict=args.profile == "full")
+    verdict = evaluate(
+        result,
+        strict=args.profile == "full",
+        require_mixed=args.mixed and args.profile == "full",
+    )
     write(args.output / "verdict.json", verdict)
     return 0 if verdict["ok"] else 1
 

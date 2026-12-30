@@ -30,7 +30,7 @@ from app.services.content_types import ensure_content_types_initialized, row_to_
 from app.services.deletion_impact import deletion_impact
 from app.services.editor_search import title_match
 from app.services.plugins import active_plugins
-from app.services.site_audit import Audit, Catalog, text
+from app.services.site_audit import Audit, Catalog, heading_fallback, text
 from app.services.themes import load_theme_settings
 from app.services.translation_state import translation_cells
 
@@ -206,8 +206,7 @@ async def scan(
 
     audit = Audit(catalog)
     schema = source.schema
-    # Only heading checks need fallback fields. Keep just the relevant titles
-    # during this scan rather than copying the source article per language.
+    # Hold only H1 fallback information until the translation stream finishes.
     originals = {}
 
     def read_sources(batch):
@@ -216,16 +215,7 @@ async def scan(
             if not key:
                 continue
             audit.visit(key, fields, schema.get(key[0], {}).get("fields", []), meta)
-            original = {"title": fields.get("title")}
-            blocks = fields.get("blocks")
-            if isinstance(blocks, list):
-                original["blocks"] = [
-                    {"type": block.get("type"), "title": block.get("title")}
-                    if isinstance(block, dict)
-                    else {}
-                    for block in blocks
-                ]
-            originals[content_id] = original
+            originals[content_id] = heading_fallback(key[0], fields)
 
     def read_translations(batch):
         for r in batch:

@@ -3,10 +3,23 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from app.api import site_audit
-from app.services.site_audit import Audit, Catalog, Reference, inspect_values
+from app.config import get_settings
+from app.services.localization import overlay_translation_fields
+from app.services.site_audit import (
+    Audit,
+    Catalog,
+    Reference,
+    heading_fallback,
+    inspect_values,
+    missing_page_heading,
+)
+from app.services.themes import save_theme_settings
 from tests.test_editorial import act
 from tests.test_i18n import create_locale, create_post, create_translation
+from tests.test_page_builder import example
 from tests.test_permissions import as_user, create_role
 
 URL = "/api/site-audit"
@@ -62,6 +75,74 @@ def test_responsive_covers_and_page_title_supply_one_visible_heading_per_screen(
     assert headings([desktop, small]) == [("missing_h1", "title")]
     assert not headings([desktop, small], "Fallback")
     assert not headings([second])
+
+
+def test_heading_fallback_preserves_overlay_semantics_without_private_data():
+    source = {
+        "body": "<p></p>",
+        "content": "private body",
+        "blocks": [
+            {
+                "type": "hero",
+                "title": "private cover",
+                "_design": {"hidden": True, "tablet": {"hidden": False, "backgroundImage": "private"}},
+            },
+            {"type": "text", "text": "private text"},
+            {"type": "hero", "title": "", "_design": {"mobile": {"hidden": True}}},
+        ],
+    }
+    alternatives = [
+        {},
+        {"blocks": [], "title": "  "},
+        {"title": "Translated", "blocks": []},
+        {"blocks": [{"type": "hero", "title": "New cover"}]},
+        {"body": "Translated body"},
+        {"body": "<p></p>", "content": "Translated content"},
+    ]
+    for body in (None, "private text", "<p></p>"):
+        source["body"] = body
+        fallback = heading_fallback("page", source)
+        assert "private" not in json.dumps(fallback)
+        for fields in alternatives:
+            for studio in (False, True):
+                expected = missing_page_heading(overlay_translation_fields(source, fields), studio)
+                assert missing_page_heading(overlay_translation_fields(fallback, fields), studio) == expected
+
+
+@pytest.mark.parametrize("theme", ["default", "studio"])
+def test_partial_page_translation_preserves_source_heading_rules(api, tmp_path, monkeypatch, theme):
+    client, admin = api
+    monkeypatch.setattr(get_settings(), "config_dir", tmp_path)
+    save_theme_settings(get_settings(), {"active": theme})
+    create_locale(client, admin, "en", "English", "English", is_default=True)
+    create_locale(client, admin)
+    types = example("content-types")
+    next(f for f in types["page"]["fields"] if f["name"] == "title")["required"] = False
+    assert client.post("/api/content-types/import", headers=admin, json=types).is_success
+    hero = {"type": "hero", "title": "Opening cover"}
+    original = {"blocks": [hero]}
+    if theme == "studio":
+        hero["_design"] = {"tablet": {"hidden": True}, "mobile": {"hidden": False}}
+    else:
+        original["body"] = "<p>Private article body</p>"
+    page = {"slug": "opening", "status": "published", "fields": original}
+    response = client.post("/api/content/page", headers=admin, json=page)
+    assert response.is_success, response.text
+    translation = {"locale_code": "ru", "status": "published", "fields": {"meta_description": "Описание"}}
+    response = client.post("/api/i18n/content/page/opening/translations", headers=admin, json=translation)
+    assert response.is_success, response.text
+
+    def headings(*, refresh=False):
+        response = client.get(URL, headers=admin, params={"group": "headings", "refresh": refresh})
+        assert response.is_success, response.text
+        assert "Private article body" not in response.text
+        return {(i["locale"], i["code"], i["path"]) for i in response.json()["issues"]}
+
+    assert headings() == {("", "missing_h1", "title"), ("ru", "missing_h1", "title")}
+    # A source-only fix must repair the inherited heading on the next incremental pass.
+    updated = {"fields": {"blocks": [{"type": "hero", "title": "All screens"}], "body": "<p></p>"}}
+    assert client.put("/api/content/page/opening", headers=admin, json=updated).is_success
+    assert headings() == headings(refresh=True) == set()
 
 
 def test_studio_audit_matches_real_theme_routes():

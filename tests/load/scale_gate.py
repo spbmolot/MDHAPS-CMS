@@ -24,13 +24,25 @@ def count_of(value, minimum=0):
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
 
 
-def evaluate(report, *, strict=True):
+def evaluate(report, *, strict=True, require_mixed=False):
     failures = []
     summary = []
     try:
         meta = report["meta"]
         runs = report["runs"]
         mixed = bool(meta.get("search") or meta.get("analytics") or "readers" in meta)
+        if require_mixed:
+            if not mixed:
+                failures.append("missing mixed workload")
+            if meta.get("target_2_forecast") != "no_blockers_found":
+                failures.append("upgrade preflight")
+            launch = meta.get("launch_s")
+            if (
+                not isinstance(launch, list)
+                or len(launch) != 2
+                or not all(map(positive, launch))
+            ):
+                failures.append("launch review samples")
         ops_required = OPS | {"studio", "search", "collect"} if mixed else OPS
         if mixed:
             indexes = meta["search_documents"]
@@ -211,8 +223,16 @@ def evaluate(report, *, strict=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
+    parser.add_argument(
+        "--require-mixed",
+        action="store_true",
+        help="Require both themes, search, analytics, launch timings and successful preflight",
+    )
     args = parser.parse_args()
-    verdict = evaluate(json.loads(args.report.read_text(encoding="utf8")))
+    verdict = evaluate(
+        json.loads(args.report.read_text(encoding="utf8")),
+        require_mixed=args.require_mixed,
+    )
     print(json.dumps(verdict, indent=2))
     return 0 if verdict["ok"] else 1
 

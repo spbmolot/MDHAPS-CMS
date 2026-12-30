@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+Verwenden Sie für die Freigabe `--require-mixed`. Erforderlich sind beide Themes, Suche, Analysen, zwei Zeitmessungen der Startprüfung und das Ergebnis `no_blockers_found` in `preflight-2.0.0.json`. Vor dem Erstellen der Studio-Seite registriert die Testumgebung das Seitenschema aus `examples/page-builder/content-types.json`.
 
 Die Testumgebung umfasst 100.000 Beiträge, 820.000 Übersetzungen in zehn Sprachen und eine zusätzliche Studio-Seite mit Blöcken. Zuerst arbeiten 32 Redakteure, dann 64. Jede Gruppe durchläuft drei Tests von je 30 Minuten mit 1, 10 und 50 gleichzeitigen Lesern. Suche, Analyse, Formularübermittlung und SEO-Hintergrundprüfung laufen parallel. Nutzen Sie `--profile quick` zur Fehlersuche.
 

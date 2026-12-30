@@ -38,8 +38,10 @@ pnpm install --frozen-lockfile
 pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
 python -m pip install -r tests/load/requirements.txt
 python tests/load/scale_run.py --mixed --profile full --output measurements
-python tests/load/scale_gate.py measurements/full.json
+python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
+
+リリースの検証には `--require-mixed` を使います。両テーマ、検索、アクセス解析の検証と、公開前チェックの所要時間を2回計測した結果が必要です。`preflight-2.0.0.json` の結果が `no_blockers_found` であることも確認します。テスト環境では Studio ページの作成前に `examples/page-builder/content-types.json` のページスキーマを登録します。
 
 テスト環境には記事 100,000 件、10 言語の翻訳 820,000 件、ブロックを使った Studio の追加ページ 1 件があります。編集者 32 人と 64 人のグループで順に試験します。各グループで 30 分の試験を 3 回行い、同時閲覧者数を 1 人、10 人、50 人と増やします。検索、分析、フォーム送信、バックグラウンドの SEO 監査を並行して実行します。動作確認には `--profile quick` を使います。
 

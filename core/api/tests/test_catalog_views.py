@@ -137,6 +137,7 @@ def test_navigation_orders_legacy_missing_dates_and_simultaneous_publications(ap
         ("recent", -3, 1),
         ("a", 0, 0),
         ("b", 0, None),
+        ("bb", 0, None),
         ("c", 0, 0),
         ("before", -1, 0),
         ("old", -1, None),
@@ -152,7 +153,7 @@ def test_navigation_orders_legacy_missing_dates_and_simultaneous_publications(ap
                         content_type_id="post",
                         slug=key,
                         status="published",
-                        fields={"title": key},
+                        fields={"title": key, "tags": "same-date"},
                         created_by=owner,
                         updated_by=owner,
                         created_at=base + timedelta(minutes=created),
@@ -170,7 +171,9 @@ def test_navigation_orders_legacy_missing_dates_and_simultaneous_publications(ap
         data = response.json()
         assert (data["newer"] or {}).get("slug") == (rows[i - 1][0] if i else None)
         assert (data["older"] or {}).get("slug") == (rows[i + 1][0] if i + 1 < len(rows) else None)
-        assert data["related"] == []
+        assert [card["slug"] for card in data["related"]] == [
+            name for name, _, _ in rows if name != slug
+        ][:3]
 
 
 def test_related_matches_beyond_recent_batch_preserve_order_and_translation_visibility(api):
