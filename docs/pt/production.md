@@ -155,5 +155,5 @@ Se a instalação acompanha o Git diretamente, remova a variável `MDHAPS_SOURCE
 Para usar a API separadamente, crie a imagem na raiz do projeto. O exemplo usa Python 3.12. Use volumes persistentes para dados, configuração, arquivos enviados e cópias. Passe os dados de conexão e as duas chaves secretas pelo ambiente. O exemplo de serviço Linux executa `core/api/start.sh` com `ENVIRONMENT=production`. Após reiniciar, verifique `GET /api/health/ready`. Se o banco estiver indisponível, espere HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.1 -f core/api/Dockerfile .
 ```

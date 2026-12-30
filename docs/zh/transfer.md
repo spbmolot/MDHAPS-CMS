@@ -1,6 +1,8 @@
 # 导入与沙箱
 
-[MDHAPS 1.9.0](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v1.9.0) 在按域名导入前会验证您对源站的控制权。审核内容期间，图片不会公开。请安装同一版本的 API 和管理后台。
+**`1.9.1` 尚未发布。只在隔离的测试副本上使用。升级前请保留旧版代码，备份数据并验证回退流程。**
+
+[MDHAPS 1.9.1](releases.md) 在按域名导入前会验证您对源站的控制权。审核内容期间，图片不会公开。请安装同一版本的 API 和管理后台。
 
 请先备份站点，运行 `init_db.py` 应用截至 `031` 的所有迁移。使用具有 `content:write` 权限的账号打开 `/transfer`。通过域名导入还需要 `settings:manage` 权限和 Redis。暂存来自文件的图片也需要 Redis。
 

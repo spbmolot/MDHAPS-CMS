@@ -155,5 +155,5 @@ Bei direkter Git-Anbindung entfernen Sie `MDHAPS_SOURCE_DIR` und verwenden dense
 Erstellen Sie das separate API-Image im Projektstamm. Das Beispiel nutzt Python 3.12. Verwenden Sie dauerhafte Volumes für Daten, Konfiguration, Uploads und Sicherungen. Übergeben Sie Verbindungsdaten und beide geheimen Schlüssel als Umgebungsvariablen. Der Linux-Beispieldienst startet `core/api/start.sh` mit `ENVIRONMENT=production`. Prüfen Sie nach dem Neustart `GET /api/health/ready`. Ist die Datenbank nicht erreichbar, wird HTTP 503 erwartet.
 
 ```sh
-docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.1 -f core/api/Dockerfile .
 ```

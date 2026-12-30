@@ -1,6 +1,6 @@
 [project]
 name = "mdhaps-api"
-version = "1.9.0"
+version = "1.9.1"
 description = "MDHAPS CMS - FastAPI Backend"
 authors = [{ name = "MDHAPS Team" }]
 license = { text = "MIT" }

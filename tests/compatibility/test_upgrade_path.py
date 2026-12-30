@@ -16,7 +16,7 @@ def release(version, digest="test"):
 
 BASE = release("1.3.1")
 MIDDLE = release("1.4.0")
-LAST = release("1.9.0")
+LAST = release("1.9.1")
 CANDIDATE = release("2.0.0-rc.1")
 
 

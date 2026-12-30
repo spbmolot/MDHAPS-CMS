@@ -1,5 +1,7 @@
 # MDHAPS im Überblick
 
+**`1.9.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
 **Molotilo Digital Headless CMS** verbindet eine Inhalts-API auf Basis von FastAPI mit einer Redaktionsoberfläche in Next.js und den beiden Themes Default und Studio. Betreiben Sie eine einzelne Publikation oder verwalten Sie getrennte Kundeninstallationen.
@@ -8,11 +10,11 @@
 
 ## Lokal starten
 
-Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Falls Sie ein Quellarchiv haben, entpacken Sie es und überspringen Sie die ersten beiden Befehle.
+Verwenden Sie Node.js 24.24.0, pnpm 8.15.0, Python 3.12 und für Redis Docker mit Compose. Öffnen Sie unter Windows PowerShell in einem Pfad mit großem Laufwerksbuchstaben. Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `1.9.1` angibt.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-1.9.1
+node -p "require('./package.json').version"
 node install.js --check
 node install.js
 node start.js --check
@@ -50,9 +52,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## Auf MDHAPS 1.9.0 aktualisieren
+## Auf MDHAPS 1.9.1 aktualisieren
 
-Für den Wechsel von `1.3.1` auf `1.9.0` ist die Migration `031` erforderlich. Aktualisieren Sie API, Verwaltung und aktives Theme zusammen. Der Vergleich von Übersetzungen in PostgreSQL ändert sich. Bestehende Seiten bleiben bei der Migration unverändert. Siehe [Übersetzungen prüfen](translations.md).
+Für den Wechsel von `1.3.1` auf `1.9.1` ist die Migration `031` erforderlich. Aktualisieren Sie API, Verwaltung und aktives Theme zusammen. Der Vergleich von Übersetzungen in PostgreSQL ändert sich. Bestehende Seiten bleiben bei der Migration unverändert. Siehe [Übersetzungen prüfen](translations.md).
 
 Erstellen Sie vor dem Update einer bestehenden Website [eine Sicherung und testen Sie die Wiederherstellung](recovery.md). Verwenden Sie beim [Serverupdate](production.md) API, Verwaltungsoberfläche und aktives Theme aus derselben Version. Beim Wechsel von `1.0.1` auf `1.2.0` wechselt die Datenbank von Revision `027` auf `028`. Eine neue Tabelle ordnet Entwürfe ihren Quellen zu. Bei einer Rückkehr zum früheren Schema gehen diese Zuordnungen verloren. Entwürfe und hochgeladene Dateien bleiben erhalten.
 

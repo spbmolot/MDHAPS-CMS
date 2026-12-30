@@ -124,3 +124,9 @@ Uma instalação Git usa um commit anterior em vez da pasta da versão. Nesse ca
 ## Confirme a recuperação
 
 Confira o acesso dos serviços às pastas de dados e proteja os segredos da configuração. Verifique a [prontidão do servidor](production.md), login de administrador, publicações traduzidas, URLs de mídia, aprovações de plugins, busca e próximo backup. Se a busca estiver ativa e o atualizador não reconstruiu o índice, execute `python scripts/reindex_search.py` em `core/api` com o ambiente de destino. Compare os dados com a última publicação conhecida. Registre o horário do snapshot e a duração da restauração antes de retomar o tráfego.
+
+## Verificação dos originais
+
+Ao criar, verificar e restaurar a cópia, o sistema compara os originais aos registros da biblioteca de mídia no instantâneo do SQLite ou PostgreSQL. Confere a presença, o tamanho e a soma `SHA-256` quando registrada. Uma divergência impede a aceitação da nova cópia antes da rotação. Suspenda as gravações, refaça a cópia e teste a restauração separadamente.
+
+Na primeira restauração do SQLite, a pasta padrão de plugins pode conter `plugins/README.md` sem alterações e arquivos `.gitkeep` vazios. Se houver outros dados, preserve-os e escolha pastas de destino vazias.

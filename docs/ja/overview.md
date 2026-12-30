@@ -1,5 +1,7 @@
 # MDHAPS の概要
 
+**`1.9.1` はまだ公開されていません。隔離されたテスト用コピーだけで使用してください。更新前に以前のコードを保存し、データをバックアップして、元に戻せることを確認します。**
+
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 
 **Molotilo Digital Headless CMS** は FastAPI のコンテンツ API、Next.js の編集環境、Default と Studio の 2 テーマを組み合わせています。単一のメディアを運営したり、顧客ごとに分けた環境を管理したりできます。
@@ -8,11 +10,11 @@
 
 ## ローカルで実行する
 
-Node.js 24.24.0、pnpm 8.15.0、Python 3.12 と、Redis 用に Compose を備えた Docker を使います。Windows ではドライブ文字が大文字のパスで PowerShell を開きます。ソースアーカイブがある場合は展開し、最初の 2 コマンドを省きます。
+Node.js 24.24.0、pnpm 8.15.0、Python 3.12 と、Redis 用に Compose を備えた Docker を使います。Windows ではドライブ文字が大文字のパスで PowerShell を開きます。 ローカルのアーカイブのチェックサムを確かめ、新しいディレクトリに展開します。親ディレクトリから開始し、`package.json` に `1.9.1` と表示されることを確認してください。
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-1.9.1
+node -p "require('./package.json').version"
 node install.js --check
 node install.js
 node start.js --check
@@ -50,9 +52,9 @@ pnpm release:build
 pnpm release:verify
 ```
 
-## MDHAPS 1.9.0 への更新
+## MDHAPS 1.9.1 への更新
 
-`1.3.1` から `1.9.0` への更新にはマイグレーション `031` が必要です。API、管理画面、使用中のテーマを一緒に更新してください。PostgreSQL で翻訳を比較する方法が変わります。マイグレーションで既存のページが書き換わることはありません。[翻訳の確認手順](translations.md)を参照してください。
+`1.3.1` から `1.9.1` への更新にはマイグレーション `031` が必要です。API、管理画面、使用中のテーマを一緒に更新してください。PostgreSQL で翻訳を比較する方法が変わります。マイグレーションで既存のページが書き換わることはありません。[翻訳の確認手順](translations.md)を参照してください。
 
 既存のサイトを更新する前に、[バックアップを作成し、復元を試してください](recovery.md)。[サーバーの更新](production.md)では、API、管理画面、使用中のテーマを同じリリースにそろえます。`1.0.1` から `1.2.0` に更新すると、データベースのリビジョンが `027` から `028` に変わります。新しいテーブルには、下書きとインポート元の対応関係が記録されます。以前のスキーマに戻すとこの対応関係は失われますが、下書きとアップロード済みのファイルは残ります。
 

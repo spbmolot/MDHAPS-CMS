@@ -3,7 +3,7 @@
 Examples from the repository root with Python 3.12 and the API dependencies:
 
     python tests/compatibility/upgrade_path.py --latest-1x /tmp/release-1.x --engine sqlite
-    python tests/compatibility/upgrade_path.py --latest-ref v1.9.0 --candidate /tmp/rc \
+    python tests/compatibility/upgrade_path.py --latest-1x /tmp/mdhaps-1.9.1 --candidate /tmp/rc \
         --engine both --require-2 --report upgrade.json
 
 Only supply trusted code. No DSNs, existing installations or populated databases are

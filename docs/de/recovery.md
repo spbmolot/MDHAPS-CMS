@@ -124,3 +124,9 @@ Eine Git-Installation verwendet einen früheren Commit anstelle eines Release-Ve
 ## Wiederherstellung bestätigen
 
 Prüfen Sie den Dienstzugriff auf Datenverzeichnisse und schützen Sie Konfigurationsgeheimnisse. Prüfen Sie [Serverbereitschaft](production.md), Administratoranmeldung, übersetzte Veröffentlichungen, Medien-URLs, Plugin-Freigaben, Suche und nächste Sicherung. Ist die Suche aktiv und wurde vom Updater nicht neu aufgebaut, führen Sie `python scripts/reindex_search.py` in `core/api` mit der Zielumgebung aus. Vergleichen Sie die Daten mit der letzten bekannten Veröffentlichung. Protokollieren Sie Sicherungszeitpunkt und Wiederherstellungsdauer vor erneuter Verkehrsfreigabe.
+
+## Originaldateien prüfen
+
+Beim Erstellen, Prüfen und Wiederherstellen eines Archivs werden die Originale mit den Medieneinträgen im SQLite- oder PostgreSQL-Abbild abgeglichen. Geprüft werden Existenz, Größe und, falls gespeichert, die `SHA-256`-Prüfsumme. Bei Abweichungen wird die neue Sicherung vor der Rotation abgelehnt. Stoppen Sie Schreibzugriffe, sichern Sie erneut und testen Sie die Wiederherstellung separat.
+
+Bei der ersten SQLite-Wiederherstellung dürfen die unveränderte Datei `plugins/README.md` und leere `.gitkeep`-Dateien im Standardverzeichnis für Plugins bleiben. Sind weitere Daten vorhanden, wählen Sie leere Zielverzeichnisse und bewahren die Originale auf.

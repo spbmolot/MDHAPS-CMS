@@ -155,5 +155,5 @@ $env:MDHAPS_SOURCE_DIR = 'C:\Releases\mdhaps-next'
 Для отдельного API соберите образ из корня проекта. Пример ниже использует Python 3.12. Настройте постоянные тома для данных, конфигурации, загрузок и копий. Передайте параметры подключения и оба секретных ключа через окружение. В Linux пример службы запускает `core/api/start.sh` с `ENVIRONMENT=production`. После перезапуска проверьте `GET /api/health/ready`. При недоступной базе ожидается HTTP 503.
 
 ```sh
-docker build -t mdhaps-api:1.9.0 -f core/api/Dockerfile .
+docker build -t mdhaps-api:1.9.1 -f core/api/Dockerfile .
 ```

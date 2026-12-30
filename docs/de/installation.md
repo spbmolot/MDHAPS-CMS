@@ -1,14 +1,16 @@
 # MDHAPS installieren und aktualisieren
 
+**`1.9.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+
 Nutzen Sie zur Entwicklung auf Ihrem Rechner den lokalen Launcher. Er bindet sich an die Loopback-Schnittstelle und startet Next.js im Entwicklungsmodus. Nutzen Sie für öffentliche Websites den Linux- oder Windows-Server-Installer auf einem dedizierten Server. Die Skripte installieren Pakete, ändern Dienst- und Proxy-Einstellungen und können ein Zertifikat ausstellen lassen.
 
 ## Quellstand auswählen
 
-Laden Sie ein [Release](https://github.com/spbmolot/MDHAPS-CMS/releases) herunter und prüfen Sie vor dem Entpacken die Prüfsumme. Alternativ können Sie das Repository klonen. Verwenden Sie für Server ein geprüftes Release-Tag. Führen Sie die folgenden Befehle im Stammverzeichnis des Repositorys oder im entpackten Verzeichnis mit `package.json` aus. Entpacken Sie nie eine neue Version über eine laufende Website.
+Prüfen Sie die Prüfsumme des lokalen Archivs und entpacken Sie es in ein neues Verzeichnis. Beginnen Sie im übergeordneten Verzeichnis. Prüfen Sie, ob `package.json` die Version `1.9.1` angibt.
 
 ```sh
-git clone --branch v1.9.0 https://github.com/spbmolot/MDHAPS-CMS.git
-cd MDHAPS-CMS
+cd mdhaps-1.9.1
+node -p "require('./package.json').version"
 ```
 
 ## Lokale Voraussetzungen

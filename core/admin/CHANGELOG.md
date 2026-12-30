@@ -1,5 +1,9 @@
 # @mdhaps/admin
 
+## 1.9.1
+
+- Keep the admin panel in sync with the maintenance release that verifies original media files in backups before migration.
+
 ## 1.9.0
 
 - Verify concurrent editorial work, publishing and recovery on isolated multilingual sites.

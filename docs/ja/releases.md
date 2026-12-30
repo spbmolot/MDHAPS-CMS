@@ -1,17 +1,21 @@
 # ソースとマニュアルのリリース
 
+**`1.9.1` はまだ公開されていません。隔離されたテスト用コピーだけで使用してください。更新前に以前のコードを保存し、データをバックアップして、元に戻せることを確認します。**
+
+ブランチ `maintenance/1.9` は 2.0 への移行をサポートします。`1.9.1` では `1.9.0` のデータベースリビジョン `031` を維持します。2.0 のテスト前に書き込みを停止し、1.9.1 のコードを保存して[バックアップを検証](recovery.md)してください。保存したコードを使い、別の空の環境に復元します。サイトを再開する前に、公開記事、問い合わせ、メディアファイルを照合してください。
+
 ## ダウンロードするファイル
 
-[MDHAPS のリリースページ](https://github.com/spbmolot/MDHAPS-CMS/releases)で同じバージョンのファイルをまとめてダウンロードしてください。以下はバージョン `1.9.0` のファイル名です。
+以下は同じローカルビルドの `1.9.1` のファイルです。公開済みのバージョンは [MDHAPS のリリースページ](https://github.com/spbmolot/MDHAPS-CMS/releases) にあります。
 
 | ファイル                       | 用途                                                                        |
 | ------------------------------ | --------------------------------------------------------------------------- |
-| `mdhaps-1.9.0.tar.gz`          | インストーラーと設定例を含む Linux 用ソース                                 |
-| `mdhaps-1.9.0.zip`             | 同じファイルの Windows 用 ZIP 版                                            |
+| `mdhaps-1.9.1.tar.gz`          | インストーラーと設定例を含む Linux 用ソース                                 |
+| `mdhaps-1.9.1.zip`             | 同じファイルの Windows 用 ZIP 版                                            |
 | `manifest.json`                | Git リビジョン、ツールのバージョン、各ファイルのパス、サイズ、権限、SHA-256 |
 | `SHA256SUMS`                   | 両ソースアーカイブとマニフェストのチェックサム                              |
-| `mdhaps-1.9.0-docs.zip`        | 10 言語のオフラインマニュアル                                               |
-| `mdhaps-1.9.0-docs.zip.sha256` | マニュアルのチェックサム                                                    |
+| `mdhaps-1.9.1-docs.zip`        | 10 言語のオフラインマニュアル                                               |
+| `mdhaps-1.9.1-docs.zip.sha256` | マニュアルのチェックサム                                                    |
 
 プロジェクト名付きの添付ファイルを使います。GitHub が自動生成する Source code は内容やチェックサムが異なる場合があります。導入時はネットワークから依存関係を取得します。オフラインで読むにはマニュアルをすべて展開し、フォルダー内の `index.html` を開きます。
 
@@ -22,14 +26,14 @@
 Linux はダウンロード先で次を実行します。3 ファイルを一緒に確認するには両アーカイブとマニフェストを取得し、`sha256sum --check SHA256SUMS` を実行します。
 
 ```bash
-grep -F '  mdhaps-1.9.0.tar.gz' SHA256SUMS | sha256sum --check --strict &&
-  tar -xzf mdhaps-1.9.0.tar.gz
+grep -F '  mdhaps-1.9.1.tar.gz' SHA256SUMS | sha256sum --check --strict &&
+  tar -xzf mdhaps-1.9.1.tar.gz
 ```
 
 Windows は PowerShell を使います。未使用の展開先を選びます。
 
 ```powershell
-$archive = "mdhaps-1.9.0.zip"
+$archive = "mdhaps-1.9.1.zip"
 $expected = (Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") })
 if (@($expected).Count -ne 1) { throw "Missing or duplicate checksum" }
 if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Split(" ")[0]) {
@@ -38,7 +42,7 @@ if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne $expected.Sp
 Expand-Archive -LiteralPath $archive -DestinationPath .\mdhaps-download
 ```
 
-検証後に `mdhaps-1.9.0` を開き、[インストールガイド](installation.md)に従います。切り戻し時に同じ版を復元できるようマニフェストとアーカイブを保管します。
+検証後に `mdhaps-1.9.1` を開き、[インストールガイド](installation.md)に従います。切り戻し時に同じ版を復元できるようマニフェストとアーカイブを保管します。
 
 ## 保守担当者のローカルビルド
 
@@ -70,8 +74,8 @@ python tools/release/manual.py
 ソースは `dist/release`、オフラインマニュアルは `dist/manual` に出力されます。新規ビルドには空の出力先を使います。ソースの出力先は変更できます。この例では指定タグとバージョン番号の一致も確認します。
 
 ```sh
-python tools/release/source.py build --tag v1.9.0 --output dist/candidate
-python tools/release/source.py verify --tag v1.9.0 --output dist/candidate
+python tools/release/source.py build --tag v1.9.1 --output dist/candidate
+python tools/release/source.py verify --tag v1.9.1 --output dist/candidate
 ```
 
 ビルドツールは両アーカイブのパス、種類、モード、内容を Git と照合します。リンク、大小文字の衝突、ローカルの環境ファイル、ソース内の一般的な実行時データを拒否します。パスのフィルターではソースに埋め込まれた秘密値を検出できないため、プッシュ前に手作業で確認します。[ライセンスとクレジット表記](licensing.md)も確認します。
@@ -81,7 +85,7 @@ python tools/release/source.py verify --tag v1.9.0 --output dist/candidate
 1. [CI](../../.github/workflows/ci.yml) では SQLite で更新を検証します。[切り戻しテスト](../../.github/workflows/profile.yml)では PostgreSQL を使い、nginx 経由でサイトにアクセスします。どちらも `v1.0.0` のコードから始め、スキーマを `026` から `031` に更新した後、以前のバージョンとデータを復元できることを確認します。SQLite のテストをローカルで再実行するには、リリースタグを含む Git クローンで `python deploy/installers/recovery_drill.py --require-node-build` を実行してください。
 2. Actions の [Source distribution](../../.github/workflows/distribution.yml) を手動実行して候補版を試します。Linux と Windows の両方で両アーカイブを作成、検証します。各環境の形式を展開し、導入要件を確認し、ロックファイルから依存関係を導入します。
 3. CI 結果で `mdhaps-source-Linux`、`mdhaps-source-Windows`、`mdhaps-offline-manual` を探します。成果物は 14 日間保持されます。手動実行ではリリースは作成されません。
-4. リリースを決めた段階で検証済みコミットに `v1.9.0` などの新しいタグを付けてプッシュします。`v*` タグはリポジトリ規則で保護します。タグ作成で CI と更新・切り戻し試験が再度実行されます。成功時は `contents: write` 権限を持つ別ジョブがマニフェスト、チェックサム、タグのコミットを確認し、1 回分のソースビルドと別のマニュアルビルドのファイルを[未公開の下書き](https://cli.github.com/manual/gh_release_create)に添付します。
+4. リリースを決めた段階で検証済みコミットに `v1.9.1` などの新しいタグを付けてプッシュします。`v*` タグはリポジトリ規則で保護します。タグ作成で CI と更新・切り戻し試験が再度実行されます。成功時は `contents: write` 権限を持つ別ジョブがマニフェスト、チェックサム、タグのコミットを確認し、1 回分のソースビルドと別のマニュアルビルドのファイルを[未公開の下書き](https://cli.github.com/manual/gh_release_create)に添付します。
 5. 下書きを開き、添付を確認し、リリースノートに移行と切り戻しの手順を追加します。アップロードが中断した場合は途中の下書きを先に確認します。保守担当者が公開します。[npm へのパッケージ公開](../../.github/workflows/release.yml)と[サーバー更新](../../.github/workflows/deploy.yml)は別の作業です。
 
 どちらの検証でも、スキーマを変更しない `1.2.0` から `1.3.0` への更新と、`1.3.0` および `1.3.1` から現行版への更新を確認します。次のコマンドで最後の更新とロールバックを試し、レコード、ファイル、インポート元との対応を照合してください。
@@ -95,11 +99,11 @@ python deploy/installers/recovery_drill.py --from-ref v1.3.1 --require-node-buil
 候補版の `core/api` で、テスト用コピーを指す `DATABASE_URL` と、`CONFIG_DIR`、`THEMES_DIR` を設定します。有効なプラグインがある場合、`PLUGINS_DIR` にはそのファイルのコピーを指定します。SQLite はオフラインにし、ジャーナルと WAL が存在しないか空であることを確認します。PostgreSQL は単一の読み取り専用トランザクションを使います。どちらのコマンドも JSON を出力し、外部サービスを呼び出しません。
 
 ```sh
-python -B -m scripts.upgrade_preflight --target 1.9.0
+python -B -m scripts.upgrade_preflight --target 1.9.1
 python -B -m scripts.upgrade_preflight
 ```
 
-最初のコマンドは 1.9.0 の要件を確認します。次のコマンドは既知のスキーマ、ページブロック、テーマ、プラグイン、外部連携、キューから 2.0.0 との互換性を予測します。API バージョンの既定値は移行先のバージョンです。変更するには `--target-api`、`--target-sdk`、`--target-plugin-api` を指定します。1.9.0 のテスト環境で有効な Default テーマは 1.9 を許可しますが、`<2.0.0` の制限により 2.0 では `theme_incompatible` を返します。動作確認済みのテーマを使用してください。上限の書き換えだけでは互換性を証明できません。
+最初のコマンドは 1.9.1 の要件を確認します。次のコマンドは既知のスキーマ、ページブロック、テーマ、プラグイン、外部連携、キューから 2.0.0 との互換性を予測します。API バージョンの既定値は移行先のバージョンです。変更するには `--target-api`、`--target-sdk`、`--target-plugin-api` を指定します。1.9.0 のテスト環境で有効な Default テーマは 1.9 を許可しますが、`<2.0.0` の制限により 2.0 では `theme_incompatible` を返します。動作確認済みのテーマを使用してください。上限の書き換えだけでは互換性を証明できません。
 
 終了コード 0 は既知の阻害要因なし、1 は検査エラー、2 は阻害要因あり、または情報不足です。`blockers` の問題を解消し、`unknowns` の根拠を集め、`warnings` と `not_checked` を確認します。承認済みの例外は理由、責任者、再評価日とともに別途記録します。例外を認めても検査の失敗は取り消されません。修正後に再検査します。
 
@@ -111,19 +115,19 @@ python -B -m scripts.upgrade_preflight
 python tests/compatibility/upgrade_path.py --latest-1x ../mdhaps-1.8.0 --direct --engine both --redis-docker --report rehearsal.json
 ```
 
-SQLite と PostgreSQL の両方で 1.3.1 → 1.8.0 → 1.9.0、1.8.0 → 1.9.0、直接移行の 1.3.1 → 1.9.0 を検証します。1.8.0 のコピーがない場合は、`--latest-1x ../mdhaps-1.8.0` を `--latest-ref v1.3.1` に置き換えて直接移行のみを検証します。最終 1.x より前の中間版は `--via` をバージョンの昇順に繰り返し指定します。
+SQLite と PostgreSQL の両方で 1.3.1 → 1.8.0 → 1.9.1、1.8.0 → 1.9.1、直接移行の 1.3.1 → 1.9.1 を検証します。1.8.0 のコピーがない場合は、`--latest-1x ../mdhaps-1.8.0` を `--latest-ref v1.3.1` に置き換えて直接移行のみを検証します。最終 1.x より前の中間版は `--via` をバージョンの昇順に繰り返し指定します。
 
 各段階でデータベースのリビジョン、記事、翻訳、ブロック、メディアファイル、フォーム、問い合わせを確認し、新規公開と新規問い合わせもテストします。[ロールバック](recovery.md)では旧版のコードを使い、元のバックアップを別の空のデータベースに復元します。保存時点のデータが残り、その後のテストデータが消えることを確認します。本番では事前に書き込みを止めるか、バックアップ後の変更を移す方法を決めてください。
 
 `preflight_before` と `preflight_after` を比較します。最後に阻害要因や不明点が残ると検査は失敗します。1.9 のリハーサルでは `two_ready` は偽のままです。2.0 の検査には別途用意した最終 1.x、候補版の実際のソース、両方のデータベース、`--candidate ../mdhaps-2.0.0 --require-2` が必要です。予測だけでは将来の移行処理を検証できません。
 
-Windows 上で SQLite 3.49.1 と PostgreSQL 17.6 を使った計 6 回の更新とロールバックの検証はすべて成功しました。1.3.1 では `schema_upgrade_required` がリビジョン 028 を示しました。031 への移行後、6 回とも `no_blockers_found` が返り、バックアップ内の検査対象の記事と問い合わせはすべて復元できました。
+**バージョン 1.9.0 の検証結果。** Windows 上で SQLite 3.49.1 と PostgreSQL 17.6 を使った計 6 回の更新とロールバックの検証はすべて成功しました。1.3.1 では `schema_upgrade_required` がリビジョン 028 を示しました。031 への移行後、6 回とも `no_blockers_found` が返り、バックアップ内の検査対象の記事と問い合わせはすべて復元できました。
 
 ## 新規インストールと再起動
 
 リリースの下書き作成前に[負荷とアップグレードの検査](../../.github/workflows/scale.yml)と[インストール検査](../../.github/workflows/installation-rehearsal.yml)を実行します。後者では Linux と Windows の空のディレクトリへのインストール、プロセス再起動、アップグレード、復元、Studio を確認します。ローカル実行には Chromium を含むワークフローの依存関係が必要です。ホスト型 Windows ランナーでは `--tcp-fixture` で Redis エミュレーターを有効にします。
 
-ローカルでは Windows で Studio を含むインストールを確認し、Python 導入済みの Linux コンテナでは API のみを確認しました。どちらの OS も再起動していません。
+**バージョン 1.9.0 の検証結果。** ローカルでは Windows で Studio を含むインストールを確認し、Python 導入済みの Linux コンテナでは API のみを確認しました。どちらの OS も再起動していません。
 
 ```sh
 pnpm exec playwright install chromium
@@ -144,10 +148,10 @@ OS を手動で再起動し、変数を再設定してサービスの起動を�
 python tests/compatibility/installation_probe.py rebooted --origin https://cms.test --version 1.3.1 --receipt ../machine.json --disposable-site
 ```
 
-バックアップを作成して検証し、サイトを 1.9.0 に更新して新旧データを確認します。
+バックアップを作成して検証し、サイトを 1.9.1 に更新して新旧データを確認します。
 
 ```sh
-python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 1.9.0 --receipt ../machine.json --disposable-site
+python tests/compatibility/installation_probe.py upgraded --origin https://cms.test --version 1.9.1 --receipt ../machine.json --disposable-site
 ```
 
 検査記録を保持したまま 1.3.1 のコードとバックアップしたデータを復元します。
