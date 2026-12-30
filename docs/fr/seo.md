@@ -79,6 +79,8 @@ Seul le superadministrateur peut confirmer un contrôle manuel, consigner une ex
 
 Téléchargez le rapport HTML client. Il contient date, version, états et quantités sans liens internes, données de demandes, journaux ni références. Relisez-le avant transmission. Lancement, publication et changement de domaine se font séparément.
 
+Par défaut, `POST /api/launch/decisions` enregistre la décision et renvoie le code `204` sans corps de réponse. Ajoutez `?include_report=true` pour recevoir immédiatement le rapport à jour avec le code `200`. Si le serveur renvoie `409`, rouvrez le rapport et vérifiez l’état actuel du point concerné avant de vous prononcer.
+
 ## Quand répéter les contrôles de mise en ligne
 
 Après un changement de destinataire, envoyez un essai pour chaque version concernée du formulaire et confirmez sa réception. Un canal déconnecté bloque la validation. Après une modification de l’adresse d’une page WordPress ou du thème, testez les redirections dans le navigateur. Si les rôles ou les affectations changent, vérifiez les accès du point de vue du client. Si la confirmation dans `/launch` renvoie `409`, actualisez le rapport et revoyez les points concernés.

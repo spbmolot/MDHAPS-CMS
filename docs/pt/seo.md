@@ -79,6 +79,8 @@ Somente um superadministrador pode confirmar uma verificação manual, registrar
 
 Baixe o relatório HTML para o cliente. Ele contém data, versão, estados e quantidades sem links internos, dados das solicitações, registros ou referências. Confira o arquivo antes de enviá-lo. Lançamento, publicação e troca de domínio são ações distintas.
 
+Por padrão, `POST /api/launch/decisions` salva a decisão e retorna `204` sem corpo de resposta. Adicione `?include_report=true` para receber o relatório atualizado imediatamente com o código `200`. Se o servidor retornar `409`, reabra o relatório e confira o estado atual do item antes de decidir.
+
 ## Quando repetir as verificações de lançamento
 
 Ao mudar o destinatário, faça um envio de teste em cada versão afetada do formulário e confirme o recebimento. Um canal desconectado bloqueia a verificação. Se o endereço de uma página do WordPress ou o tema mudar, teste os redirecionamentos novamente no navegador. Se as funções ou atribuições mudarem, confira o acesso como cliente. Se a confirmação em `/launch` retornar `409`, atualize o relatório e revise os itens afetados.

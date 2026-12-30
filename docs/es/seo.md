@@ -79,6 +79,8 @@ Solo un superadministrador puede confirmar controles manuales, registrar excepci
 
 Descargue el informe HTML para el cliente. Incluye fecha, versión, estados y cantidades sin enlaces internos, datos de solicitudes, registros ni referencias. Revíselo antes de compartirlo. El lanzamiento, la publicación y el cambio de dominio son acciones independientes.
 
+Por defecto, `POST /api/launch/decisions` guarda la decisión y devuelve `204` sin cuerpo de respuesta. Añada `?include_report=true` para recibir de inmediato el informe actualizado con el código `200`. Si el servidor devuelve `409`, vuelva a abrir el informe y compruebe el estado actual del elemento antes de decidir.
+
 ## Cuándo repetir las comprobaciones de lanzamiento
 
 Tras cambiar el destinatario, envía una prueba desde cada versión afectada del formulario y confirma su recepción. Un canal desconectado bloquea la comprobación. Si cambia la dirección de una página de WordPress o el tema, prueba de nuevo las redirecciones en el navegador. Si cambian los roles o las asignaciones, revisa el acceso como cliente. Si al confirmar en `/launch` recibes `409`, actualiza el informe y revisa los puntos afectados.

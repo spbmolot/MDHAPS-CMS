@@ -79,6 +79,8 @@ Nur ein Superadministrator kann manuelle Prüfungen bestätigen, vom Inhaber gen
 
 Laden Sie den HTML-Kundenbericht herunter. Er enthält Zeit, Version, Status und Zahlen ohne interne Links, Anfragedaten, Protokolle oder Belegnummern. Prüfen Sie ihn vor der Weitergabe. Start, Veröffentlichung und Domainwechsel erfolgen separat.
 
+Standardmäßig speichert `POST /api/launch/decisions` die Entscheidung und gibt `204` ohne Antwortinhalt zurück. Mit `?include_report=true` erhalten Sie den aktualisierten Bericht sofort mit Status `200`. Bei `409` öffnen Sie den Bericht erneut und prüfen den aktuellen Stand des Eintrags, bevor Sie entscheiden.
+
 ## Startprüfung wiederholen
 
 Senden Sie nach einem Empfängerwechsel jede betroffene Formularversion probeweise ab und lassen Sie sich den Empfang bestätigen. Ein nicht eingerichteter Kanal blockiert die Prüfung. Prüfen Sie nach einer Änderung der WordPress-Seitenadresse oder des Themes die Weiterleitungen im Browser erneut. Kontrollieren Sie nach Änderungen an Rollen oder Zuweisungen den Zugriff aus Kundensicht. Meldet `/launch` beim Bestätigen `409`, aktualisieren Sie den Bericht und prüfen Sie die betroffenen Punkte.

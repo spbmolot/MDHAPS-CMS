@@ -130,7 +130,7 @@ OpenAPI に定義された操作の一覧です。アスタリスクは必須の
 | `PUT` | `/api/i18n/locales/{code}` | `—` |
 | `GET` | `/api/i18n/stats/translations` | `—` |
 | `GET` | `/api/launch` | `—` |
-| `POST` | `/api/launch/decisions` | `—` |
+| `POST` | `/api/launch/decisions` | `include_report` |
 | `GET` | `/api/leads` | `form_id, status, limit, offset` |
 | `DELETE` | `/api/leads/{lead_id}` | `version*` |
 | `GET` | `/api/leads/{lead_id}` | `—` |

@@ -130,7 +130,7 @@ In development, open `/docs` to inspect request bodies, responses and errors. Se
 | `PUT` | `/api/i18n/locales/{code}` | `—` |
 | `GET` | `/api/i18n/stats/translations` | `—` |
 | `GET` | `/api/launch` | `—` |
-| `POST` | `/api/launch/decisions` | `—` |
+| `POST` | `/api/launch/decisions` | `include_report` |
 | `GET` | `/api/leads` | `form_id, status, limit, offset` |
 | `DELETE` | `/api/leads/{lead_id}` | `version*` |
 | `GET` | `/api/leads/{lead_id}` | `—` |

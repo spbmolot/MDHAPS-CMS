@@ -79,6 +79,8 @@ Only a super administrator can attest a manual check, record an owner-approved e
 
 Download the client HTML report. It includes time, version, statuses and counts without internal links, lead details, logs or ticket IDs. Review the file before sharing it. Launch, publishing and domain changes are separate actions.
 
+By default, `POST /api/launch/decisions` saves the decision and returns `204` with no response body. Add `?include_report=true` to get the updated report immediately with status `200`. If the server returns `409`, reopen the report and review the current state of the item before deciding.
+
 ## When to repeat launch checks
 
 After a recipient changes, send a fresh test submission for each affected form version and confirm receipt. A disconnected channel blocks the check. After a WordPress page address or theme changes, test redirects again in a browser. When roles or assignments change, check access as the client. If confirming in `/launch` returns `409`, refresh the report and review the affected items.
