@@ -14,6 +14,7 @@ import platform
 import re
 import secrets
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -76,7 +77,22 @@ def release(site):
 
 
 def run(*args, cwd, env):
-    subprocess.run(args, cwd=cwd, env=env, check=True, timeout=1200)
+    # pnpm launches Turbo and Next.js. Leaving either alive on timeout races
+    # TemporaryDirectory cleanup and can hide the original build error.
+    with subprocess.Popen(args, cwd=cwd, env=env, start_new_session=os.name != "nt") as process:
+        try:
+            code = process.wait(timeout=1200)
+        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+            if os.name == "nt":
+                stop(process)
+            else:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            raise
+        if code:
+            raise subprocess.CalledProcessError(code, args)
 
 
 def ports():

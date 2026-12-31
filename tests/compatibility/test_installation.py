@@ -2,6 +2,8 @@
 
 import json
 import os
+import signal
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -10,7 +12,7 @@ from unittest.mock import patch
 import httpx
 
 import reboot_report
-from installation import local_env, ports
+from installation import local_env, ports, run
 from installation_probe import (
     check_step,
     confirm_rollback,
@@ -29,6 +31,32 @@ from installation_probe import (
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[2] / "deploy/installers"), *sys.path]):
     import verify_theme
+
+
+class BuildProcessTests(unittest.TestCase):
+    def test_failed_build_keeps_its_status(self):
+        with self.assertRaises(subprocess.CalledProcessError) as error:
+            run(sys.executable, "-c", "raise SystemExit(7)", cwd=Path.cwd(), env=local_env())
+        self.assertEqual(error.exception.returncode, 7)
+
+    def test_timeout_stops_the_build_tree_and_preserves_the_error(self):
+        with patch("installation.subprocess.Popen") as launch, patch("installation.stop") as stop, patch(
+            "installation.os.killpg", create=True
+        ) as kill_group:
+            process = launch.return_value.__enter__.return_value
+            timeout = subprocess.TimeoutExpired(["pnpm"], 1200)
+            process.wait.side_effect = timeout
+            with self.assertRaises(subprocess.TimeoutExpired) as error:
+                run("pnpm", cwd=Path.cwd(), env=local_env())
+            self.assertIs(error.exception, timeout)
+            self.assertEqual(launch.call_args.kwargs["start_new_session"], os.name != "nt")
+            process.wait.assert_called_once_with(timeout=1200)
+            if os.name == "nt":
+                stop.assert_called_once_with(process)
+                kill_group.assert_not_called()
+            else:
+                kill_group.assert_called_once_with(process.pid, signal.SIGKILL)
+                stop.assert_not_called()
 
 
 class InstallationTests(unittest.TestCase):
