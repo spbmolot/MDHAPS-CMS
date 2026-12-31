@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Globe2, RefreshCw, Search, SearchX, X } from 'lucide-react';
 import { useAccess } from '@/lib/access';
 import { useI18n } from '@/lib/i18n';
@@ -58,6 +58,7 @@ function CenterPage({ contentId }: { contentId: string }) {
   const [term, setTerm] = useState(filters.q);
   const [selected, setSelected] = useState<Selected | null | undefined>();
   const results = useRef<HTMLHeadingElement>(null);
+  const pendingJump = useRef<string | null>(null);
   const query = parameters(filters, contentId).toString();
   const { data, previous, busy, failed, refresh } = useCenter(query || 'page=1');
   const options = data || previous;
@@ -108,10 +109,24 @@ function CenterPage({ contentId }: { contentId: string }) {
   }
 
   function goToPage(page: number) {
-    filter({ page: term === filters.q ? page : 1 });
+    const target = term === filters.q ? page : 1;
+    pendingJump.current = parameters({ ...filters, q: term, page: target }, contentId).toString();
+    filter({ page: target });
+  }
+
+  // The loading placeholder is too short to keep the results heading at the top.
+  // Only scroll once the requested page has rendered, never on a filter edit or refresh.
+  useLayoutEffect(() => {
+    if (pendingJump.current === null) return;
+    if (pendingJump.current !== query || term !== filters.q || failed) {
+      pendingJump.current = null;
+      return;
+    }
+    if (!data) return;
+    pendingJump.current = null;
     results.current?.focus({ preventScroll: true });
     results.current?.scrollIntoView({ block: 'start' });
-  }
+  }, [data, failed, filters, query, term]);
 
   const summary = states.filter(
     (s) =>

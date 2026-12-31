@@ -100,6 +100,7 @@ test('ten language matrix restores filters at login and jumps between distant pa
   await expect(page.getByTestId('translation-cell-catalog-1-0-zh')).toBeVisible();
   await jump.fill('196');
   await jump.press('Enter');
+  await expect(page.getByTestId('translation-cell-catalog-196-0-ar')).toBeInViewport();
   await page.getByTestId('translation-cell-catalog-196-0-ar').click();
   await expect(page.getByTestId('translation-details')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
