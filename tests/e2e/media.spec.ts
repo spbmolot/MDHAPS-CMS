@@ -121,7 +121,16 @@ test('a focal point stays on the WebP cover when the post is cropped', async ({
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await expect(async () => {
       await page.goto(`${SITE_URL}/blog/${slug}`);
-      await expect(img).toHaveCSS('object-position', '50% 50%', { timeout: 1000 });
+      // Firefox can report a pending navigation during a background cache check.
+      await expect
+        .poll(
+          () =>
+            img.evaluateAll((images) =>
+              images.map((image) => getComputedStyle(image).objectPosition)
+            ),
+          { timeout: 1000 }
+        )
+        .toEqual(['50% 50%']);
     }).toPass({ timeout: 20000 });
   } finally {
     await request.delete(post + '/' + slug, { headers });

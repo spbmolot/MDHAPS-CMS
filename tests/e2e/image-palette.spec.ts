@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { ADMIN_URL, API_URL } from './env';
-import { apiHeaders, browserResponseHeaders, login } from './helpers';
+import { apiHeaders, browserResponseHeaders, grantClipboardPermissions, login } from './helpers';
 
 test('image palette retries, copies both exact HEX codes and can be disabled', async ({
   page,
@@ -10,7 +10,7 @@ test('image palette retries, copies both exact HEX codes and can be disabled', a
 }) => {
   const filename = 'palette-' + Date.now() + '.png';
   const headers = await apiHeaders(request);
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ADMIN_URL });
+  await grantClipboardPermissions(context);
   await login(page);
   await page.goto(ADMIN_URL + '/plugins');
   await page.getByRole('button', { name: 'Sync with server' }).click();

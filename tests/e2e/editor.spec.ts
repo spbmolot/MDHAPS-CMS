@@ -150,12 +150,18 @@ test('page SEO respects legacy defaults, explicit overrides and published transl
   // The first request may still see the cached page during ISR revalidation.
   await expect(async () => {
     await page.goto(`${SITE_URL}/${slug}`);
-    await expect(page).toHaveTitle('Editor title', { timeout: 1000 });
+    // Firefox can report a pending navigation during a background cache check.
+    await expect
+      .poll(() => page.evaluate(() => document.title), { timeout: 1000 })
+      .toBe('Editor title');
   }).toPass({ timeout: 20_000 });
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-    'content',
-    'Editor description'
-  );
+  await expect
+    .poll(() =>
+      page
+        .locator('meta[name="description"]')
+        .evaluateAll((tags) => tags.map((tag) => tag.getAttribute('content')))
+    )
+    .toEqual(['Editor description']);
   await page.goto(`${SITE_URL}/ru/${slug}`);
   await expect(page).toHaveTitle('Перевод страницы');
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(

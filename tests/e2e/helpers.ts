@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 
 import { ADMIN_EMAIL, ADMIN_PASSWORD, ADMIN_URL, API_URL } from './env';
 
@@ -7,6 +7,17 @@ export const browserResponseHeaders = {
   'Access-Control-Allow-Origin': new URL(ADMIN_URL).origin,
   'Access-Control-Allow-Credentials': 'true',
 };
+
+export async function grantClipboardPermissions(context: BrowserContext) {
+  const engine = context.browser()?.browserType().name();
+  // Firefox allows same-origin reads after a copy but rejects explicit grants.
+  // WebKit accepts only the read permission. All three use the real clipboard.
+  if (engine === 'chromium') {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ADMIN_URL });
+  } else if (engine === 'webkit') {
+    await context.grantPermissions(['clipboard-read'], { origin: ADMIN_URL });
+  }
+}
 
 export async function apiHeaders(
   request: APIRequestContext,

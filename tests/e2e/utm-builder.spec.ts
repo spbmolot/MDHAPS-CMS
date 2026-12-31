@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { ADMIN_URL, API_URL } from './env';
-import { apiHeaders, login } from './helpers';
+import { apiHeaders, grantClipboardPermissions, login } from './helpers';
 
 test('UTM builder copies a link, recovers from errors and disappears when disabled', async ({
   page,
@@ -13,7 +13,7 @@ test('UTM builder copies a link, recovers from errors and disappears when disabl
   const toggle = async (action: 'enable' | 'disable') => {
     expect((await request.post(plugin + '/' + action, { headers })).ok()).toBeTruthy();
   };
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ADMIN_URL });
+  await grantClipboardPermissions(context);
   await login(page);
   await page.goto(ADMIN_URL + '/plugins');
   await page.getByRole('button', { name: 'Sync with server' }).click();

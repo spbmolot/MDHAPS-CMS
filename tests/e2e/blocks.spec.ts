@@ -216,9 +216,11 @@ test('build a page, preview its draft, publish, translate, search and restore it
       .toMatchObject({ jobs: { theme: { pending: 0 } } });
     await expect(async () => {
       await page.goto(url);
-      await expect(page.getByRole('heading', { name: 'An open studio' })).toBeVisible({
-        timeout: 1500,
-      });
+      // Firefox may report a background cache revalidation as a second document
+      // navigation. Check the rendered heading without waiting for that navigation.
+      const heading = page.getByRole('heading', { name: 'An open studio', exact: true });
+      await expect.poll(() => heading.isVisible(), { timeout: 1500 }).toBe(true);
+      expect(await page.getByRole('heading', { name: 'Welcome to the studio' }).count()).toBe(0);
     }).toPass({ timeout: 20_000 });
     expect(await order()).toEqual(['hero', 'text', 'features', 'gallery', 'cta']);
   } finally {

@@ -75,8 +75,11 @@ test('a Python plugin enriches an article, a moderator approves a visitor commen
     await section.getByRole('button', { name: 'Send for review' }).click();
     await expect(section.getByRole('status')).toContainText('awaiting review');
     await page.reload();
-    await expect(section).toBeVisible();
-    await expect(section.getByText(message)).toHaveCount(0);
+    // Firefox may flag a cache revalidation as a pending navigation after reload.
+    // Read the live discussion before and after moderation.
+    const comment = section.getByText(message);
+    await expect.poll(() => section.isVisible()).toBe(true);
+    await expect.poll(() => comment.count()).toBe(0);
     await login(page);
     await page.goto(ADMIN_URL + '/comments');
     const card = page.getByRole('article').filter({ hasText: message });
@@ -85,8 +88,8 @@ test('a Python plugin enriches an article, a moderator approves a visitor commen
     await card.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(card).toHaveCount(0);
     await page.goto(url);
-    await expect(section.getByText(message)).toBeVisible();
-    await expect(section.locator('b')).toHaveCount(0);
+    await expect.poll(() => comment.isVisible()).toBe(true);
+    await expect.poll(() => section.locator('b').count()).toBe(0);
     await expect
       .poll(() => events.map((item) => item.event))
       .toEqual(['comment.created', 'comment.approved']);
