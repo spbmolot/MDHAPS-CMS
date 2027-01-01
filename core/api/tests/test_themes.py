@@ -2,10 +2,13 @@
 
 import asyncio
 import json
+import os
+from pathlib import Path
 
 import pytest
 
 from app.config import get_settings
+from app.services import themes
 from app.services.themes import themes_dir
 
 
@@ -20,12 +23,11 @@ def clean_theme_settings():
         path.unlink()
 
 
-
 def test_public_theme_files_are_read_outside_the_event_loop(api, monkeypatch):
-    from app.api import themes
+    from app.api import themes as api_themes
 
     client, _ = api
-    original = themes.load_theme_settings
+    original = api_themes.load_theme_settings
     reads = []
 
     def check_io(settings):
@@ -34,7 +36,7 @@ def test_public_theme_files_are_read_outside_the_event_loop(api, monkeypatch):
         reads.append(True)
         return original(settings)
 
-    monkeypatch.setattr(themes, "load_theme_settings", check_io)
+    monkeypatch.setattr(api_themes, "load_theme_settings", check_io)
     assert client.get("/api/settings/theme").status_code == 200
     assert reads
 
@@ -49,6 +51,132 @@ def test_public_theme_settings_no_auth(api):
     assert data["footerText"] == "© 2025 MDHAPS CMS"
     assert data["socialLinks"] == []
     assert data["menus"] == {}
+
+
+def _manifest(directory, name):
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "theme.json"
+    fields = {
+        "footerText": {"default": name},
+        "socialLinks": {"default": [{"label": "Home", "url": "/"}]},
+    }
+    path.write_text(json.dumps({"settings": fields}), encoding="utf-8")
+    return path
+
+
+def test_public_settings_read_only_the_active_manifest_once(api, tmp_path, monkeypatch):
+    client, _ = api
+    monkeypatch.setenv("THEMES_DIR", str(tmp_path))
+    default = _manifest(tmp_path / "default", "Default")
+    studio = _manifest(tmp_path / "studio", "Studio")
+    reads = []
+    original = themes._read_defaults
+
+    def record(stream):
+        reads.append(Path(stream.name))
+        return original(stream)
+
+    monkeypatch.setattr(themes, "_read_defaults", record)
+    url = "/api/settings/theme"
+    first = client.get(url)
+    assert first.headers["cache-control"] == "no-cache"
+    assert first.json()["footerText"] == "Default"
+    assert client.get(url).json() == first.json()
+    settings = get_settings()
+    themes.save_theme_settings(settings, {"active": "default", "overrides": {"siteName": "New"}})
+    assert client.get(url).json()["siteName"] == "New"
+    assert reads == [default]
+    themes.save_theme_settings(settings, {"active": "studio"})
+    assert client.get(url).json()["footerText"] == "Studio"
+    assert reads == [default, studio]
+    # A mutable response cannot change the values observed by another reader.
+    themes.public_theme_defaults(settings, "studio")["socialLinks"].clear()
+    assert client.get(url).json()["socialLinks"] == [{"label": "Home", "url": "/"}]
+
+
+def test_public_defaults_follow_replacement_and_disappearance(tmp_path, monkeypatch):
+    monkeypatch.setenv("THEMES_DIR", str(tmp_path))
+    path = _manifest(tmp_path / "default", "First")
+
+    def footer():
+        return themes.public_theme_defaults(get_settings(), "default").get("footerText")
+
+    assert footer() == "First"
+    old = path.stat()
+    replacement = _manifest(tmp_path / "incoming", "Other")
+    os.utime(replacement, ns=(old.st_atime_ns, old.st_mtime_ns))
+    replacement.replace(path)
+    assert footer() == "Other"
+    _manifest(path.parent, "Edited in place")
+    assert footer() == "Edited in place"
+
+    original = Path.open
+
+    def deny_manifest(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError
+        return original(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", deny_manifest)
+        assert footer() is None
+    assert footer() == "Edited in place"
+    for invalid in (
+        b"\xff",
+        b"{",
+        b"[]",
+        b'{"settings":[1]}',
+        b'{"settings":{"socialLinks":{"default":[{}]}}}',
+    ):
+        path.write_bytes(invalid)
+        assert footer() is None
+    _manifest(path.parent, "Restored")
+    assert footer() == "Restored"
+    path.unlink()
+    assert footer() is None
+    path.mkdir()
+    assert footer() is None
+
+
+def test_public_defaults_do_not_cache_a_concurrent_edit(tmp_path, monkeypatch):
+    monkeypatch.setenv("THEMES_DIR", str(tmp_path))
+    path = _manifest(tmp_path / "default", "First")
+    original = themes._read_defaults
+
+    def edit_while_reading(stream):
+        before = original(stream)
+        _manifest(path.parent, "Updated")
+        return before
+
+    with monkeypatch.context() as patch:
+        patch.setattr(themes, "_read_defaults", edit_while_reading)
+        assert themes.public_theme_defaults(get_settings(), "default") == {}
+    assert themes.public_theme_defaults(get_settings(), "default")["footerText"] == "Updated"
+
+
+def test_public_defaults_require_exact_installed_name(tmp_path, monkeypatch):
+    root = tmp_path / "installed"
+    monkeypatch.setenv("THEMES_DIR", str(root))
+    _manifest(root / "default", "Installed")
+    _manifest(tmp_path / "outside", "Unrelated")
+    for name in ("DEFAULT", "../outside", r"..\outside", str(tmp_path / "outside"), "default/.", ""):
+        assert themes.public_theme_defaults(get_settings(), name) == {}
+    monkeypatch.setenv("THEMES_DIR", str(tmp_path / "missing"))
+    assert themes.public_theme_defaults(get_settings(), "default") == {}
+
+
+def test_public_defaults_reject_linked_paths(tmp_path, monkeypatch):
+    root = tmp_path / "installed"
+    monkeypatch.setenv("THEMES_DIR", str(root))
+    (root / "default").mkdir(parents=True)
+    other = _manifest(tmp_path / "outside", "Unrelated")
+    try:
+        (root / "default" / "theme.json").symlink_to(other)
+        (root / "studio").symlink_to(other.parent, target_is_directory=True)
+    except OSError:
+        pytest.skip("Creating symbolic links is not permitted here")
+    for name in ("default", "studio"):
+        assert themes.public_theme_defaults(get_settings(), name) == {}
 
 
 def test_list_themes_requires_admin(api):

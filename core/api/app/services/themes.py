@@ -2,12 +2,15 @@
 import json
 import os
 import re
+import stat
 import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from pathlib import Path
-from typing import Any
+from threading import Lock
+from typing import Any, BinaryIO
 from urllib.parse import urljoin
 
 import httpx
@@ -20,6 +23,7 @@ from app.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.db.core_models import Content
 from app.db.models.translation import ContentTranslation
+from app.schemas.site_profile import ThemeSettingsUpdate
 from app.services.content_types import CONTAINER_BLOCKS, MAX_CONTAINER_DEPTH
 from app.services.extension_contract import check_manifest
 
@@ -94,15 +98,13 @@ def save_theme_settings(settings: Settings, data: dict[str, Any]) -> None:
 # ---------------------------------------------------------------------------
 
 
-def themes_dir(settings: Settings) -> Path:
-    """Directory with theme folders; env THEMES_DIR or <repo>/themes.
+_BUILTIN_THEMES = Path(__file__).resolve().parents[4] / "themes"
 
-    core/api/app/services/themes.py -> repo root is parents[4].
-    """
+
+def themes_dir(settings: Settings) -> Path:
+    """Directory with theme folders; env THEMES_DIR or <repo>/themes."""
     env_dir = os.environ.get("THEMES_DIR")
-    if env_dir:
-        return Path(env_dir)
-    return Path(__file__).resolve().parents[4] / "themes"
+    return Path(env_dir) if env_dir else _BUILTIN_THEMES
 
 
 def scan_themes(settings: Settings) -> dict[str, dict[str, Any]]:
@@ -127,6 +129,82 @@ def scan_themes(settings: Settings) -> dict[str, dict[str, Any]]:
         manifest["_dir"] = child.name
         found[child.name] = manifest
     return found
+
+
+# One active theme per installation. Cache only the validated presentation
+# defaults, never the administrator's overrides or a publication/preview decision.
+_defaults_lock = Lock()
+_defaults_cache: dict[tuple[object, ...], dict[str, Any]] = {}
+
+
+def _read_defaults(stream: BinaryIO) -> dict[str, Any]:
+    manifest = json.loads(stream.read().decode("utf-8"))
+    fields = manifest.get("settings") if isinstance(manifest, dict) else None
+    if not isinstance(fields, dict):
+        return {}
+    defaults = {
+        key: spec["default"]
+        for key, spec in fields.items()
+        if key in ("siteName", "footerText", "socialLinks")
+        and isinstance(spec, dict)
+        and "default" in spec
+    }
+    return ThemeSettingsUpdate.model_validate(defaults).model_dump(exclude_unset=True)
+
+
+def _version(info: os.stat_result) -> tuple[int, ...]:
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
+
+
+def _redirected(info: os.stat_result) -> bool:
+    # Windows directory junctions are reparse points but need not be symlinks.
+    return stat.S_ISLNK(info.st_mode) or (
+        sys.platform == "win32" and bool(info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    )
+
+
+def public_theme_defaults(settings: Settings, active: str) -> dict[str, Any]:
+    """Only read an installed theme, using its exact directory name even on Windows."""
+    try:
+        with os.scandir(themes_dir(settings)) as entries:
+            child = next((item for item in entries if item.name == active), None)
+            if child is None or not child.is_dir(follow_symlinks=False):
+                return {}
+            if _redirected(child.stat(follow_symlinks=False)):
+                return {}
+            path = Path(child.path).absolute() / "theme.json"
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or _redirected(info):
+            return {}
+        # Reopen even on a hit. A missing file or revoked permission must never
+        # serve old defaults. File identity distinguishes atomic replacements
+        # that preserve the size and modification time.
+        with path.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            # Filesystems without stable IDs can still serve a fresh read.
+            identifiable = bool(info.st_ino and opened.st_ino)
+            if not stat.S_ISREG(opened.st_mode) or (identifiable and opened.st_ino != info.st_ino):
+                return {}
+            key = (str(path), _version(info), _version(opened))
+            with _defaults_lock:
+                cached = _defaults_cache.get(key)
+            if cached is not None and identifiable:
+                return deepcopy(cached)
+            values = _read_defaults(stream)
+            if _version(os.fstat(stream.fileno())) != _version(opened):
+                return {}
+            if _version(path.lstat()) != _version(info):
+                return {}
+        if identifiable:
+            with _defaults_lock:
+                _defaults_cache.clear()
+                _defaults_cache[key] = deepcopy(values)
+        return values
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError) as exc:
+        logger.warning("Unable to load public theme defaults", error=type(exc).__name__)
+        return {}
 
 
 def get_active_manifest(settings: Settings) -> tuple[str, dict[str, Any] | None]:

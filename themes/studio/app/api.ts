@@ -80,7 +80,9 @@ export const entry = cache(async function entry<K extends ContentTypeName>(
   return row;
 });
 
-export async function settings() {
+// Metadata and the layout share one snapshot for this render only. The next
+// request must still see an updated menu, theme switch or a missing manifest.
+export const settings = cache(async function settings() {
   type Menu = { label: string; url: string };
   const site = await read<{
     globalStyles?: unknown;
@@ -90,7 +92,7 @@ export async function settings() {
   }>('/settings/theme');
   if (!site) notFound();
   return site;
-}
+});
 
 /** All grids on a page share the same public lookup, including in page preview. */
 export function serviceCards(slugs: string[], locale: Locale) {

@@ -27,6 +27,7 @@ from app.services.themes import (
     get_active_manifest,
     load_theme_settings,
     preview_routes,
+    public_theme_defaults,
     scan_themes,
     verify_runtime,
 )
@@ -113,22 +114,9 @@ def public_styles(stored: dict[str, Any]) -> GlobalStyles:
 # ---------------------------------------------------------------------------
 
 
-def manifest_defaults(manifest: dict[str, Any] | None) -> dict[str, Any]:
-    """Extract the default settings declared in theme.json, if any."""
-    if not manifest:
-        return {}
-    defaults: dict[str, Any] = {}
-    settings_section = manifest.get("settings") or {}
-    for key, spec in settings_section.items():
-        if isinstance(spec, dict) and "default" in spec:
-            defaults[key] = spec["default"]
-    return defaults
-
-
 def resolve_settings(settings: Settings, stored: dict[str, Any]) -> ThemeSettingsResponse:
     active = stored["active"]
-    manifest = scan_themes(settings).get(active)
-    defaults = manifest_defaults(manifest)
+    defaults = public_theme_defaults(settings, active)
     overrides = stored["overrides"]
 
     def pick(key: str, fallback: Any) -> Any:
@@ -204,7 +192,7 @@ async def set_active_theme(
     return await list_themes(settings=settings, current_user=current_user)
 
 
-# Reading overrides and scanning theme manifests are synchronous file operations.
+# Reading overrides and the active manifest are synchronous file operations.
 # Run them in FastAPI's thread pool, outside the event loop serving public pages.
 @router.get("/settings/theme", response_model=ThemeSettingsResponse)
 def get_theme_settings(
