@@ -78,6 +78,9 @@ docker compose exec -T redis redis-cli ping
 - For a stale page, confirm publication and language status first. Compare `THEME_REVALIDATE_URL`, shared `REVALIDATE_SECRET` and the active theme. For Studio without revalidation verify `THEME_RUNTIME_URL`. Review pending jobs in the administration panel before retrying failed operations.
 - If an upload returns `404`, compare `UPLOADS_DIR` with the proxy mapping for `/uploads/`. For a legacy layout inspect `python scripts/migrate_uploads.py --dry-run` in the API environment. Review the plan and make a backup before moving any files.
 - If a plugin hook blocks saving, check plugin-host logs, the matching `PLUGIN_HOST_SECRET` and the approved version in `plugins/approved.json`. Restart the service after changing plugin code and synchronize the registry in the admin panel.
+- To check `SameSite=Strict` on Windows, install the browser matched to the pinned Playwright version with `pnpm exec playwright install webkit`. Then run `node tests/compatibility/browser_cookie_check.mjs webkit` from the project root. A local server checks which cookies arrive after cross-site navigation.
+- If a Default preview returns `HTTP 500` behind a proxy, check that HTTPS terminates at the proxy and the next hop uses the theme server’s protocol. Rebuild and restart the theme. Redact `preview_token` from logs.
+- A draft’s public URL must not cache a `404` response. After unpublishing, previously public text may remain visible until cache invalidation finishes. Check the theme queue in `/api/health/operations`, then open the URL while signed out.
 
 ## Inspect services and schema
 

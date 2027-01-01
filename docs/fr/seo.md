@@ -31,6 +31,8 @@ Sur le jeu synthétique de 100 000 fiches en dix langues, une analyse complète 
 
 Utilisez une copie distincte sans fichiers `.env`. Prévoyez Python 3.12, Node.js 24, pnpm, Docker pour Redis et PostgreSQL avec `initdb`, `pg_ctl` et `createdb` dans le chemin de recherche. Libérez les ports 65389–65394. Lancez les commandes à la racine sans privilèges élevés. Choisissez un nouveau nom de dossier de sortie.
 
+Si ces ports sont occupés, définissez `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` avant la compilation et conservez ces variables dans le même environnement jusqu’à la fin du test. Pour cet exemple, les ports 41420–41426 doivent être libres. L’API utilise le premier port après le port de base et le site utilise le suivant.
+
 Le banc d’essai démarre des instances dédiées de Meilisearch 1.13.3 et ClickHouse 24.8 dans Docker. Pour exécuter Meilisearch en local, ajoutez à `scale_run.py` l’option `--meili-binary` suivie du chemin absolu d’un exécutable de confiance en version 1.13.3.
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 Pour valider la version, utilisez `--require-mixed`. Il faut tester les deux thèmes, la recherche et les statistiques, mesurer deux fois la durée du contrôle avant lancement et obtenir `no_blockers_found` dans `preflight-2.0.0.json`. Le banc de test enregistre le schéma de `examples/page-builder/content-types.json` avant de créer la page Studio.
+
+Comparez le nombre de chargements de page réussis, de requêtes vers `/api/analytics/collect`, de réponses `204` et de lignes dans ClickHouse. Le rapport distingue les échecs de transmission (`view delivery`) des écarts en base de données (`analytics reconciliation`). Examinez les deux cas.
+
+Lors de chaque série mixte complète, chaque membre de la rédaction doit effectuer au moins 200 enregistrements. Chaque lecteur envoie une requête sur quatre à Studio. Chaque vue simulée a son propre identifiant. La comparaison avec ClickHouse révèle les omissions et les doublons même si les totaux concordent. Le test ouvre ensuite un article publié dans chacune des dix langues. Pour une nouvelle vérification, conservez `preflight-2.0.0.json` et `public-read.json` dans le même répertoire que `full.json`.
 
 Le jeu de données comprend 100 000 articles, 820 000 traductions en dix langues et une page Studio supplémentaire avec des blocs. Les essais font intervenir 32 rédacteurs, puis 64. Chaque groupe effectue trois essais de 30 minutes avec respectivement 1, 10 et 50 lecteurs simultanés. Recherche, statistiques, envoi de formulaires et audit SEO en arrière-plan fonctionnent en parallèle. Utilisez `--profile quick` pour le diagnostic.
 

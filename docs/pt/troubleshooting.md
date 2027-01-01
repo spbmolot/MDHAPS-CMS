@@ -78,6 +78,9 @@ docker compose exec -T redis redis-cli ping
 - Para uma página desatualizada, confirme primeiro o status de publicação e o idioma. Compare `THEME_REVALIDATE_URL`, o segredo compartilhado `REVALIDATE_SECRET` e o tema ativo. No Studio sem revalidação, confira `THEME_RUNTIME_URL`. Examine as tarefas pendentes no painel antes de repetir operações com falha.
 - Se um upload retornar `404`, compare `UPLOADS_DIR` com o mapeamento do proxy para `/uploads/`. Em estruturas antigas, confira `python scripts/migrate_uploads.py --dry-run` no ambiente da API. Revise o plano e faça backup antes de mover arquivos.
 - Se um hook de plugin impedir a gravação, confira os logs do plugin-host, a correspondência de `PLUGIN_HOST_SECRET` e a versão aprovada em `plugins/approved.json`. Reinicie o serviço após mudar o código do plugin e sincronize o cadastro no painel.
+- Para verificar `SameSite=Strict` no Windows, use `pnpm exec playwright install webkit` para instalar o navegador correspondente à versão fixada do Playwright. Em seguida, execute `node tests/compatibility/browser_cookie_check.mjs webkit` na raiz do projeto. Um servidor local verifica quais cookies chegam ao navegar a partir de outro site.
+- Se a prévia do Default retornar `HTTP 500` por meio de um proxy, verifique se a conexão HTTPS termina no proxy e se a conexão seguinte usa o protocolo do servidor do tema. Recompile e reinicie o tema. Oculte `preview_token` nos registros.
+- A resposta `404` do endereço público de um rascunho não deve ficar em cache. Ao retirar uma publicação, o texto anterior pode continuar visível até a invalidação do cache. Confira a fila do tema em `/api/health/operations` e abra o endereço sem fazer login.
 
 ## Examine serviços e esquema
 

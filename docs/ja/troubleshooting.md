@@ -78,6 +78,9 @@ docker compose exec -T redis redis-cli ping
 - ページが古い場合は公開と言語の状態から確認します。`THEME_REVALIDATE_URL`、共有 `REVALIDATE_SECRET`、使用中のテーマを照合します。再検証なしの Studio では `THEME_RUNTIME_URL` を確認します。失敗した操作の再試行前に管理画面で保留ジョブを確認します。
 - アップロードが `404` を返す場合は `UPLOADS_DIR` と `/uploads/` のプロキシ割り当てを比較します。旧構成なら API 環境で `python scripts/migrate_uploads.py --dry-run` を実行して確認します。ファイルを移す前に計画を確認し、バックアップを取ります。
 - プラグインフックで保存できない場合は plugin-host ログ、`PLUGIN_HOST_SECRET` の一致、`plugins/approved.json` の承認版を確認します。コード変更後はサービスを再起動し、管理画面でレジストリを同期します。
+- Windows で `SameSite=Strict` を確認するには、`pnpm exec playwright install webkit` でプロジェクト指定の Playwright に対応するブラウザーをインストールし、プロジェクトのルートで `node tests/compatibility/browser_cookie_check.mjs webkit` を実行します。別のサイトから移動したときに受信する Cookie をローカルサーバーで確認できます。
+- プロキシ経由で Default のプレビューが `HTTP 500` を返す場合は、HTTPS 接続がプロキシで終端し、その先でテーマサーバーのプロトコルを使っていることを確認してください。テーマを再ビルドして再起動し、ログでは `preview_token` をマスクしてください。
+- 下書きの公開 URL が返す `404` はキャッシュに残さないでください。公開を取り消した後も、キャッシュの無効化が完了するまでは以前の公開内容が表示される場合があります。`/api/health/operations` でテーマのキューを確認し、ログアウトした状態で URL を開いてください。
 
 ## サービスとスキーマを確認する
 

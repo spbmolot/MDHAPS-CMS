@@ -31,6 +31,8 @@ On the synthetic 100,000-record, ten-language dataset, one full scan took 234 se
 
 Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Free ports 65389–65394. Run these commands from the root as a regular user. Pick a new output directory name.
 
+If these ports are busy, set `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` before building and keep the variables in the same environment throughout the run. This example needs ports 41420–41426 free. The API uses the first port after the base port and the site uses the next one.
+
 The lab starts dedicated Meilisearch 1.13.3 and ClickHouse 24.8 instances in Docker. To run Meilisearch locally, run `scale_run.py` and pass `--meili-binary` with the absolute path to a trusted 1.13.3 executable.
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 Use `--require-mixed` for release checks. The report must cover both themes, search, analytics and two launch review timings. The result in `preflight-2.0.0.json` must be `no_blockers_found`. The fixture registers the page schema from `examples/page-builder/content-types.json` before creating the Studio page.
+
+Compare successful page loads, `/api/analytics/collect` requests, `204` responses and ClickHouse rows. The report distinguishes a delivery failure (`view delivery`) from a database discrepancy (`analytics reconciliation`). Investigate both.
+
+Each editor must save at least 200 times per full mixed trial. Each reader requests Studio every fourth time. Each synthetic view has a unique ID. Matching IDs against ClickHouse reveals omissions and duplicates even when totals agree. The lab then opens a published article in each of the ten languages. For a separate check, keep `preflight-2.0.0.json` and `public-read.json` alongside `full.json`.
 
 The lab contains 100,000 posts, 820,000 translations across ten languages and one additional Studio page with blocks. Run 32 editors first, then 64. Each group runs three 30-minute trials with 1, 10 and 50 concurrent readers respectively. Search, analytics, form submissions and background SEO checks run concurrently. Use `--profile quick` for diagnostics.
 

@@ -31,6 +31,8 @@ Beim synthetischen Datensatz mit 100.000 Einträgen und zehn Sprachen dauerte ei
 
 Verwenden Sie eine eigene Arbeitskopie ohne `.env`-Dateien. Sie brauchen Python 3.12, Node.js 24, pnpm, Docker für Redis und PostgreSQL mit `initdb`, `pg_ctl` und `createdb` im Suchpfad. Halten Sie die Ports 65389–65394 frei. Führen Sie die Befehle im Stammverzeichnis ohne Root-Rechte aus. Wählen Sie einen neuen Namen für das Ausgabeverzeichnis.
 
+Wenn diese Ports belegt sind, setzen Sie vor dem Build `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` und behalten Sie die Variablen bis zum Testende in derselben Umgebung bei. Für dieses Beispiel müssen die Ports 41420–41426 frei sein. Die API verwendet den ersten Port nach dem Basisport, die Website den nächsten.
+
 Der Test startet eigene Instanzen von Meilisearch 1.13.3 und ClickHouse 24.8 in Docker. Um Meilisearch lokal zu starten, geben Sie bei `scale_run.py` mit `--meili-binary` den absoluten Pfad zu einer vertrauenswürdigen Programmdatei der Version 1.13.3 an.
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 Verwenden Sie für die Freigabe `--require-mixed`. Erforderlich sind beide Themes, Suche, Analysen, zwei Zeitmessungen der Startprüfung und das Ergebnis `no_blockers_found` in `preflight-2.0.0.json`. Vor dem Erstellen der Studio-Seite registriert die Testumgebung das Seitenschema aus `examples/page-builder/content-types.json`.
+
+Vergleichen Sie die Anzahl erfolgreicher Seitenaufrufe, Anfragen an `/api/analytics/collect`, Antworten mit Status `204` und Zeilen in ClickHouse. Der Bericht unterscheidet zwischen Übertragungsfehlern (`view delivery`) und Abweichungen in der Datenbank (`analytics reconciliation`). Prüfen Sie beide Fälle.
+
+In jedem vollständigen gemischten Durchlauf muss jede Redaktionsteilnehmerin und jeder Redaktionsteilnehmer mindestens 200 Mal speichern. Jede vierte Anfrage eines Lesers geht an Studio. Jede simulierte Ansicht hat eine eigene Kennung. Der Abgleich mit ClickHouse erkennt fehlende und doppelte Einträge auch bei gleichen Gesamtzahlen. Abschließend öffnet der Test einen veröffentlichten Artikel in jeder der zehn Sprachen. Bewahren Sie für eine erneute Prüfung `preflight-2.0.0.json` und `public-read.json` im selben Verzeichnis wie `full.json` auf.
 
 Die Testumgebung umfasst 100.000 Beiträge, 820.000 Übersetzungen in zehn Sprachen und eine zusätzliche Studio-Seite mit Blöcken. Zuerst arbeiten 32 Redakteure, dann 64. Jede Gruppe durchläuft drei Tests von je 30 Minuten mit 1, 10 und 50 gleichzeitigen Lesern. Suche, Analyse, Formularübermittlung und SEO-Hintergrundprüfung laufen parallel. Nutzen Sie `--profile quick` zur Fehlersuche.
 

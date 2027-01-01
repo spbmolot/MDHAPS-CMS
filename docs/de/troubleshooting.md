@@ -78,6 +78,9 @@ docker compose exec -T redis redis-cli ping
 - Prüfen Sie bei veralteten Seiten zuerst Veröffentlichungs- und Sprachstatus. Vergleichen Sie `THEME_REVALIDATE_URL`, gemeinsames `REVALIDATE_SECRET` und aktives Theme. Prüfen Sie bei Studio ohne Revalidierung `THEME_RUNTIME_URL`. Sehen Sie vor Wiederholung fehlgeschlagener Vorgänge ausstehende Aufgaben im Adminbereich durch.
 - Liefert ein Upload `404`, vergleichen Sie `UPLOADS_DIR` mit der Proxy-Zuordnung für `/uploads/`. Prüfen Sie bei alter Struktur `python scripts/migrate_uploads.py --dry-run` in der API-Umgebung. Prüfen Sie den Plan und sichern Sie die Daten, bevor Sie Dateien verschieben.
 - Blockiert ein Plugin-Hook das Speichern, prüfen Sie Plugin-Host-Protokolle, Übereinstimmung von `PLUGIN_HOST_SECRET` und die freigegebene Version in `plugins/approved.json`. Starten Sie nach Plugin-Codeänderungen den Dienst neu und synchronisieren Sie das Register im Adminbereich.
+- Installieren Sie für die Prüfung von `SameSite=Strict` unter Windows mit `pnpm exec playwright install webkit` den Browser für die festgelegte Playwright-Version. Führen Sie danach `node tests/compatibility/browser_cookie_check.mjs webkit` im Projektstamm aus. Ein lokaler Server prüft, welche Cookies beim Wechsel von einer anderen Website eintreffen.
+- Falls die Vorschau von Default hinter einem Proxy `HTTP 500` liefert, prüfen Sie, ob HTTPS am Proxy endet und die Verbindung zum Theme-Server dessen Protokoll verwendet. Bauen Sie das Theme neu und starten Sie es erneut. Blenden Sie `preview_token` in Protokollen aus.
+- Für die öffentliche Adresse eines Entwurfs darf die Antwort `404` nicht im Cache bleiben. Nach dem Zurückziehen kann der zuvor öffentliche Text bis zur Cache-Aktualisierung sichtbar bleiben. Prüfen Sie die Theme-Warteschlange unter `/api/health/operations` und rufen Sie die Adresse abgemeldet auf.
 
 ## Dienste und Schema prüfen
 

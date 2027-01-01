@@ -31,6 +31,8 @@ Con datos sintéticos de 100 000 registros en diez idiomas, un análisis complet
 
 Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Deje libres los puertos 65389–65394. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
 
+Si esos puertos están ocupados, configure `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` antes de compilar y mantenga las variables en el mismo entorno hasta el final de la prueba. Este ejemplo requiere los puertos 41420–41426 libres. La API usa el primer puerto después del puerto base y el sitio usa el siguiente.
+
 El entorno inicia instancias independientes de Meilisearch 1.13.3 y ClickHouse 24.8 en Docker. Para ejecutar Meilisearch localmente, añada a `scale_run.py` la opción `--meili-binary` con la ruta absoluta a un ejecutable de confianza de la versión 1.13.3.
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 Use `--require-mixed` para comprobar la versión. Se requieren los dos temas, la búsqueda, la analítica, dos mediciones de la revisión previa al lanzamiento y el resultado `no_blockers_found` en `preflight-2.0.0.json`. El entorno de prueba registra el esquema de `examples/page-builder/content-types.json` antes de crear la página de Studio.
+
+Compare la cantidad de páginas cargadas correctamente, solicitudes a `/api/analytics/collect`, respuestas `204` y filas de ClickHouse. El informe distingue los fallos de entrega (`view delivery`) de las diferencias en la base de datos (`analytics reconciliation`). Investigue ambos casos.
+
+En cada serie mixta completa, cada editor debe guardar el contenido al menos 200 veces. Cada lector envía una de cada cuatro solicitudes a Studio. Cada visita simulada tiene su propio identificador. La comparación con ClickHouse revela omisiones y duplicados incluso si coinciden los totales. Al final se abre un artículo publicado en cada uno de los diez idiomas. Para repetir la comprobación, guarde `preflight-2.0.0.json` y `public-read.json` en el mismo directorio que `full.json`.
 
 El entorno contiene 100 000 entradas, 820 000 traducciones en diez idiomas y una página adicional de Studio con bloques. Primero trabajan 32 editores y luego 64. Cada grupo realiza tres pruebas de 30 minutos con 1, 10 y 50 lectores simultáneos, respectivamente. La búsqueda, la analítica, el envío de formularios y la auditoría SEO en segundo plano funcionan en paralelo. Use `--profile quick` para el diagnóstico.
 

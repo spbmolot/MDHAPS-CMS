@@ -31,6 +31,8 @@ Com dados sintéticos de 100.000 registros em dez idiomas, uma análise completa
 
 Use uma cópia separada sem arquivos `.env`. São necessários Python 3.12, Node.js 24, pnpm, Docker para o Redis e PostgreSQL com `initdb`, `pg_ctl` e `createdb` no caminho de busca. Libere as portas 65389–65394. Execute os comandos na raiz como usuário comum. Escolha um nome novo para o diretório de resultados.
 
+Se essas portas estiverem ocupadas, defina `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` antes da compilação e mantenha as variáveis no mesmo ambiente até o fim do teste. Neste exemplo, as portas 41420–41426 devem estar livres. A API usa a primeira porta após a porta base e o site usa a seguinte.
+
 O ambiente inicia instâncias separadas do Meilisearch 1.13.3 e do ClickHouse 24.8 no Docker. Para executar o Meilisearch localmente, acrescente a `scale_run.py` a opção `--meili-binary` com o caminho absoluto de um executável confiável da versão 1.13.3.
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 Use `--require-mixed` para verificar a versão. São necessários os dois temas, a pesquisa, a análise de tráfego, duas medições da verificação prévia ao lançamento e o resultado `no_blockers_found` em `preflight-2.0.0.json`. O ambiente de teste regista o esquema de `examples/page-builder/content-types.json` antes de criar a página do Studio.
+
+Compare o número de carregamentos de página bem-sucedidos, requisições a `/api/analytics/collect`, respostas `204` e linhas no ClickHouse. O relatório distingue falhas de entrega (`view delivery`) de divergências no banco de dados (`analytics reconciliation`). Investigue os dois casos.
+
+Em cada série mista completa, cada editor deve salvar o conteúdo pelo menos 200 vezes. Cada leitor envia uma de cada quatro requisições ao Studio. Cada visualização simulada tem seu próprio identificador. A comparação com o ClickHouse revela omissões e duplicatas mesmo quando os totais coincidem. Por fim, o teste abre um artigo publicado em cada um dos dez idiomas. Para repetir a verificação, guarde `preflight-2.0.0.json` e `public-read.json` na mesma pasta que `full.json`.
 
 O ambiente contém 100.000 publicações, 820.000 traduções em dez idiomas e uma página adicional do Studio com blocos. Primeiro trabalham 32 editores, depois 64. Cada grupo realiza três ensaios de 30 minutos com 1, 10 e 50 leitores simultâneos, respectivamente. Busca, análise, envio de formulários e auditoria de SEO em segundo plano funcionam em paralelo. Use `--profile quick` para diagnóstico.
 

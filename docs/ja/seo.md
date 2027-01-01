@@ -31,6 +31,8 @@ GET /api/site-audit/impact/{content_id}?background=true
 
 `.env` ファイルのない専用の作業コピーを使います。Python 3.12、Node.js 24、pnpm、Redis 用の Docker、PostgreSQL を用意し、`initdb`、`pg_ctl`、`createdb` にパスを通します。ポート 65389～65394 を空け、一般ユーザーでルートから次のコマンドを実行します。出力先には新しいディレクトリ名を指定してください。
 
+これらのポートが使用中の場合は、ビルド前に `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` を設定し、テスト終了まで同じ環境で変数を維持してください。この例ではポート 41420–41426 を空けておきます。API は基準ポートの次、サイトはその次のポートを使います。
+
 テスト環境は Docker 上で専用の Meilisearch 1.13.3 と ClickHouse 24.8 を起動します。Meilisearch をローカルで実行する場合は `scale_run.py` に `--meili-binary` を追加し、信頼できるバージョン 1.13.3 の実行ファイルを絶対パスで指定してください。
 
 ```bash
@@ -42,6 +44,10 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 ```
 
 リリースの検証には `--require-mixed` を使います。両テーマ、検索、アクセス解析の検証と、公開前チェックの所要時間を2回計測した結果が必要です。`preflight-2.0.0.json` の結果が `no_blockers_found` であることも確認します。テスト環境では Studio ページの作成前に `examples/page-builder/content-types.json` のページスキーマを登録します。
+
+ページの読み込み成功数、`/api/analytics/collect` のリクエスト数、`204` の応答数、ClickHouse の行数を照合してください。レポートでは送信失敗（`view delivery`）とデータベースの件数の不一致（`analytics reconciliation`）を区別します。どちらも調査が必要です。
+
+完全な混合テストでは、各回で編集者全員がそれぞれ 200 回以上保存する必要があります。各読者のリクエストのうち 4 回に 1 回は Studio 宛てです。テスト用の各閲覧に固有の ID を割り当て、ClickHouse と照合するため、合計が一致していても欠落や重複を検出できます。最後に、10 言語それぞれで公開済みの記事を開きます。再検証するには `preflight-2.0.0.json` と `public-read.json` を `full.json` と同じディレクトリに置いてください。
 
 テスト環境には記事 100,000 件、10 言語の翻訳 820,000 件、ブロックを使った Studio の追加ページ 1 件があります。編集者 32 人と 64 人のグループで順に試験します。各グループで 30 分の試験を 3 回行い、同時閲覧者数を 1 人、10 人、50 人と増やします。検索、分析、フォーム送信、バックグラウンドの SEO 監査を並行して実行します。動作確認には `--profile quick` を使います。
 

@@ -78,6 +78,9 @@ docker compose exec -T redis redis-cli ping
 - Pour une page obsolète, confirmez d’abord l’état de publication et de langue. Comparez `THEME_REVALIDATE_URL`, le secret partagé `REVALIDATE_SECRET` et le thème actif. Pour Studio sans revalidation, vérifiez `THEME_RUNTIME_URL`. Examinez les tâches en attente dans l’administration avant de relancer les opérations en échec.
 - Si un fichier téléversé renvoie `404`, comparez `UPLOADS_DIR` au mappage du proxy pour `/uploads/`. Pour une ancienne arborescence, examinez `python scripts/migrate_uploads.py --dry-run` dans l’environnement de l’API. Vérifiez le plan et sauvegardez avant tout déplacement de fichiers.
 - Si un hook d’extension bloque l’enregistrement, vérifiez les journaux de plugin-host, la concordance de `PLUGIN_HOST_SECRET` et la version approuvée dans `plugins/approved.json`. Après modification du code de l’extension, redémarrez le service et synchronisez le registre dans l’administration.
+- Pour vérifier `SameSite=Strict` sous Windows, installez le navigateur correspondant à la version fixée de Playwright avec `pnpm exec playwright install webkit`. Exécutez ensuite `node tests/compatibility/browser_cookie_check.mjs webkit` à la racine du projet. Un serveur local vérifie les cookies reçus lors d’une navigation depuis un autre site.
+- Si l’aperçu de Default renvoie `HTTP 500` derrière un proxy, vérifiez que le proxy termine la connexion HTTPS et utilise le protocole du serveur du thème pour la suite. Recompilez et redémarrez le thème. Masquez `preview_token` dans les journaux.
+- La réponse `404` pour l’URL publique d’un brouillon ne doit pas rester en cache. Après le retrait d’un article, le texte précédemment publié peut rester visible jusqu’à l’invalidation du cache. Consultez la file du thème dans `/api/health/operations`, puis ouvrez l’URL sans vous connecter.
 
 ## Examiner les services et le schéma
 
