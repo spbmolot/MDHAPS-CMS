@@ -1,6 +1,6 @@
 import 'server-only';
 import type { Content } from '@mdhaps/sdk';
-import { createServerConfig } from '@mdhaps/sdk/server';
+import { contentCacheTags, createServerConfig } from '@mdhaps/sdk/server';
 import { translatedBlocks } from './block-design';
 import type { Locale } from './config';
 
@@ -59,7 +59,7 @@ export async function getContentTranslation(
       : await fetch(path, {
           next: {
             revalidate: 60,
-            tags: [`content-${contentType}-${slug}`, `content-${contentType}`, 'content'],
+            tags: contentCacheTags(contentType, slug),
           },
         });
     if (!response.ok) return null;

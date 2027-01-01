@@ -61,6 +61,17 @@ async function fetchAPI<T>(path: string, config: ServerConfig, options?: Request
   return response.json();
 }
 
+/** Keep the same parent tags on both translated and original pages.
+ * Next.js drops tags longer than 256 UTF-16 code units. A valid slug can
+ * exceed that limit together with its prefix. Never truncate it to another
+ * page's tag: the type and collection tags still invalidate these entries.
+ */
+export function contentCacheTags(contentType: string, slug?: string): string[] {
+  const type = `content-${contentType}`;
+  const tags = slug === undefined ? [type, 'content'] : [`${type}-${slug}`, type, 'content'];
+  return tags.filter((tag) => tag.length <= 256);
+}
+
 /**
  * Get content list (server-side)
  */
@@ -82,7 +93,7 @@ export async function getContent<TFields extends object = Record<string, unknown
 
   return fetchAPI<ContentListResponse<TFields>>(path, {
     ...config,
-    tags: [`content-${contentType}`, 'content'],
+    tags: contentCacheTags(contentType),
   });
 }
 
@@ -104,7 +115,7 @@ export async function getContentBySlug<TFields extends object = Record<string, u
       `content/${encodeURIComponent(contentType)}/${encodeURIComponent(slug)}`,
       {
         ...config,
-        tags: [`content-${contentType}-${slug}`, `content-${contentType}`, 'content'],
+        tags: contentCacheTags(contentType, slug),
       }
     );
   } catch (error) {

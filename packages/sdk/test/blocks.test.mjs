@@ -68,6 +68,21 @@ test('server reads and uncached preview preserve nested fields', async (t) => {
   assert.deepEqual(draft.fields.sections, sections);
 });
 
+test('long slugs keep shared cache tags without truncating the detail tag', async (t) => {
+  const observed = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    observed.push(init.next.tags);
+    return Response.json({ fields: {} });
+  });
+  const prefix = 'content-page-';
+  const fits = 'a'.repeat(256 - prefix.length);
+  for (const slug of [fits, fits + 'b', fits.slice(1) + '🌐', 'a'.repeat(255)]) {
+    await getContentBySlug('page', slug, { apiUrl });
+  }
+  const parents = ['content-page', 'content'];
+  assert.deepEqual(observed, [[prefix + fits, ...parents], parents, parents, parents]);
+});
+
 test('look up image metadata by path and clear the focal point explicitly', async (t) => {
   const paths = ['/uploads/scans/a.png', '/uploads/旅/b.webp'];
   t.mock.method(globalThis, 'fetch', async (req) => {
