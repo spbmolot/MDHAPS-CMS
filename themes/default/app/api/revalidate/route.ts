@@ -25,122 +25,138 @@ function checkSecret(request: NextRequest, bodySecret?: unknown): NextResponse |
   return null;
 }
 
-/**
- * API Route for manual cache revalidation
- *
- * POST /api/revalidate?type=tag&value=content:123
- * POST /api/revalidate?type=path&value=/blog/my-article
- *
- * Can be called from:
- * - Backend webhooks
- * - Admin panel
- * - External services
- */
+// Next counts tag and path limits in UTF-16 code units.
+const maxTagLength = 256;
+const maxTags = 128;
+const maxPathLength = 1024;
+
+function validText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    value === value.trim() &&
+    !/[\p{Cc}\p{Cs}]/u.test(value)
+  );
+}
+
+function validTag(value: unknown): value is string {
+  return validText(value) && value.length <= maxTagLength && !value.includes(',');
+}
+
+function validPath(value: unknown): value is string {
+  return (
+    validText(value) &&
+    value.length <= maxPathLength &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !/[\\?#[\]]/.test(value) &&
+    !value.split('/').some((part) => part === '..' || part === '.')
+  );
+}
+
+function batchTags(value: unknown): string[] | null {
+  if (!Array.isArray(value) || !value.length || value.length > maxTags) return null;
+  const tags = value.filter(validTag);
+  if (tags.length === value.length) return tags;
+
+  // A 1.x API may include an overlong content-{type}-{slug} identifier.
+  // Next cannot store that tag. Both real parent tags must cover its entry.
+  if (!tags.includes('content')) return null;
+  const parents = tags.filter((tag) => /^content-[a-z0-9_-]{1,100}$/.test(tag));
+  for (const tag of value) {
+    if (validTag(tag)) continue;
+    if (
+      !validText(tag) ||
+      tag.length <= maxTagLength ||
+      tag.length > 364 ||
+      !parents.some(
+        (parent) =>
+          tag.startsWith(parent + '-') &&
+          /^[a-z0-9][a-z0-9-]{0,254}$/.test(tag.slice(parent.length + 1))
+      )
+    ) {
+      return null;
+    }
+  }
+  return tags;
+}
+
+function invalid() {
+  return NextResponse.json({ error: 'Invalid revalidation request' }, { status: 400 });
+}
+
+function internalError() {
+  // The exception can contain a full URL, a token or part of the request body.
+  console.error('Cache revalidation failed');
+  return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+}
+
+function revalidate(type: unknown, value: unknown, method: 'POST' | 'PUT') {
+  if (type === 'tag' && validTag(value)) {
+    revalidateTag(value, { expire: 0 });
+  } else if (type === 'path' && validPath(value)) {
+    revalidatePath(value);
+  } else if (method === 'POST' && type === 'all') {
+    revalidatePath('/', 'layout');
+    return NextResponse.json({ revalidated: true, type, timestamp: new Date().toISOString() });
+  } else if (method === 'PUT' && type === 'tags') {
+    const tags = batchTags(value);
+    if (!tags) return invalid();
+    for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  } else {
+    return invalid();
+  }
+  return NextResponse.json({ revalidated: true, type, value, timestamp: new Date().toISOString() });
+}
+
+// Legacy clients use POST query parameters for a tag, a path or the entire site.
 export async function POST(request: NextRequest) {
   try {
     const denied = checkSecret(request);
     if (denied) return denied;
-
-    const type = request.nextUrl.searchParams.get('type');
-    const value = request.nextUrl.searchParams.get('value');
-
-    if (!type || (type !== 'all' && !value)) {
-      return NextResponse.json({ error: 'Missing type or value parameter' }, { status: 400 });
-    }
-
-    switch (type) {
-      case 'tag':
-        revalidateTag(value!, { expire: 0 });
-        return NextResponse.json({
-          revalidated: true,
-          type: 'tag',
-          value,
-          timestamp: new Date().toISOString(),
-        });
-
-      case 'path':
-        revalidatePath(value!);
-        return NextResponse.json({
-          revalidated: true,
-          type: 'path',
-          value,
-          timestamp: new Date().toISOString(),
-        });
-
-      case 'all':
-        // Revalidate root layout
-        revalidatePath('/', 'layout');
-        return NextResponse.json({
-          revalidated: true,
-          type: 'all',
-          timestamp: new Date().toISOString(),
-        });
-
-      default:
-        return NextResponse.json(
-          { error: 'Invalid type. Use: tag, path, or all' },
-          { status: 400 }
-        );
-    }
-  } catch (error) {
-    console.error('Revalidation error:', error);
-    return NextResponse.json(
-      {
-        error: 'Internal server error',
-        details: error instanceof Error ? error.message : 'Unknown error',
-      },
-      { status: 500 }
-    );
+    const params = request.nextUrl.searchParams;
+    return revalidate(params.get('type'), params.get('value'), 'POST');
+  } catch {
+    return internalError();
   }
 }
 
-/**
- * POST with JSON body
- *
- * Body:
- * {
- *   "type": "tag",
- *   "value": "content:123",
- *   "secret": "your-secret"
- * }
- */
+// PUT accepts a JSON object. Only clients without header/query credentials
+// can authenticate with a body secret.
 export async function PUT(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { type, value, secret } = body;
-
-    const denied = checkSecret(request, secret);
-    if (denied) return denied;
-
-    if (!type || !value) {
-      return NextResponse.json({ error: 'Missing type or value in body' }, { status: 400 });
+    const external =
+      request.headers.has('x-revalidate-secret') || request.nextUrl.searchParams.has('secret');
+    if (external || !process.env.REVALIDATE_SECRET) {
+      const denied = checkSecret(request);
+      if (denied) return denied;
     }
-
-    switch (type) {
-      case 'tag':
-        revalidateTag(value, { expire: 0 });
-        break;
-      case 'path':
-        revalidatePath(value);
-        break;
-      case 'tags':
-        // Multiple tags
-        if (Array.isArray(value)) {
-          value.forEach((tag: string) => revalidateTag(tag, { expire: 0 }));
-        }
-        break;
-      default:
-        return NextResponse.json({ error: 'Invalid type' }, { status: 400 });
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch (error) {
+      if (
+        request.signal.aborted ||
+        error instanceof SyntaxError ||
+        (error instanceof Error &&
+          (error.name === 'AbortError' ||
+            error.message === 'aborted' ||
+            ('code' in error && error.code === 'ECONNRESET')))
+      ) {
+        return invalid();
+      }
+      throw error;
     }
-
-    return NextResponse.json({
-      revalidated: true,
-      type,
-      value,
-      timestamp: new Date().toISOString(),
-    });
-  } catch (error) {
-    console.error('Revalidation error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    if (request.signal.aborted || !body || typeof body !== 'object' || Array.isArray(body)) {
+      return invalid();
+    }
+    const { type, value, secret } = body as Record<string, unknown>;
+    if (!external) {
+      const denied = checkSecret(request, secret);
+      if (denied) return denied;
+    }
+    return revalidate(type, value, 'PUT');
+  } catch {
+    return internalError();
   }
 }
