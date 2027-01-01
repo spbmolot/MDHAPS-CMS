@@ -6,9 +6,17 @@ import { expect, test } from '@playwright/test';
 
 test('offline pilot requires five humans, four independent completions and a blocked self-approval', async ({
   page,
+  browserName,
 }) => {
   const url = pathToFileURL(resolve(__dirname, '../../examples/editorial-pilot/index.html')).href;
-  await page.context().setOffline(true);
+  // WebKit's offline mode blocks file: navigation too. Block and record every
+  // network request so even a silently ignored dependency fails the test.
+  const requests: string[] = [];
+  await page.context().route(/^https?:/, (route) => {
+    requests.push(route.request().url());
+    return route.abort('internetdisconnected');
+  });
+  if (browserName !== 'webkit') await page.context().setOffline(true);
   await page.goto(url);
   const result = page.locator('#result');
   await expect(result).toContainText('Нужны ещё 5');
@@ -46,4 +54,5 @@ test('offline pilot requires five humans, four independent completions and a blo
   await expect(result).toHaveText('Критерий не выполнен');
   await page.setViewportSize({ width: 375, height: 765 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  expect(requests).toEqual([]);
 });

@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import { ADMIN_URL, API_URL } from './env';
-import { apiHeaders, browserResponseHeaders, grantClipboardPermissions, login } from './helpers';
+import {
+  apiHeaders,
+  browserResponseHeaders,
+  grantClipboardPermissions,
+  login,
+  observeClipboardWrites,
+} from './helpers';
 
 test('image palette retries, copies both exact HEX codes and can be disabled', async ({
   page,
@@ -62,10 +68,12 @@ test('image palette retries, copies both exact HEX codes and can be disabled', a
     await palette.click();
     await expect(details.getByRole('alert')).toBeVisible();
     await palette.click();
-    const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+    const expectWrites = await observeClipboardWrites(page);
+    const expected: string[] = [];
     for (const hex of ['#00A1FF', '#FA0BCD']) {
       await details.getByRole('button', { name: 'Copy ' + hex }).click();
-      await expect.poll(clipboard).toBe(hex);
+      expected.push(hex);
+      await expectWrites(expected);
     }
     await expect(details.getByRole('alert')).toHaveCount(0);
     const both = details.getByRole('button', { name: 'Copy 2 HEX' });
@@ -78,10 +86,10 @@ test('image palette retries, copies both exact HEX codes and can be disabled', a
     });
     await both.click();
     await expect(details.getByRole('alert')).toBeVisible();
-    expect(await clipboard()).toBe('#FA0BCD');
+    await expectWrites(expected);
     await both.click();
     await expect(details.getByRole('alert')).toHaveCount(0);
-    await expect.poll(clipboard).toBe('#00A1FF #FA0BCD');
+    await expectWrites([...expected, '#00A1FF #FA0BCD']);
 
     await page.goto(ADMIN_URL + '/plugins');
     await disable.click();

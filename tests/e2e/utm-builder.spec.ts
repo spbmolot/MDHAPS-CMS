@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 import { ADMIN_URL, API_URL } from './env';
-import { apiHeaders, grantClipboardPermissions, login } from './helpers';
+import { apiHeaders, grantClipboardPermissions, login, observeClipboardWrites } from './helpers';
 
 test('UTM builder copies a link, recovers from errors and disappears when disabled', async ({
   page,
@@ -46,9 +46,10 @@ test('UTM builder copies a link, recovers from errors and disappears when disabl
     await preview.click();
     const expected = 'https://example.org/?a=1&a=2&utm_source=A%26B#section';
     await expect(output).toHaveValue(expected);
+    const expectWrites = await observeClipboardWrites(page);
     await copy.click();
     await expect(panel.getByRole('status')).toHaveText('Copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+    await expectWrites([expected]);
 
     await url.fill('not a URL');
     await expect(copy).toHaveCount(0);
@@ -58,9 +59,7 @@ test('UTM builder copies a link, recovers from errors and disappears when disabl
     await preview.click();
     await copy.click();
     await expect(panel.getByRole('status')).toHaveText('Copied');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      'https://example.org/?utm_source=A%26B#retry'
-    );
+    await expectWrites([expected, 'https://example.org/?utm_source=A%26B#retry']);
     await expect(page.locator('#field-excerpt')).toHaveValue('Original');
     await toggle('disable');
     await page.reload();

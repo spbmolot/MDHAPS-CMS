@@ -11,12 +11,47 @@ export const browserResponseHeaders = {
 export async function grantClipboardPermissions(context: BrowserContext) {
   const engine = context.browser()?.browserType().name();
   // Firefox allows same-origin reads after a copy but rejects explicit grants.
-  // WebKit accepts only the read permission. All three use the real clipboard.
+  // Windows WebKit denies readText even with a grant. Observe native writes there.
   if (engine === 'chromium') {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ADMIN_URL });
-  } else if (engine === 'webkit') {
+  } else if (engine === 'webkit' && process.platform !== 'win32') {
     await context.grantPermissions(['clipboard-read'], { origin: ADMIN_URL });
   }
+}
+
+export async function observeClipboardWrites(page: Page) {
+  const engine = page.context().browser()?.browserType().name();
+  if (engine !== 'webkit' || process.platform !== 'win32') {
+    const read = () => page.evaluate(() => navigator.clipboard.readText());
+    return async (expected: string[]) => {
+      await expect.poll(read).toBe(expected[expected.length - 1]);
+    };
+  }
+
+  // Windows WebKit can confirm writes but cannot read back the clipboard. Keep the
+  // native promise intact so the UI and this assertion both see a rejected write.
+  const writes = await page.evaluateHandle(() => {
+    const observed: { text: string; completion: Promise<void> }[] = [];
+    const write = navigator.clipboard.writeText;
+    navigator.clipboard.writeText = function (text) {
+      const completion = write.call(this, text);
+      observed.push({ text, completion });
+      return completion;
+    };
+    return observed;
+  });
+  return async (expected: string[]) => {
+    const completed = () =>
+      writes.evaluate((entries) =>
+        Promise.all(
+          entries.map(async ({ text, completion }) => {
+            await completion;
+            return text;
+          })
+        )
+      );
+    await expect.poll(completed).toEqual(expected);
+  };
 }
 
 export async function apiHeaders(
