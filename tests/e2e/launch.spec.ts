@@ -6,6 +6,7 @@ import { expect } from '@playwright/test';
 import { test } from './appearance';
 import { ADMIN_EMAIL, ADMIN_URL, API_URL } from './env';
 import { login } from './helpers';
+import { watchPrefetch } from './next-prefetch';
 
 // Exercise decisions only on a disposable local installation. No real owner approvals.
 test.skip(
@@ -36,6 +37,7 @@ test('launch review, manual confirmation, private export and revocation', async 
   test.setTimeout(180_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const beforeLeaving = watchPrefetch(page, errors);
   const report = () =>
     page.waitForResponse(
       (res) =>
@@ -57,10 +59,12 @@ test('launch review, manual confirmation, private export and revocation', async 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
   for (const [locale, title] of Object.entries(titles)) {
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/profile');
     await page.getByTestId('profile-language').selectOption(locale);
     await expect.poll(async () => (await preferences()).locale).toBe(locale);
     const loaded = report();
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/launch');
     const data = await (await loaded).json();
     expect(data.can_decide).toBe(true);
@@ -147,6 +151,7 @@ test('launch review, manual confirmation, private export and revocation', async 
   }
   await expect(row).toContainText('Нужна проверка');
   expect(repeatedChecks).toBe(0);
+  await beforeLeaving();
   await page.reload();
   await expect(row).toContainText('Нужна проверка');
   await exportReport(checks.items.length, false);

@@ -1,5 +1,14 @@
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
+
+import {
+  initial,
+  jump,
+  moveBlock,
+  readPage,
+  record,
+} from '../../core/admin/components/visual/history';
 import preset from '../../examples/page-builder/content-types.json';
 import {
   designLayer,
@@ -10,16 +19,9 @@ import {
   designStyle,
 } from '../../packages/visual/design';
 
-import {
-  initial,
-  jump,
-  moveBlock,
-  readPage,
-  record,
-} from '../../core/admin/components/visual/history';
-
 import { ADMIN_URL, API_URL, SITE_URL } from './env';
 import { apiHeaders, login } from './helpers';
+import { watchPrefetch } from './next-prefetch';
 
 test('responsive settings inherit by property, preserve explicit resets and reject untrusted styles', () => {
   const base = { padY: 15, color: '#ffffaa', backgroundImage: '/uploads/hero.jpg' };
@@ -118,14 +120,17 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
   const form = (path: string) => page.locator('[id="field-blocks.' + path + '"]');
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const beforeLeaving = watchPrefetch(page, errors);
   await page.setViewportSize({ width: 1440, height: 950 });
   await login(page);
   try {
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/settings/content-types/page');
     await page.getByTestId('apply-page-blocks').click();
     await page.getByRole('button', { name: 'Review changes' }).click();
     await page.getByRole('button', { name: 'Save Changes' }).click();
     await expect(page).toHaveURL(/\/settings\/content-types$/);
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/content/new?type=page');
     await page.locator('#field-title').fill(slug);
     await open();
@@ -242,6 +247,7 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
     await expect(page).toHaveURL(/\/content\?type=page$/);
     expect((await request.get(endpoint)).status()).toBe(404);
 
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/content/edit?type=page&slug=' + slug);
     await open();
     await expect(field(0, 'items.0.title')).toHaveText('Kitchen');
@@ -257,6 +263,7 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
     await field(0, 'items.0.title').fill('Draft only');
     await tool('apply').click();
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toContainText('#1');
+    await beforeLeaving();
     await page.reload();
     await expect(field(0, 'items.0.title')).toHaveText('Draft only');
     await tool('close').click();
@@ -271,6 +278,7 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
       tablet: { gap: 18, columns: 2, hidden: true, headingSize: 36 },
       mobile: { columns: 1, hidden: false, padX: 0, headingSize: 24, color: '#233445' },
     });
+    await beforeLeaving();
     await page.goto(SITE_URL + '/' + slug);
     const published = page.locator('[data-block="features"]');
     await expect(published).toHaveCSS('padding-left', '25px');

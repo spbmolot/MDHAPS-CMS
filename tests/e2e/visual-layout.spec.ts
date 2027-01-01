@@ -1,12 +1,16 @@
 import path from 'node:path';
+
 import { expect, test } from '@playwright/test';
-import preset from '../../examples/page-builder/content-types.json';
-import type { FieldDefinition } from '../../core/admin/lib/contentTypes';
+
 import { blocksAt, transfer } from '../../core/admin/components/visual/tree';
+import type { FieldDefinition } from '../../core/admin/lib/contentTypes';
+import preset from '../../examples/page-builder/content-types.json';
 import { isBlockDesign, layoutProps, cellProps } from '../../packages/visual/design';
 import { readStyles } from '../../packages/visual/global';
+
 import { ADMIN_URL, API_URL, SITE_URL } from './env';
 import { apiHeaders, login } from './helpers';
+import { watchPrefetch } from './next-prefetch';
 
 const field = preset.page.fields.find((f) => f.name === 'blocks') as FieldDefinition;
 
@@ -77,12 +81,14 @@ test('edit nested grids, move sections, preview site defaults and publish', asyn
   const project = (key: string) => page.getByTestId('project-' + key);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  const beforeLeaving = watchPrefetch(page, errors);
   await page.setViewportSize({ width: 1480, height: 980 });
   await login(page);
   try {
     expect(
       (await request.put(schema, { headers, data: { fields: preset.page.fields } })).ok()
     ).toBeTruthy();
+    await beforeLeaving();
     await page.goto(ADMIN_URL + '/content/new?type=page');
     await page.locator('#field-title').fill(slug);
     await page.getByTestId('open-visual-editor').first().click();
@@ -156,6 +162,7 @@ test('edit nested grids, move sections, preview site defaults and publish', asyn
     await page.locator('#status').selectOption('published');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(page).toHaveURL(/\/content\?type=page$/);
+    await beforeLeaving();
     await page.goto(SITE_URL + '/' + slug);
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(248, 238, 219)');
     await expect(page.locator('h1').first()).toHaveCSS('font-size', '46px');
