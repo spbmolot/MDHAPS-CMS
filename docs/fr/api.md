@@ -14,6 +14,8 @@ Lisez `items` et parcourez `page` jusqu’à `pages`. Utilisez le `slug` de l’
 
 Dans la réponse à `GET /api/content/{content_type}/{slug}`, `published_locales` indique les langues actives disposant d’une traduction publiée. Ne vous fiez pas à ce champ pour les brouillons. Pour `hreflang`, ajoutez la langue principale et vérifiez que chaque page est accessible.
 
+Pour `post` et `page`, ajoutez `?include_translation=ru` à l’adresse du contenu pour obtenir l’original et une traduction en une seule requête. L’objet `published_translation` contient `fields` et `meta` uniquement pour une traduction publiée dans une langue active. Les champs d’origine restent intacts. L’objet est absent si la traduction manque, reste inédite ou si la requête utilise `draft_token`.
+
 ## Choisir les identifiants
 
 - Pour un service, un administrateur disposant de `api_keys:manage` crée une clé dans Paramètres → Clés API. Copiez le secret une seule fois dans un coffre sur le serveur, fixez une expiration et accordez uniquement les [autorisations](roles.md) nécessaires. Transmettez `X-API-Key` ou `Authorization: Bearer`. Une clé machine ne peut ni gérer les utilisateurs ni émettre d’autres clés.

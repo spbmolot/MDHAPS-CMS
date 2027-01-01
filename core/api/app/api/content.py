@@ -2,13 +2,13 @@
 
 import copy
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 import jwt
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.exc import StaleDataError
 
@@ -133,9 +133,17 @@ class ContentResponse(BaseModel):
     updated_by: str
 
 
+class PublishedTranslation(BaseModel):
+    locale_code: str
+    status: Literal["published"]
+    fields: dict[str, Any]
+    meta: dict[str, Any] | None
+
+
 class ContentDetailResponse(ContentResponse):
     """Only active, published translations, never a list of editorial drafts."""
     published_locales: list[str] = Field(default_factory=list)
+    published_translation: PublishedTranslation | None = None
 
 
 class ContentListResponse(BaseModel):
@@ -373,12 +381,57 @@ async def create_preview_token(
     return ContentPreviewTokenResponse(preview_token=token, expires_at=expires_at)
 
 
-@router.get("/{content_type}/{slug}", response_model=ContentDetailResponse)
+async def _published_translations(
+    session: AsyncSession, response: ContentDetailResponse, requested: str | None
+) -> None:
+    live = (
+        select(Locale.code)
+        .join(ContentTranslation, Locale.id == ContentTranslation.locale_id)
+        .where(
+            ContentTranslation.content_id == response.id,
+            ContentTranslation.status == "published",
+            Locale.is_active,
+        )
+        .order_by(Locale.code)
+    )
+    if requested is None:
+        response.published_locales = list(await session.scalars(live))
+        return
+
+    # Read only the selected language's body alongside the alternate URLs.
+    # Recheck publication on the same snapshot as the translated text.
+    selected = Locale.code == requested
+    rows = await session.execute(
+        live.join(Content, Content.id == ContentTranslation.content_id)
+        .where(Content.status == "published", Content.slug == response.slug)
+        .add_columns(
+            case((selected, ContentTranslation.fields)),
+            case((selected, ContentTranslation.meta)),
+        )
+    )
+    for code, fields, meta in rows:
+        response.published_locales.append(code)
+        if code == requested and fields is not None:
+            response.published_translation = PublishedTranslation(
+                locale_code=code, status="published", fields=fields, meta=meta
+            )
+
+
+@router.get(
+    "/{content_type}/{slug}",
+    response_model=ContentDetailResponse,
+    response_model_exclude_unset=True,
+)
 async def get_content_by_slug(
     content_type: str,
     slug: str,
     draft_token: str | None = Query(None),
     studio_locale: str | None = Query(None, pattern="^[a-z]{2}$"),
+    include_translation: str | None = Query(
+        None,
+        pattern="^[a-z]{2}(-[A-Z]{2})?$",
+        description="Include one active published translation for a public post or page.",
+    ),
     require_preview: bool = Query(False),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
@@ -410,19 +463,11 @@ async def get_content_by_slug(
         response.fields = revision.data["fields"]
         response.meta = revision.data["meta"]
         response.status = "draft"
+    # Keep the list present on drafts and previews, as in earlier versions.
+    response.published_locales = []
     if content.status == "published" and not draft_token:
-        # Fetch only language codes. Never load the body of every translation
-        # just to render the alternate URLs for a single page.
-        response.published_locales = list(await session.scalars(
-            select(Locale.code)
-            .join(ContentTranslation, Locale.id == ContentTranslation.locale_id)
-            .where(
-                ContentTranslation.content_id == content.id,
-                ContentTranslation.status == "published",
-                Locale.is_active,
-            )
-            .order_by(Locale.code)
-        ))
+        requested = include_translation if content_type in {"page", "post"} else None
+        await _published_translations(session, response, requested)
     if content_type == "service" and studio_locale:
         translated = None
         if preview or studio_locale in response.published_locales:

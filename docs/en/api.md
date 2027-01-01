@@ -14,6 +14,8 @@ Read `items` and follow `page` through `pages`. Use the item’s `slug` for `GET
 
 On `GET /api/content/{content_type}/{slug}`, `published_locales` lists the active languages with published translations. Do not rely on this field for draft previews. For `hreflang`, include the primary language and verify each page is available.
 
+For `post` and `page`, add `?include_translation=ru` to the item URL to get the original and one translation in a single request. The `published_translation` object contains `fields` and `meta` only for a published translation in an active language. The original fields stay intact. The object is absent for missing or unpublished translations and requests with `draft_token`.
+
 ## Choose credentials
 
 - For a service, an administrator with `api_keys:manage` creates a key in Settings → API Keys. Copy the secret once to a server secret store, set an expiry and grant only the [permissions](roles.md) required. Pass `X-API-Key` or `Authorization: Bearer`. A machine key cannot manage users or issue more keys.

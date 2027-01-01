@@ -14,6 +14,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 `GET /api/content/{content_type}/{slug}` の応答にある `published_locales` は、公開済みの翻訳がある有効な言語の一覧です。下書きのプレビューではこの項目に依存しないでください。`hreflang` には主言語も加え、各ページを表示できることを確認します。
 
+`post` と `page` の URL に `?include_translation=ru` を付けると、原文と翻訳 1 件を一度に取得できます。`published_translation` には、有効な言語で公開された翻訳の `fields` と `meta` が入ります。原文のフィールドはそのままです。翻訳がない場合や未公開の場合、または `draft_token` を使用した場合、このオブジェクトは返されません。
+
 ## 認証情報を選ぶ
 
 - サービスの場合、`api_keys:manage` 権限のある管理者が設定 → API キーでキーを作成します。一度だけ表示される秘密値をサーバーのシークレットストアにコピーし、期限を設け、必要な[権限](roles.md)だけを付与します。`X-API-Key` か `Authorization: Bearer` を渡します。マシン用キーでユーザー管理やキーの追加発行はできません。

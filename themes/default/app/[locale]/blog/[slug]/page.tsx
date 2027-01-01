@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { getContentBySlug, createServerConfig } from '@mdhaps/sdk/server';
+import { createServerConfig } from '@mdhaps/sdk/server';
 import { sanitizeRichText } from '@/lib/sanitize';
 import { parseTags } from '@/lib/posts';
 import { PostCard } from '@/components/post-card';
@@ -10,7 +10,7 @@ import { PostHeading } from '@/components/post-heading';
 import { getImageMetadata } from '@/lib/media';
 import { Comments } from '@/components/comments';
 import { getDictionary } from '@/lib/i18n/get-dictionary';
-import { localizedContent } from '@/lib/i18n/translated-content';
+import { publishedContent } from '@/lib/i18n/published-content';
 import { localeOg } from '@/lib/i18n/config';
 import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
@@ -27,17 +27,11 @@ interface PageProps {
 export async function generateMetadata({ params: route }: PageProps): Promise<Metadata> {
   const params = await route;
   const locale = localeOrDefault(params.locale);
-  // Errors are swallowed here on purpose: error.tsx does not catch exceptions
-  // from generateMetadata, and the page component repeats the same fetch —
-  // if the API is down it throws there instead, where the error boundary
-  // does work. Metadata is a bonus; it must never decide the page's fate.
-  const post = await getContentBySlug(
-    'post',
-    params.slug,
-    createServerConfig({ revalidate: 60 })
-  ).catch(() => null);
-  if (!post) return {};
-  const { title, description, ogTitle, ogDescription } = (await localizedContent(post, locale)).seo;
+  // Metadata is optional. The page awaits the same result inside its error boundary.
+  const result = await publishedContent('post', params.slug, locale).catch(() => null);
+  if (!result) return {};
+  const { content: post, seo } = result;
+  const { title, description, ogTitle, ogDescription } = seo;
 
   return {
     title,
@@ -45,7 +39,7 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
     alternates: (await getRouting()).metadata(
       locale,
       `/blog/${post.slug}`,
-      post.published_locales ?? []
+      result.publishedLocales
     ),
     openGraph: {
       type: 'article',
@@ -54,7 +48,7 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
       publishedTime: post.published_at ?? undefined,
       // metadata openGraph objects replace rather than merge, so the layout's
       // og:locale must be repeated here
-      locale: localeOg[locale],
+      locale: localeOg[result.contentLocale],
     },
   };
 }
@@ -62,35 +56,30 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
 export default async function PostPage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
-  const config = createServerConfig({ revalidate: 60 });
-  const [{ localizedHref }, dict, post] = await Promise.all([
-    getRouting(),
-    getDictionary(locale),
-    getContentBySlug('post', params.slug, config),
-  ]);
-
-  if (!post) {
-    notFound();
-  }
-
-  // Translation and navigation only depend on the post. A navigation outage
-  // must not hide a readable article or suppress translation errors.
   type Neighbour = { slug: string; fields: { title?: string } };
   type Navigation = {
     newer?: Neighbour;
     older?: Neighbour;
     related?: Array<{ id: string; slug: string; fields: Record<string, string> }>;
   };
-  const [translated, navigation] = await Promise.all([
-    localizedContent(post, locale),
-    fetch(
-      `${config.apiUrl}/content/post/${encodeURIComponent(post.slug)}/navigation?locale=${encodeURIComponent(locale)}`,
-      { next: { revalidate: 60, tags: ['content-post', 'content'] } }
-    )
-      .then((response): Promise<Navigation> | null => (response.ok ? response.json() : null))
-      .catch(() => null),
+  const config = createServerConfig({ revalidate: 60 });
+  // Navigation is independent of the translation. Only the main detail
+  // request is authoritative for missing posts and server errors.
+  const navigation = fetch(
+    `${config.apiUrl}/content/post/${encodeURIComponent(params.slug)}/navigation?locale=${encodeURIComponent(locale)}`,
+    { next: { revalidate: 60, tags: ['content-post', 'content'] } }
+  )
+    .then((response): Promise<Navigation> | null => (response.ok ? response.json() : null))
+    .catch(() => null);
+  const [{ localizedHref }, dict, translated] = await Promise.all([
+    getRouting(),
+    getDictionary(locale),
+    publishedContent('post', params.slug, locale),
   ]);
-  const neighbours = navigation ?? {};
+
+  if (!translated) notFound();
+  const { content: post } = translated;
+  const neighbours = (await navigation) ?? {};
   const related = Array.isArray(neighbours.related) ? neighbours.related : [];
   const fields = translated.fields as Record<string, string>;
   const tags = parseTags(fields.tags);
@@ -117,7 +106,7 @@ export default async function PostPage({ params: route }: PageProps) {
     headline: title,
     description: fields.excerpt || undefined,
     datePublished: post.published_at || undefined,
-    inLanguage: locale,
+    inLanguage: translated.contentLocale,
     author: {
       '@type': 'Person',
       name: author,

@@ -14,6 +14,8 @@ Lesen Sie `items` und durchlaufen Sie `page` bis `pages`. Nutzen Sie den `slug` 
 
 In der Antwort auf `GET /api/content/{content_type}/{slug}` enthält `published_locales` die aktiven Sprachen mit veröffentlichten Übersetzungen. Verlassen Sie sich bei Entwürfen nicht auf dieses Feld. Ergänzen Sie für `hreflang` die Hauptsprache und prüfen Sie die Erreichbarkeit jeder Seite.
 
+Bei `post` und `page` können Sie mit `?include_translation=ru` an der Adresse des Eintrags das Original und eine Übersetzung zusammen abrufen. Das Objekt `published_translation` enthält `fields` und `meta` nur für eine veröffentlichte Übersetzung in einer aktiven Sprache. Die Originalfelder bleiben erhalten. Bei fehlender oder unveröffentlichter Übersetzung sowie bei Anfragen mit `draft_token` fehlt das Objekt.
+
 ## Zugangsdaten wählen
 
 - Für einen Dienst erstellt ein Administrator mit `api_keys:manage` unter Einstellungen → API-Schlüssel einen Schlüssel. Kopieren Sie das Geheimnis einmal in einen serverseitigen Geheimnisspeicher, setzen Sie ein Ablaufdatum und gewähren Sie nur erforderliche [Berechtigungen](roles.md). Übergeben Sie `X-API-Key` oder `Authorization: Bearer`. Maschinenschlüssel können weder Benutzer verwalten noch weitere Schlüssel ausstellen.

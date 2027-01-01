@@ -67,6 +67,13 @@ export interface ContentTypeResponse {
 export interface Content<TFields extends object = Record<string, unknown>> {
   /** Active published translations on the public single-item endpoint. */
   published_locales?: string[];
+  /** Only returned for a matching public post or page when explicitly requested. */
+  published_translation?: {
+    locale_code: string;
+    status: 'published';
+    fields: Record<string, unknown>;
+    meta: Record<string, unknown> | null;
+  } | null;
   id: string;
   content_type_id: string;
   slug: string;

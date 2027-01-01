@@ -65,6 +65,10 @@ export async function getContentTranslation(
     if (!response.ok) return null;
     const data = (await response.json()) as ContentTranslation;
     if (!data || typeof data !== 'object' || !data.fields) return null;
+    // Older APIs may omit these attributes. Never use an explicitly different
+    // language or an unpublished translation on a public page.
+    if (data.locale_code !== undefined && data.locale_code !== locale) return null;
+    if (!previewToken && data.status !== undefined && data.status !== 'published') return null;
     return data;
   } catch {
     return null;
@@ -85,10 +89,17 @@ export async function localizedContent(content: Content, locale: Locale) {
   const { fields, meta, slug } = content;
   // Detail responses list live translations. Older APIs may omit the list.
   // Preview uses its own uncached request and can still show draft translations.
-  const translation =
-    !content.published_locales || content.published_locales.includes(locale)
-      ? await getContentTranslation(content.content_type_id, slug, locale)
-      : null;
+  let translation: ContentTranslation | null = null;
+  if (!content.published_locales || content.published_locales.includes(locale)) {
+    const inline = content.published_translation;
+    translation =
+      content.status === 'published' &&
+      inline?.locale_code === locale &&
+      inline.status === 'published' &&
+      inline.fields
+        ? inline
+        : await getContentTranslation(content.content_type_id, slug, locale);
+  }
   const customTitle = meta?.title === (fields.title ?? slug) ? undefined : filled(meta?.title);
   const customDescription =
     meta?.description === (fields.excerpt ?? fields.meta_description)
@@ -96,6 +107,12 @@ export async function localizedContent(content: Content, locale: Locale) {
       : filled(meta?.description);
 
   return {
+    translated: translation !== null,
+    // A legacy API may omit the list, or the selected translation may have
+    // been withdrawn between the detail and fallback requests.
+    publishedLocales: translation
+      ? (content.published_locales ?? [locale])
+      : (content.published_locales ?? []).filter((code) => code !== locale),
     fields: overlayTranslatedFields(fields, translation),
     seo: {
       ogTitle:

@@ -14,6 +14,8 @@ curl -fsS "$API/content/post?page=1&limit=10"
 
 在 `GET /api/content/{content_type}/{slug}` 的响应中，`published_locales` 列出已有公开译文的启用语言。预览草稿时请勿依赖此字段。生成 `hreflang` 时请加上主语言，并确认各页面均可访问。
 
+对于 `post` 和 `page`，在内容地址后加上 `?include_translation=ru` 即可一次获取原文和一种译文。只有当语言已启用且译文已发布时，才会返回包含译文 `fields` 和 `meta` 的 `published_translation` 对象。原文字段保持不变。译文缺失、尚未发布或请求使用 `draft_token` 时，不会返回此对象。
+
 ## 选择凭据
 
 - 服务集成时，由拥有 `api_keys:manage` 权限的管理员在设置 → API 密钥中创建密钥。将只显示一次的密钥复制到服务器密钥库，设置有效期，仅授予必要的[权限](roles.md)。传入 `X-API-Key` 或 `Authorization: Bearer`。机器密钥无法管理用户或签发更多密钥。

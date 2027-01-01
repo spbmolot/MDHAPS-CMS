@@ -68,6 +68,31 @@ test('server reads and uncached preview preserve nested fields', async (t) => {
   assert.deepEqual(draft.fields.sections, sections);
 });
 
+test('include a single translation only when requested and retain the content tags', async (t) => {
+  const observed = [];
+  const published_translation = {
+    locale_code: 'fr',
+    fields: { title: 'Exemple' },
+    meta: null,
+    status: 'published',
+  };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    observed.push([url, init.next.tags]);
+    return Response.json({ fields: {}, published_translation });
+  });
+  const config = { apiUrl, revalidate: 60 };
+  const translated = await getContentBySlug('post', 'news', config, 'fr');
+  assert.deepEqual(translated.published_translation, published_translation);
+  await getContentBySlug('post', 'news', config);
+  await getContentBySlug('post', 'news', config, 'ru&require_preview=true');
+  const tags = ['content-post-news', 'content-post', 'content'];
+  assert.deepEqual(observed, [
+    [apiUrl + '/content/post/news?include_translation=fr', tags],
+    [apiUrl + '/content/post/news', tags],
+    [apiUrl + '/content/post/news?include_translation=ru%26require_preview%3Dtrue', tags],
+  ]);
+});
+
 test('long slugs keep shared cache tags without truncating the detail tag', async (t) => {
   const observed = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {

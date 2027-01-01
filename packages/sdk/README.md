@@ -67,6 +67,8 @@ export async function generateStaticParams() {
 }
 ```
 
+В серверном компоненте `getContentBySlug('post', slug, config, 'ru')` запрашивает запись и её опубликованный перевод одним запросом. Для `post` и `page` оригинал остаётся в `fields` и `meta`. Перевод на активном языке доступен в `published_translation`. Поле может отсутствовать, в том числе при работе со старым API. Предпросмотр по-прежнему использует `getContentPreview` без кеша.
+
 ## API
 
 ### `createClient(config)`

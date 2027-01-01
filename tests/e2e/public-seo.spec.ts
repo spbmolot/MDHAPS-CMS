@@ -52,6 +52,16 @@ test('Default advertises only published translations and uses the source canonic
       const response = await page.goto(SITE_URL + url);
       expect(response?.status()).toBe(200);
       expect(await page.title()).toEqual(title);
+      expect(await page.locator('article h1').first().textContent()).toBe(title);
+      const russian = canonical === '/ru' + path;
+      expect(await page.locator('meta[property="og:locale"]').getAttribute('content')).toBe(
+        russian ? 'ru_RU' : 'en_US'
+      );
+      const article = await page
+        .locator('article script[type="application/ld+json"]')
+        .first()
+        .textContent();
+      expect(JSON.parse(article!).inLanguage).toBe(russian ? 'ru' : 'en');
       const href = await page
         .locator('link[rel=canonical]')
         .getAttribute('href', { timeout: 2500 });

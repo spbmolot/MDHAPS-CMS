@@ -108,11 +108,15 @@ export async function getContent<TFields extends object = Record<string, unknown
 export async function getContentBySlug<TFields extends object = Record<string, unknown>>(
   contentType: string,
   slug: string,
-  config: ServerConfig
+  config: ServerConfig,
+  includeTranslation?: string
 ): Promise<Content<TFields> | null> {
+  const query = includeTranslation
+    ? `?include_translation=${encodeURIComponent(includeTranslation)}`
+    : '';
   try {
     return await fetchAPI<Content<TFields>>(
-      `content/${encodeURIComponent(contentType)}/${encodeURIComponent(slug)}`,
+      `content/${encodeURIComponent(contentType)}/${encodeURIComponent(slug)}${query}`,
       {
         ...config,
         tags: contentCacheTags(contentType, slug),

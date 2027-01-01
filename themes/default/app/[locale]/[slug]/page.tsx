@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { getContentBySlug, createServerConfig } from '@mdhaps/sdk/server';
 import { sanitizeRichText } from '@/lib/sanitize';
 import { PageBlocks, startsWithHero } from '@/components/page-blocks';
 import { formatDateLong } from '@/lib/posts';
-import { localizedContent } from '@/lib/i18n/translated-content';
+import { publishedContent } from '@/lib/i18n/published-content';
 import { localeOg } from '@/lib/i18n/config';
 import { getRouting } from '@/lib/i18n/routing';
 import { localeOrDefault, requireLocale } from '@/lib/i18n/require-locale';
@@ -21,31 +20,22 @@ interface PageProps {
 export async function generateMetadata({ params: route }: PageProps): Promise<Metadata> {
   const params = await route;
   const locale = localeOrDefault(params.locale);
-  // Errors are swallowed here on purpose — see the blog post page: metadata
-  // must never decide the page's fate, the page component repeats the fetch
-  // inside the error boundary's reach.
-  const page = await getContentBySlug(
-    'page',
-    params.slug,
-    createServerConfig({ revalidate: 60 })
-  ).catch(() => null);
-  if (!page) return {};
-  const { title, description, ogTitle, ogDescription } = (await localizedContent(page, locale)).seo;
+  // Metadata is optional. The page awaits the same result inside its error boundary.
+  const result = await publishedContent('page', params.slug, locale).catch(() => null);
+  if (!result) return {};
+  const { content: page, seo } = result;
+  const { title, description, ogTitle, ogDescription } = seo;
 
   return {
     title,
     description,
-    alternates: (await getRouting()).metadata(
-      locale,
-      `/${page.slug}`,
-      page.published_locales ?? []
-    ),
+    alternates: (await getRouting()).metadata(locale, `/${page.slug}`, result.publishedLocales),
     openGraph: {
       type: 'article',
       title: ogTitle ?? title,
       description: ogDescription ?? description,
       publishedTime: page.published_at ?? undefined,
-      locale: localeOg[locale],
+      locale: localeOg[result.contentLocale],
     },
   };
 }
@@ -53,14 +43,10 @@ export async function generateMetadata({ params: route }: PageProps): Promise<Me
 export default async function ContentPage({ params: route }: PageProps) {
   const params = await route;
   const locale = requireLocale(params.locale);
-  const config = createServerConfig({ revalidate: 60 });
-  const page = await getContentBySlug('page', params.slug, config);
+  const result = await publishedContent('page', params.slug, locale);
+  if (!result) notFound();
 
-  if (!page) {
-    notFound();
-  }
-
-  const { fields } = await localizedContent(page, locale);
+  const { content: page, fields } = result;
   const title = typeof fields.title === 'string' && fields.title ? fields.title : page.slug;
   const bodyHtml =
     [fields.body, fields.content].find((v): v is string => typeof v === 'string' && !!v) ?? '';
