@@ -3,6 +3,17 @@ import { expect, test } from '@playwright/test';
 import { ADMIN_URL, API_URL, SITE_URL } from './env';
 import { apiHeaders, login } from './helpers';
 
+// TLS terminates at the reverse proxy. A second network hop to the HTTP
+// listener during locale routing would incorrectly try to speak TLS to it.
+const behindProxy = {
+  headers: {
+    'X-Forwarded-Proto': 'https',
+    'X-Forwarded-Host': 'site.example.test',
+    'Accept-Language': 'en',
+  },
+  maxRedirects: 0,
+};
+
 test('a reserved path cannot be published and a renamed page matches its preview', async ({
   page,
   request,
@@ -34,12 +45,21 @@ test('a reserved path cannot be published and a renamed page matches its preview
   try {
     const url = base + '/' + slug;
     const preview = await request.post(url + '/preview-token', { headers });
-    await page.goto(
-      SITE_URL + '/' + slug + '?preview_token=' + (await preview.json()).preview_token
-    );
+    const previewUrl =
+      SITE_URL + '/' + slug + '?preview_token=' + (await preview.json()).preview_token;
+    const privatePage = await request.get(previewUrl, behindProxy);
+    expect(privatePage.status()).toBe(200);
+    expect(privatePage.headers()['cache-control']).toContain('no-store');
+    expect(privatePage.headers()['referrer-policy']).toBe('no-referrer');
+    expect(privatePage.headers()['x-robots-tag']).toContain('noindex');
+    const hidden = await request.get(SITE_URL + '/' + slug, behindProxy);
+    expect(hidden.status()).toBe(404);
+    expect(hidden.headers()['cache-control']).toContain('no-store');
+    await page.goto(previewUrl);
     await expect(page.locator('h1')).toHaveText(fields.title);
     expect((await request.post(url + '/publish', { headers })).ok()).toBeTruthy();
-    await page.goto(SITE_URL + '/' + slug);
+    const published = await page.goto(SITE_URL + '/' + slug);
+    expect(published?.status()).toBe(200);
     await expect(page.locator('h1')).toHaveText(fields.title);
     expect((await request.get(SITE_URL + '/missing-' + slug)).status()).toBe(404);
   } finally {
@@ -84,6 +104,25 @@ test('published blog cards and the article show the same translation and source 
       }
     );
     expect(translation.status()).toBe(201);
+    const article = SITE_URL + '/blog/' + slug;
+    const response = await request.get(article, behindProxy);
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(title);
+    expect((await request.get(article + '%2Fextra', behindProxy)).status()).toBe(404);
+    const query = '?from=a%2Fb&tag=one&tag=two';
+    const localized = await request.get(article + query, {
+      ...behindProxy,
+      headers: { ...behindProxy.headers, 'Accept-Language': 'ru' },
+    });
+    expect(localized.status()).toBe(302);
+    expect(localized.headers().location).toBe('/ru/blog/' + slug + query);
+    // Client-side navigation asks for the current route even on a first visit.
+    const flight = await request.get(article + '?_rsc=', {
+      ...behindProxy,
+      headers: { ...behindProxy.headers, 'Accept-Language': 'ru', RSC: '1' },
+    });
+    expect(flight.status()).toBe(200);
+    expect(flight.headers()['content-type']).toContain('text/x-component');
     for (const path of ['/ru/blog', '/ru', '/ru/blog/' + slug, '/fr/blog', '/fr/blog/' + slug]) {
       await expect(async () => {
         await page.goto(SITE_URL + path);
@@ -108,3 +147,77 @@ test('published blog cards and the article show the same translation and source 
     await request.delete(base + '/' + slug, { headers });
   }
 });
+
+for (const type of ['page', 'post']) {
+  test(`missing HTML cannot mask a new or republished ${type}`, async ({ request }) => {
+    const headers = await apiHeaders(request);
+    const slug = `publish-${type}-${Date.now()}`;
+    const base = API_URL + '/api/content/' + type;
+    const api = base + '/' + slug;
+    const site = SITE_URL + (type === 'post' ? '/blog/' : '/') + slug;
+    const original = 'Original ' + slug;
+    const revised = 'Revised ' + slug;
+
+    // A positive ISR entry is invalidated asynchronously. Wait for that job,
+    // never retry the first public request after publishing a missing page.
+    async function waitForInvalidation() {
+      await expect
+        .poll(
+          async () => {
+            const response = await request.get(API_URL + '/api/health/operations', { headers });
+            expect(response.status()).toBe(200);
+            return (await response.json()).jobs.theme;
+          },
+          { timeout: 15_000 }
+        )
+        .toMatchObject({ enabled: true, pending: 0 });
+    }
+
+    async function missing() {
+      const response = await request.get(site, behindProxy);
+      expect(response.status()).toBe(404);
+      expect(response.headers()['cache-control']).toContain('no-store');
+      const html = await response.text();
+      expect(html.includes(original) || html.includes(revised)).toBe(false);
+    }
+
+    async function publish(title: string) {
+      expect((await request.post(api + '/publish', { headers })).ok()).toBeTruthy();
+      const first = await request.get(site, behindProxy);
+      expect(first.status()).toBe(200);
+      expect((await first.text()).includes(title)).toBe(true);
+      await waitForInvalidation();
+      // Prime the published entry once the background job has finished.
+      const warm = await request.get(site, behindProxy);
+      expect(warm.status()).toBe(200);
+      expect((await warm.text()).includes(title)).toBe(true);
+    }
+
+    const created = await request.post(base, {
+      headers,
+      data: { slug, fields: { title: original, body: 'Original text' } },
+    });
+    expect(created.status()).toBe(201);
+    try {
+      await waitForInvalidation();
+      await missing();
+      await publish(original);
+      expect((await request.post(api + '/unpublish', { headers })).ok()).toBeTruthy();
+      await waitForInvalidation();
+      await missing();
+      const update = await request.put(api, {
+        headers,
+        data: { fields: { title: revised, body: 'Private draft' } },
+      });
+      expect(update.ok()).toBeTruthy();
+      await waitForInvalidation();
+      await missing();
+      await publish(revised);
+    } finally {
+      expect((await request.delete(api, { headers })).ok()).toBeTruthy();
+    }
+    await waitForInvalidation();
+    await missing();
+    await missing();
+  });
+}

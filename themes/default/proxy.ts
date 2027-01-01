@@ -128,7 +128,7 @@ function previewRewrite(
   }
   if (!type || !slug) return null;
 
-  const url = request.nextUrl.clone();
+  const url = new URL(request.url);
   url.pathname = `/${locale}/preview/${type}/${slug}`;
   const response = NextResponse.rewrite(url);
   response.headers.set('Cache-Control', 'private, no-store');
@@ -152,7 +152,7 @@ export async function proxy(request: NextRequest) {
   if (preview) return preview;
 
   const rewriteToDefault = () => {
-    const url = request.nextUrl.clone();
+    const url = new URL(request.url);
     url.pathname = `/${primary}${pathname === '/' ? '' : pathname}`;
     return NextResponse.rewrite(url);
   };
@@ -177,7 +177,7 @@ export async function proxy(request: NextRequest) {
     if (apiBase) {
       const locale = await detectLocale(request, apiBase);
       if (locale && active.includes(locale) && locale !== primary) {
-        const url = request.nextUrl.clone();
+        const url = new URL(request.url);
         url.pathname = `/${locale}${pathname === '/' ? '' : pathname}`;
         return NextResponse.redirect(url, 302);
       }

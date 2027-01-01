@@ -13,6 +13,13 @@ const apiOrigin = (
   .replace(/\/api$/, '');
 
 const nextConfig = {
+  // Keep the server's original origin for local rewrites. NextURL turns
+  // loopback IPs into localhost, forcing Next to proxy a request to itself.
+  skipProxyUrlNormalize: true,
+  // Keep the 60-second shared cache for published pages. A longer expiry
+  // also lets browsers serve old translations while revalidating.
+  expireTime: 60,
+  cacheHandler: require.resolve('./published-cache.cjs'),
   // eslint-disable-next-line @typescript-eslint/no-var-requires -- This configuration uses CommonJS.
   outputFileTracingRoot: require('node:path').resolve(__dirname, '../..'),
   transpilePackages: ['@mdhaps/sdk'],

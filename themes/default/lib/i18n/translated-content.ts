@@ -83,7 +83,12 @@ const filled = (value: unknown): string | undefined =>
  */
 export async function localizedContent(content: Content, locale: Locale) {
   const { fields, meta, slug } = content;
-  const translation = await getContentTranslation(content.content_type_id, slug, locale);
+  // Detail responses list live translations. Older APIs may omit the list.
+  // Preview uses its own uncached request and can still show draft translations.
+  const translation =
+    !content.published_locales || content.published_locales.includes(locale)
+      ? await getContentTranslation(content.content_type_id, slug, locale)
+      : null;
   const customTitle = meta?.title === (fields.title ?? slug) ? undefined : filled(meta?.title);
   const customDescription =
     meta?.description === (fields.excerpt ?? fields.meta_description)
