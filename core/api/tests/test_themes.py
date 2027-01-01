@@ -1,5 +1,6 @@
 """Theme discovery and theme settings API."""
 
+import asyncio
 import json
 
 import pytest
@@ -18,6 +19,24 @@ def clean_theme_settings():
     if path.exists():
         path.unlink()
 
+
+
+def test_public_theme_files_are_read_outside_the_event_loop(api, monkeypatch):
+    from app.api import themes
+
+    client, _ = api
+    original = themes.load_theme_settings
+    reads = []
+
+    def check_io(settings):
+        with pytest.raises(RuntimeError, match="no running event loop"):
+            asyncio.get_running_loop()
+        reads.append(True)
+        return original(settings)
+
+    monkeypatch.setattr(themes, "load_theme_settings", check_io)
+    assert client.get("/api/settings/theme").status_code == 200
+    assert reads
 
 
 def test_public_theme_settings_no_auth(api):

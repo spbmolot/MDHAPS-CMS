@@ -260,47 +260,9 @@ def setup_middleware(app: FastAPI, settings: Settings) -> None:
             allowed_hosts=allowed_hosts,
         )
 
-    # Security headers middleware
-    @app.middleware("http")
-    async def add_security_headers(request, call_next):
-        response = await call_next(request)
+    from app.security.response_headers import ResponseHeadersMiddleware
 
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-XSS-Protection"] = "1; mode=block"
-        if (
-            request.url.path.startswith("/api/auth/")
-            or "draft_token" in request.query_params
-            or any(
-                header in request.headers
-                for header in ("x-mdhaps-session", "authorization", "x-api-key")
-            )
-        ):
-            response.headers["Cache-Control"] = "private, no-store"
-        if request.url.path.startswith("/api/"):
-            # Shared paths (e.g. content reads) have separate anonymous/browser representations.
-            response.headers.add_vary_header("X-MDHAPS-Session")
-
-        # User uploads (e.g. SVG) must never run scripts when opened directly
-        if request.url.path.startswith("/uploads/"):
-            response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-
-        forwarded_proto = request.headers.get("x-forwarded-proto", request.url.scheme)
-        if forwarded_proto == "https":
-            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-
-        return response
-
-    # Request ID middleware
-    @app.middleware("http")
-    async def add_request_id(request, call_next):
-        import uuid
-
-        request_id = str(uuid.uuid4())
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request_id
-
-        return response
+    app.add_middleware(ResponseHeadersMiddleware)
 
 
 # Create app instance

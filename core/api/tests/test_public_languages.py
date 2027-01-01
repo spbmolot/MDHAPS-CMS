@@ -60,3 +60,26 @@ def test_locale_configuration_invalidates_cached_language_links(api, monkeypatch
     tags.clear()
     assert client.delete("/api/i18n/locales/en", headers=headers).status_code == 204
     assert tags == ["content"]
+
+
+def test_public_translation_uses_the_requested_post_and_active_locale(api):
+    client, headers = api
+    create_locale(client, headers, "en", "English", "English", is_default=True)
+    create_locale(client, headers, "ru")
+    create_locale(client, headers, "fr", "French", "Français")
+    create_post(client, headers, slug="one")
+    create_post(client, headers, slug="two")
+    create_translation(client, headers, "one", "ru", "published", {"title": "First"})
+    create_translation(client, headers, "one", "fr", "draft", {"title": "Private"})
+    create_translation(client, headers, "two", "fr", "published", {"title": "Second"})
+
+    def read(slug, language):
+        return client.get(f"/api/i18n/content/post/{slug}/translations/{language}")
+
+    for slug, language in [("one", "fr"), ("two", "ru"), ("one", "es"), ("missing", "fr")]:
+        assert read(slug, language).status_code == 404
+    assert read("one", "ru").json()["fields"]["title"] == "First"
+    assert read("two", "fr").json()["fields"]["title"] == "Second"
+    assert client.put("/api/i18n/locales/ru", headers=headers, json={"is_active": False}).status_code == 200
+    assert read("one", "ru").status_code == 404
+    assert read("two", "fr").json()["fields"]["title"] == "Second"

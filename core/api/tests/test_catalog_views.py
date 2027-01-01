@@ -128,6 +128,67 @@ def test_public_neighbours_include_old_posts_and_only_live_accurate_translations
     assert view("further", "ru").json()["newer"] is None
 
 
+def test_navigation_reuses_statements_but_not_locale_or_publication_state(api):
+    client, admin = api
+    create_locale(client, admin, "en", "English", "English", is_default=True)
+    create_locale(client, admin, "ru")
+    for slug in ("park", "garden"):
+        create_post(client, admin, slug, fields={"title": slug, "body": "Text", "tags": "city"})
+    create_translation(
+        client, admin, "garden", "ru", "published", fields={"title": "Сад", "tags": "city"}
+    )
+
+    async def check_reuse():
+        async with get_session_context() as session:
+            connection = (await session.connection()).sync_connection
+            statements = []
+
+            def record(conn, clause, multiparams, params, options):
+                statements.append(clause)
+
+            event.listen(connection, "before_execute", record)
+            try:
+                first = await navigation("park", session, "ru")
+                second = await navigation("garden", session, "en")
+            finally:
+                event.remove(connection, "before_execute", record)
+            assert first["related"][0]["fields"]["title"] == "Сад"
+            assert second["related"][0]["fields"]["title"] == "park"
+            assert len(statements) == 8
+            assert all(a is b for a, b in zip(statements[:4], statements[4:], strict=True))
+
+    asyncio.run(check_reuse())
+
+    def view():
+        response = client.get("/api/content/post/park/navigation", params={"locale": "ru"})
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    def check_title(title):
+        data = view()
+        neighbour = data["newer"] or data["older"]
+        assert neighbour["fields"]["title"] == title
+        assert [item["fields"]["title"] for item in data["related"]] == [title]
+
+    check_title("Сад")
+    for active in (False, True):
+        response = client.put("/api/i18n/locales/ru", headers=admin, json={"is_active": active})
+        assert response.status_code == 200, response.text
+        check_title("Сад" if active else "garden")
+
+    base = "/api/content/post/garden"
+    assert client.post(base + "/unpublish", headers=admin).status_code == 200
+    assert view() == {"newer": None, "older": None, "related": []}
+    assert client.get(base + "/navigation", params={"locale": "ru"}).status_code == 404
+    assert client.post(base + "/publish", headers=admin).status_code == 200
+    check_title("Сад")
+    assert (
+        client.delete("/api/i18n/content/post/garden/translations/ru", headers=admin).status_code
+        == 204
+    )
+    check_title("garden")
+
+
 def test_navigation_orders_legacy_missing_dates_and_simultaneous_publications(api):
     # Mixed rows may have equal effective dates but different creation dates.
     client, _ = api

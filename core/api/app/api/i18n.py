@@ -2,7 +2,7 @@
 
 import copy
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
@@ -55,11 +55,11 @@ class LocaleCreate(BaseModel):
 
 
 class LocaleUpdate(BaseModel):
-    name: Optional[str] = None
-    native_name: Optional[str] = None
-    is_default: Optional[bool] = None
-    is_active: Optional[bool] = None
-    direction: Optional[str] = None
+    name: str | None = None
+    native_name: str | None = None
+    is_default: bool | None = None
+    is_active: bool | None = None
+    direction: str | None = None
 
 
 class LocaleResponse(BaseModel):
@@ -82,7 +82,7 @@ class SourceExpectation(BaseModel):
 class TranslationCreate(SourceExpectation):
     locale_code: str
     fields: dict
-    meta: Optional[dict] = None
+    meta: dict | None = None
     status: str = Field(default="draft", pattern="^(draft|review|published)$")
 
 
@@ -90,9 +90,9 @@ class TranslationUpdate(SourceExpectation):
     confirm_numbers: bool = Field(False, strict=True)
     expected_version: int | None = Field(None, ge=1, strict=True)
     expected_id: str | None = Field(None, min_length=1)
-    fields: Optional[dict] = None
-    meta: Optional[dict] = None
-    status: Optional[str] = Field(None, pattern="^(draft|review|published)$")
+    fields: dict | None = None
+    meta: dict | None = None
+    status: str | None = Field(None, pattern="^(draft|review|published)$")
 
 
 class TranslationResponse(BaseModel):
@@ -103,10 +103,10 @@ class TranslationResponse(BaseModel):
     locale_code: str
     locale_name: str
     fields: dict
-    meta: Optional[dict]
+    meta: dict | None
     status: str
     progress: int
-    translated_by: Optional[str]
+    translated_by: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -129,7 +129,7 @@ async def list_locales(
     query = select(Locale).order_by(Locale.is_default.desc(), Locale.name)
 
     if active_only:
-        query = query.where(Locale.is_active == True)
+        query = query.where(Locale.is_active.is_(True))
 
     result = await session.execute(query)
     locales = list(result.scalars().all())
@@ -169,9 +169,9 @@ async def create_locale(
     # If setting as default, unset other defaults
     if data.is_default:
         await session.execute(
-            select(Locale).where(Locale.is_default == True)
+            select(Locale).where(Locale.is_default.is_(True))
         )
-        result = await session.execute(select(Locale).where(Locale.is_default == True))
+        result = await session.execute(select(Locale).where(Locale.is_default.is_(True)))
         for loc in result.scalars().all():
             loc.is_default = False
 
@@ -255,7 +255,7 @@ async def update_locale(
         if not locale.is_default:
             search_reindex_needed = True
         # Unset other defaults
-        result = await session.execute(select(Locale).where(Locale.is_default == True))
+        result = await session.execute(select(Locale).where(Locale.is_default.is_(True)))
         for loc in result.scalars().all():
             loc.is_default = False
         locale.is_default = True
@@ -493,7 +493,7 @@ async def list_translations(
 
     # Get all active locales
     result = await session.execute(
-        select(Locale).where(Locale.is_active == True).order_by(Locale.is_default.desc(), Locale.name)
+        select(Locale).where(Locale.is_active.is_(True)).order_by(Locale.is_default.desc(), Locale.name)
     )
     all_locales = list(result.scalars().all())
 
@@ -587,14 +587,19 @@ async def get_translation(
     the same visibility, but only within this translation endpoint.
     """
     drafts_visible = can_see_drafts(current_user)
-    # Find content
-    result = await session.execute(
-        select(Content).where(
-            Content.content_type_id == content_type,
-            Content.slug == slug,
+    # Resolve visibility and translation against one snapshot. Keep the outer
+    # joins for a missing locale and for previews without a live translation.
+    found = await session.execute(
+        select(Content, Locale, ContentTranslation)
+        .select_from(Content)
+        .outerjoin(Locale, Locale.code == locale_code)
+        .outerjoin(
+            ContentTranslation,
+            (ContentTranslation.content_id == Content.id) & (ContentTranslation.locale_id == Locale.id),
         )
+        .where(Content.content_type_id == content_type, Content.slug == slug)
     )
-    content = result.scalar_one_or_none()
+    content, locale, translation = found.one_or_none() or (None, None, None)
     drafts_visible = drafts_visible or bool(
         content and draft_token and content_preview_token_allows(draft_token, content, settings)
     )
@@ -605,26 +610,11 @@ async def get_translation(
             detail=f"Content not found: {content_type}/{slug}",
         )
 
-    # Find locale
-    result = await session.execute(
-        select(Locale).where(Locale.code == locale_code)
-    )
-    locale = result.scalar_one_or_none()
-
     if not locale or (not drafts_visible and not locale.is_active):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Locale '{locale_code}' not found",
         )
-
-    # Find translation
-    result = await session.execute(
-        select(ContentTranslation).where(
-            ContentTranslation.content_id == content.id,
-            ContentTranslation.locale_id == locale.id,
-        )
-    )
-    translation = result.scalar_one_or_none()
 
     from app.api.content import preview_revision
     revision = await preview_revision(session, draft_token, content, settings)
@@ -960,7 +950,7 @@ async def get_translation_stats(
 
     # Total locales
     result = await session.execute(
-        select(func.count(Locale.id)).where(Locale.is_active == True)
+        select(func.count(Locale.id)).where(Locale.is_active.is_(True))
     )
     total_locales = result.scalar() or 0
 

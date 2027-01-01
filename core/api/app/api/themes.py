@@ -204,8 +204,10 @@ async def set_active_theme(
     return await list_themes(settings=settings, current_user=current_user)
 
 
+# Reading overrides and scanning theme manifests are synchronous file operations.
+# Run them in FastAPI's thread pool, outside the event loop serving public pages.
 @router.get("/settings/theme", response_model=ThemeSettingsResponse)
-async def get_theme_settings(
+def get_theme_settings(
     response: Response,
     settings: Settings = Depends(get_settings),
 ) -> ThemeSettingsResponse:

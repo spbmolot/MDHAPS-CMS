@@ -1,11 +1,12 @@
 """Compact public cards, article navigation and editor activity for large catalogues."""
 from collections import Counter
 from datetime import UTC, datetime, time, timedelta
-from typing import Annotated
+from functools import lru_cache
+from typing import Annotated, NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-from sqlalchemy import and_, func, or_, select, union_all
+from sqlalchemy import ColumnElement, Select, and_, bindparam, func, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.datetimes import normalize_datetime_to_utc, utc_now
@@ -95,7 +96,7 @@ def tags(value):
     return {v.strip() for v in values if isinstance(v, str) and v.strip()}
 
 
-def _live_translation(locale: str | None):
+def _live_translation(locale: str | ColumnElement[str] | None):
     return and_(
         ContentTranslation.content_id == Content.id,
         ContentTranslation.locale_id
@@ -153,11 +154,12 @@ _PUBLISHED_POST = and_(Content.content_type_id == "post", Content.status == "pub
 _TAG_BATCH = 128
 
 
-def _known_posts(session, ids):
+def _known_posts(sqlite: bool):
     # All IDs came from a published-post query. Recheck visibility before
     # returning data. Without the hint, SQLite often scans all published
     # posts instead of seeking the few IDs by primary key.
-    if session.get_bind().dialect.name == "sqlite":
+    ids = bindparam("post_ids", expanding=True)
+    if sqlite:
         return and_(
             Content.id.in_(ids),
             func.likely(Content.content_type_id == "post"),
@@ -213,24 +215,81 @@ def _post_slice(size, *, anchor=None, newer=False):
     return select(merged.c.id).order_by(*order).limit(size)
 
 
+class _NavigationQueries(NamedTuple):
+    anchor: Select
+    recent: Select
+    tags: Select
+    cards: Select
+
+
+@lru_cache(maxsize=2)
+def _navigation_queries(sqlite: bool) -> _NavigationQueries:
+    """Share only SQL expression trees. Every request reads live rows with its own parameters."""
+    translated = _live_translation(bindparam("target_locale"))
+    candidates = (
+        select(
+            Content.id,
+            Content.fields["tags"].label("original"),
+            ContentTranslation.fields["tags"].label("translated"),
+        )
+        .select_from(Content)
+        .outerjoin(ContentTranslation, translated)
+    )
+    current = (
+        candidates.where(_PUBLISHED_POST, Content.slug == bindparam("target_slug"))
+        .add_columns(
+            func.coalesce(Content.published_at, Content.created_at).label("date"),
+            Content.created_at,
+        )
+        .cte()
+    )
+    # Keep comparison in SQL, including SQLite timestamps with mixed precision.
+    anchor = select(
+        current,
+        _post_slice(1, anchor=current, newer=True).scalar_subquery().label("newer"),
+        _post_slice(1, anchor=current).scalar_subquery().label("older"),
+    )
+    known = _known_posts(sqlite)
+    cards = (
+        select(
+            Content.id,
+            Content.slug,
+            Content.published_at,
+            Content.fields,
+            ContentTranslation.fields,
+        )
+        .select_from(Content)
+        .outerjoin(ContentTranslation, translated)
+        .where(known)
+    )
+    return _NavigationQueries(
+        anchor=anchor,
+        recent=_post_slice(_TAG_BATCH + 1),
+        tags=candidates.where(known),
+        cards=cards,
+    )
+
+
 def _localized_tags(row):
     return tags(
         overlay_translation_fields({"tags": row.original}, {"tags": row.translated})["tags"]
     )
 
 
-async def _related(session, candidates, anchor, locale):
+async def _related(session, queries: _NavigationQueries, anchor, locale):
     shared = _localized_tags(anchor)
     if not shared:
         return []
 
     # The recent prefix bounds JSON decoding, even for a tag unique to the anchor.
-    recent = (await session.execute(_post_slice(_TAG_BATCH + 1))).scalars().all()
+    recent = (await session.execute(queries.recent)).scalars().all()
     positions = {key: i for i, key in enumerate(recent) if key != anchor.id}
     ranked = []
     frequency = Counter()
     if positions:
-        rows = await session.execute(candidates.where(_known_posts(session, list(positions))))
+        rows = await session.execute(
+            queries.tags, {"post_ids": list(positions), "target_locale": locale}
+        )
         for row in rows:
             matches = shared & _localized_tags(row)
             if matches:
@@ -246,13 +305,17 @@ async def _related(session, candidates, anchor, locale):
         # the index probe, never from the score. E.g. garden + unique seeks
         # only 'unique' instead of looking up every article about gardens.
         probes = shared.difference(tag for tag, _ in frequency.most_common(floor))
-        seeds = matching_tags(
-            select(Content.id, tag_index.c.locale_id).select_from(Content).where(
-                _PUBLISHED_POST, Content.id != anchor.id, Content.id.not_in(recent)
-            ),
-            probes,
-            locale,
-        ).distinct().subquery()
+        seeds = (
+            matching_tags(
+                select(Content.id, tag_index.c.locale_id)
+                .select_from(Content)
+                .where(_PUBLISHED_POST, Content.id != anchor.id, Content.id.not_in(recent)),
+                probes,
+                locale,
+            )
+            .distinct()
+            .subquery()
+        )
         idx = tag_index.alias("points")
         score = func.count().label("score")
         archive = (
@@ -284,52 +347,19 @@ async def navigation(slug: str, session: Session, locale: str = Query("", max_le
     """Resolve a post's neighbours and three related articles in publication order."""
     if "\0" in slug or "\0" in locale:
         raise HTTPException(422, "Invalid slug or locale")
-    translated = _live_translation(locale)
-    candidates = (
-        select(
-            Content.id,
-            Content.fields["tags"].label("original"),
-            ContentTranslation.fields["tags"].label("translated"),
-        )
-        .select_from(Content)
-        .outerjoin(ContentTranslation, translated)
-    )
-    current = (
-        candidates.where(_PUBLISHED_POST, Content.slug == slug)
-        .add_columns(
-            func.coalesce(Content.published_at, Content.created_at).label("date"),
-            Content.created_at,
-        )
-        .cte()
-    )
-    # Keep comparison in SQL, including SQLite timestamps with mixed precision.
+    queries = _navigation_queries(session.get_bind().dialect.name == "sqlite")
     anchor = (
-        await session.execute(
-            select(
-                current,
-                _post_slice(1, anchor=current, newer=True).scalar_subquery().label("newer"),
-                _post_slice(1, anchor=current).scalar_subquery().label("older"),
-            )
-        )
+        await session.execute(queries.anchor, {"target_slug": slug, "target_locale": locale})
     ).one_or_none()
     if anchor is None:
         raise HTTPException(404, "Post not found")
     newer, older = anchor.newer, anchor.older
-    related = await _related(session, candidates, anchor, locale)
+    related = await _related(session, queries, anchor, locale)
     ids = set(related) | {x for x in (older, newer) if x}
     cards = {}
     if ids:
         rows = await session.execute(
-            select(
-                Content.id,
-                Content.slug,
-                Content.published_at,
-                Content.fields,
-                ContentTranslation.fields,
-            )
-            .select_from(Content)
-            .outerjoin(ContentTranslation, translated)
-            .where(_known_posts(session, ids))
+            queries.cards, {"post_ids": list(ids), "target_locale": locale}
         )
         for key, name, date, original, overlay in rows:
             fields = overlay_translation_fields(original, overlay)
