@@ -16,7 +16,9 @@ import hmac
 import re
 import time
 from collections.abc import Callable, Coroutine
+from contextvars import ContextVar
 from datetime import UTC, date, datetime
+from threading import Event
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
@@ -48,6 +50,9 @@ _flusher: asyncio.Task | None = None
 # clickhouse_connect rejects concurrent operations in the same session.
 _client_lock = asyncio.Lock()
 _active_io: asyncio.Task | None = None
+# asyncio.to_thread copies the context into each synchronous report. Cancelling
+# one HTTP request must never cancel another reader or an in-flight insert.
+_stop_reading: ContextVar[Event | None] = ContextVar("analytics_stop_reading", default=None)
 T = TypeVar("T")
 
 
@@ -268,7 +273,7 @@ async def _ensure_client() -> Client | None:
         _client = await asyncio.to_thread(_connect_sync)
         logger.info("ClickHouse connected", host=_settings.clickhouse_host, database=_settings.clickhouse_database)
     except Exception as e:  # noqa: BLE001
-        logger.warning("ClickHouse unavailable, analytics events are kept in memory", error=str(e))
+        logger.warning("ClickHouse unavailable, analytics events are kept in memory", error=type(e).__name__)
     return _client
 
 
@@ -317,11 +322,11 @@ async def _write_buffers(client: Client, *, for_report: bool = False) -> int:
             _trim(buffer)
             _client = None
             _in_flight = 0
-            logger.warning("ClickHouse insert failed, will retry", table=table, rows=len(rows), error=str(e))
+            logger.warning("ClickHouse insert failed, will retry", table=table, rows=len(rows), error=type(e).__name__)
             try:
                 await asyncio.to_thread(client.close)
             except Exception as close_error:
-                logger.warning("Closing failed ClickHouse client", error=str(close_error))
+                logger.warning("Closing failed ClickHouse client", error=type(close_error).__name__)
             if for_report:
                 # Do not reconnect and generate a snapshot missing the failed batch.
                 raise AnalyticsUnavailable from e
@@ -353,7 +358,7 @@ async def _flush_loop() -> None:
         try:
             await flush()
         except Exception as e:  # noqa: BLE001 - the loop must survive anything
-            logger.error("Analytics flush failed", error=str(e))
+            logger.error("Analytics flush failed", error=type(e).__name__)
 
 
 async def init_analytics(settings: Settings) -> None:
@@ -382,7 +387,7 @@ async def _drain_and_close() -> None:
         try:
             await _flush_locked()
         except Exception as e:  # noqa: BLE001
-            logger.warning("Analytics flush failed at shutdown", error=str(e))
+            logger.warning("Analytics flush failed at shutdown", error=type(e).__name__)
         if queued := buffer_status()["queued"]:
             logger.warning("Analytics events still queued at shutdown", rows=queued)
     client, _client = _client, None
@@ -397,6 +402,9 @@ class AnalyticsUnavailable(Exception):
 
 
 def _rows(client: Client, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    stopped = _stop_reading.get()
+    if stopped is not None and stopped.is_set():
+        raise AnalyticsUnavailable
     result = client.query(sql, parameters=params)
     return [dict(zip(result.column_names, row, strict=False)) for row in result.result_rows]
 
@@ -470,21 +478,45 @@ async def _report(fn, *args: Any) -> dict[str, Any]:
     if not analytics_enabled():
         return {"enabled": False}
 
-    async def read():
-        client = await _ensure_client()
-        if client is None:
-            raise AnalyticsUnavailable
-        await _write_buffers(client, for_report=True)
-        return await asyncio.to_thread(fn, client, _db(), *args)
+    started = time.monotonic()
+    stopped = Event()
+    stage = "waiting"
 
+    async def read():
+        nonlocal stage
+        if stopped.is_set():
+            raise AnalyticsUnavailable
+        stage = "connecting"
+        client = await _ensure_client()
+        if client is None or stopped.is_set():
+            raise AnalyticsUnavailable
+        stage = "writing"
+        await _write_buffers(client, for_report=True)
+        if stopped.is_set():
+            raise AnalyticsUnavailable
+        stage = "reading"
+        token = _stop_reading.set(stopped)
+        try:
+            return await asyncio.to_thread(fn, client, _db(), *args)
+        finally:
+            _stop_reading.reset(token)
+
+    deadline = asyncio.timeout(REPORT_TIMEOUT_SECONDS)
     try:
-        async with asyncio.timeout(REPORT_TIMEOUT_SECONDS):
+        async with deadline:
             return await _serialized(read)
     except AnalyticsUnavailable:
         raise
     except Exception as e:
-        logger.error("Analytics query failed", error=str(e))
+        logger.error(
+            "Analytics report timed out" if deadline.expired() else "Analytics query failed",
+            error=type(e).__name__, stage=stage, elapsed_ms=round((time.monotonic() - started) * 1000),
+        )
         raise AnalyticsUnavailable from e
+    finally:
+        # The current operation still owns the session. Stop between queries
+        # instead of starting the rest of a report that nobody is waiting for.
+        stopped.set()
 
 
 async def summary(days: int) -> dict[str, Any]:

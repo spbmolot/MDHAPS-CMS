@@ -143,6 +143,79 @@ async def test_slow_insert_is_visible_and_waiting_report_has_a_deadline(writer, 
     report.assert_not_called()
 
 
+@pytest.mark.parametrize("stage", ["connecting", "writing", "reading"])
+@pytest.mark.parametrize("expired", [False, True], ids=["disconnect", "timeout"])
+async def test_abandoned_report_stops_between_operations(writer, monkeypatch, stage, expired):
+    entered, resume = threading.Event(), threading.Event()
+    log = Mock()
+    monkeypatch.setattr(analytics, "logger", log)
+    if expired:
+        monkeypatch.setattr(analytics, "REPORT_TIMEOUT_SECONDS", 0.4)
+
+    def block():
+        entered.set()
+        assert resume.wait(10)
+
+    def connect():
+        block()
+        return writer
+
+    def query(*args, **kwargs):
+        block()
+        return Mock(column_names=[], result_rows=[])
+
+    if stage == "connecting":
+        monkeypatch.setattr(analytics, "_client", None)
+        monkeypatch.setattr(analytics, "_connect_sync", connect)
+    elif stage == "writing":
+        writer.insert.side_effect = lambda *args, **kwargs: block()
+    else:
+        writer.query.side_effect = query
+    report = Mock(side_effect=analytics._summary_sync)
+    assert queue("/before")
+    pending = asyncio.create_task(analytics._report(report, 7))
+    try:
+        assert await asyncio.to_thread(entered.wait, 5)
+        if not expired:
+            pending.cancel()
+        with pytest.raises(analytics.AnalyticsUnavailable if expired else asyncio.CancelledError):
+            await asyncio.wait_for(pending, 3)
+        assert analytics._client_lock.locked()
+        assert queue("/after")
+    finally:
+        resume.set()
+    # The first batch is only still in the buffer if the connection was blocked.
+    assert await analytics.flush() == (2 if stage == "connecting" else 1)
+    assert [row[2] for call in writer.insert.call_args_list for row in call.args[1]] == ["/before", "/after"]
+    assert report.call_count == writer.query.call_count == (1 if stage == "reading" else 0)
+    assert analytics.buffer_status()["queued"] == 0
+    if expired:
+        log.error.assert_called_once()
+        assert log.error.call_args.args[0] == "Analytics report timed out"
+        assert log.error.call_args.kwargs["stage"] == stage
+        assert log.error.call_args.kwargs["error"] == "TimeoutError"
+        assert log.error.call_args.kwargs["elapsed_ms"] > 0
+    else:
+        log.error.assert_not_called()
+    # The next reader has an independent cancellation flag.
+    writer.query.side_effect = None
+    writer.query.return_value = Mock(column_names=["visitors", "pageviews"], result_rows=[(2, 2)])
+    assert (await analytics.realtime(5))["pageviews"] == 2
+
+
+async def test_report_failure_omits_driver_details(writer, monkeypatch):
+    log = Mock()
+    monkeypatch.setattr(analytics, "logger", log)
+    writer.query.side_effect = TimeoutError("private text from the driver")
+    with pytest.raises(analytics.AnalyticsUnavailable):
+        await analytics.realtime(5)
+    log.error.assert_called_once()
+    assert log.error.call_args.args[0] == "Analytics query failed"
+    assert log.error.call_args.kwargs["error"] == "TimeoutError"
+    assert log.error.call_args.kwargs["stage"] == "reading"
+    assert "private" not in str(log.error.call_args)
+
+
 async def test_cancelled_insert_that_really_failed_is_retried_in_order(writer):
     entered, resume = threading.Event(), threading.Event()
 

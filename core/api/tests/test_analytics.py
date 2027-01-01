@@ -188,10 +188,20 @@ def clickhouse(api, monkeypatch):
     monkeypatch.setattr(analytics, "_next_attempt", 0.0)
     monkeypatch.setattr(analytics, "_page_views", [])
     monkeypatch.setattr(analytics, "_searches", [])
+    monkeypatch.setattr(analytics, "_form_events", [])
+    monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock())
+    monkeypatch.setattr(analytics, "_in_flight", 0)
+    monkeypatch.setattr(analytics, "_dropped_events", 0)
     yield api
-    admin = clickhouse_connect.get_client(host=CH_HOST, port=CH_PORT, username=CH_USER, password=CH_PASSWORD)
-    admin.command(f"DROP DATABASE IF EXISTS {database}")
-    admin.close()
+    try:
+        if analytics._client is not None:
+            analytics._client.close()
+    finally:
+        admin = clickhouse_connect.get_client(host=CH_HOST, port=CH_PORT, username=CH_USER, password=CH_PASSWORD)
+        try:
+            admin.command(f"DROP DATABASE IF EXISTS {database}")
+        finally:
+            admin.close()
 
 
 def view(client, path, user_agent, ip="203.0.113.1", **extra):
@@ -251,7 +261,9 @@ def test_page_views_and_searches_reach_the_dashboard(clickhouse, monkeypatch):
     editor = client.get("/api/search", params={"q": "draft"}, headers={**headers, "User-Agent": CHROME})
     assert editor.status_code == 200, editor.text
 
-    report = client.get("/api/analytics/summary", params={"days": 7}, headers=headers).json()
+    response = client.get("/api/analytics/summary", params={"days": 7}, headers=headers)
+    assert response.status_code == 200
+    report = response.json()
 
     assert report["enabled"] is True
     assert report["totals"] == {"pageviews": 3, "visitors": 2}
@@ -402,6 +414,7 @@ def test_disconnected_waiter_does_not_duplicate_real_clickhouse_rows(clickhouse,
         rows = conn.query(f"SELECT path, count() FROM {analytics._db()}.page_views GROUP BY path ORDER BY path")
         assert rows.result_rows == [("/first", 1), ("/second", 1)]
     finally:
+        analytics._client = None
         conn.close()
 
 
