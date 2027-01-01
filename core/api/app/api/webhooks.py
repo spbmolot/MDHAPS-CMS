@@ -2,17 +2,16 @@
 
 import secrets
 from datetime import datetime
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field, HttpUrl
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
 
+from app.core.datetimes import utc_now
 from app.core.webhooks import UnsafeWebhookURL, WebhookEvent, ensure_public_url
-from app.db.session import get_session
 from app.db.models.webhook import Webhook, WebhookDelivery
+from app.db.session import get_session
 from app.security.auth import TokenData, get_current_user, require_permission
 
 router = APIRouter()
@@ -22,17 +21,17 @@ class WebhookCreate(BaseModel):
     """Schema for creating a webhook"""
     url: HttpUrl
     events: list[str] = Field(..., min_length=1)
-    filters: Optional[dict] = None
-    description: Optional[str] = None
+    filters: dict | None = None
+    description: str | None = None
 
 
 class WebhookUpdate(BaseModel):
     """Schema for updating a webhook"""
-    url: Optional[HttpUrl] = None
-    events: Optional[list[str]] = None
-    filters: Optional[dict] = None
-    description: Optional[str] = None
-    is_active: Optional[bool] = None
+    url: HttpUrl | None = None
+    events: list[str] | None = None
+    filters: dict | None = None
+    description: str | None = None
+    is_active: bool | None = None
 
 
 class WebhookResponse(BaseModel):
@@ -40,12 +39,12 @@ class WebhookResponse(BaseModel):
     id: str
     url: str
     events: list[str]
-    filters: Optional[dict]
-    description: Optional[str]
+    filters: dict | None
+    description: str | None
     is_active: bool
     failure_count: int
-    last_failure_at: Optional[datetime]
-    last_success_at: Optional[datetime]
+    last_failure_at: datetime | None
+    last_success_at: datetime | None
     created_at: datetime
     updated_at: datetime
 
@@ -66,11 +65,11 @@ class DeliveryResponse(BaseModel):
     event_id: str
     status: str
     attempt_count: int
-    status_code: Optional[int]
-    error_message: Optional[str]
+    status_code: int | None
+    error_message: str | None
     created_at: datetime
-    last_attempted_at: Optional[datetime]
-    completed_at: Optional[datetime]
+    last_attempted_at: datetime | None
+    completed_at: datetime | None
 
 
 class DeliveryListResponse(BaseModel):
@@ -326,7 +325,7 @@ async def list_webhook_deliveries(
     webhook_id: str,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    status_filter: Optional[str] = Query(None, alias="status"),
+    status_filter: str | None = Query(None, alias="status"),
     session: AsyncSession = Depends(get_session),
     current_user: TokenData = Depends(require_permission("webhooks:manage")),
 ) -> DeliveryListResponse:
@@ -416,14 +415,14 @@ async def test_webhook(
     delivery.status = "success" if success else "failed"
     delivery.status_code = status_code
     delivery.error_message = error
-    delivery.last_attempted_at = datetime.utcnow()
+    delivery.last_attempted_at = utc_now()
     delivery.attempt_count = 1
 
     if success:
-        delivery.completed_at = datetime.utcnow()
-        webhook.last_success_at = datetime.utcnow()
+        delivery.completed_at = delivery.last_attempted_at
+        webhook.last_success_at = delivery.last_attempted_at
     else:
-        webhook.last_failure_at = datetime.utcnow()
+        webhook.last_failure_at = delivery.last_attempted_at
 
     await session.flush()
 

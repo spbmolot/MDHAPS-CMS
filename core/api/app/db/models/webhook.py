@@ -1,12 +1,13 @@
 """Webhook models"""
 
 from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base, TimestampMixin, UUIDMixin, JSONType
+from app.core.datetimes import utc_now
+from app.db.base import Base, JSONType, TimestampMixin, UUIDMixin
 
 if TYPE_CHECKING:  # string annotations below, resolved by the SQLAlchemy registry
     from app.db.core_models import User
@@ -27,19 +28,19 @@ class Webhook(Base, UUIDMixin, TimestampMixin):
     events: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
 
     # Optional filters (e.g., {"content_type": "article"})
-    filters: Mapped[Optional[dict]] = mapped_column(JSONType, nullable=True)
+    filters: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
     # Status
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     # Failure tracking
     failure_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    last_failure_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    last_success_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    last_failure_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    last_success_at: Mapped[datetime | None] = mapped_column(nullable=True)
 
     # Metadata
-    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    extra_data: Mapped[Optional[dict]] = mapped_column(JSONType, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    extra_data: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
     # Owner
     created_by: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
@@ -79,16 +80,16 @@ class WebhookDelivery(Base, UUIDMixin):
     max_attempts: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
 
     # Response
-    status_code: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    response_body: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    response_body: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Timing
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, nullable=False, index=True)
-    first_attempted_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    last_attempted_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    completed_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
-    next_retry_at: Mapped[Optional[datetime]] = mapped_column(nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now, nullable=False, index=True)
+    first_attempted_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    last_attempted_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    next_retry_at: Mapped[datetime | None] = mapped_column(nullable=True, index=True)
 
     # Relationships
     webhook: Mapped["Webhook"] = relationship("Webhook", back_populates="deliveries")
