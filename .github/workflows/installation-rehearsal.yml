@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/installation-rehearsal.yml'
       - 'tests/compatibility/*installation*.py'
+      - 'tests/compatibility/test_installer_readiness.py'
       - 'install.js'
       - 'deploy/installers/**'
       - 'examples/studio/**'
@@ -42,13 +43,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python -m pip install httpx==0.26.0
+          python -m pip install httpx==0.26.0 pytest==7.4.4
           if [[ "$RUNNER_OS" == Windows ]]; then
             # Hosted Windows runners cannot run the Linux Redis container.
             python -m pip install fakeredis==2.26.1 redis==5.0.1
           fi
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm exec playwright install --with-deps chromium
+          python -m pytest -q tests/compatibility/test_installer_readiness.py
           python -m unittest discover -s tests/compatibility -p 'test_installation.py'
       - name: Install both releases outside the checkout and verify their data
         shell: bash

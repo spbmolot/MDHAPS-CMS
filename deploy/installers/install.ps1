@@ -775,20 +775,22 @@ Write-Success "Сервисы запущены"
 # ==================== ШАГ 8: ПРОВЕРКА ====================
 Write-Header "Шаг 8: Проверка"
 
-function Test-Url([string]$Name, [string]$Url) {
-    for ($i = 0; $i -lt 30; $i++) {
+function Test-Url([string]$Name, [string]$Url, [int]$Attempts = 30) {
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
+    for ($i = 0; $i -lt $Attempts -and $timer.Elapsed.TotalSeconds -lt 180; $i++) {
         try {
             $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec 5
             if ($response.StatusCode -eq 200) { Write-Success "$Name : $Url"; return $true }
         } catch { }
-        Start-Sleep -Seconds 2
+        if ($i + 1 -lt $Attempts -and $timer.Elapsed.TotalSeconds -lt 180) { Start-Sleep -Seconds 2 }
     }
     Write-Fail "$Name не отвечает: $Url"
     return $false
 }
 
 $ok = $true
-$ok = (Test-Url "API" "http://127.0.0.1:$portApi/api/health/ready") -and $ok
+# First imports can take over a minute on a cold two-core VM. Still require HTTP 200.
+$ok = (Test-Url "API" "http://127.0.0.1:$portApi/api/health/ready" 90) -and $ok
 $ok = (Test-Url "Контроль сессий" "http://127.0.0.1:$portApi/api/health/editorial") -and $ok
 $ok = (Test-Url "Админка" "http://127.0.0.1:$portAdmin/admin/login") -and $ok
 $ok = (Test-Url "Сайт" "http://127.0.0.1:$portTheme/") -and $ok

@@ -770,17 +770,18 @@ if [ "$HAS_SYSTEMD" = "1" ]; then
     print_header "Шаг 8: Проверка"
     ok=true
     check() {
-        local name=$1 url=$2 code=""
-        for _ in $(seq 1 30); do
+        local name=$1 url=$2 attempts=${3:-30} code="" i deadline=$((SECONDS + 180))
+        for ((i = 1; i <= attempts && SECONDS < deadline; i++)); do
             # сайт — через nginx по имени домена, но на этом сервере (DNS может ещё не указывать сюда);
             code=$(curl -s --max-time 8 --noproxy '*' -o /dev/null -w '%{http_code}' \
                 --resolve "$DOMAIN:80:127.0.0.1" --resolve "$DOMAIN:443:127.0.0.1" "$url" || true)
             [ "$code" = "200" ] && break
-            sleep 2
+            if ((i < attempts && SECONDS < deadline)); then sleep 2; fi
         done
         if [ "$code" = "200" ]; then print_success "$name: $url"; else print_error "$name: $url отвечает $code"; ok=false; fi
     }
-    check "API" "$SCHEME://$DOMAIN/api/health/ready"
+    # First imports can take over a minute on a cold two-core VM. Still require HTTP 200.
+    check "API" "$SCHEME://$DOMAIN/api/health/ready" 90
     check "Контроль сессий" "$SCHEME://$DOMAIN/api/health/editorial"
     check "Сайт" "$SCHEME://$DOMAIN/"
     "$API_DIR/venv/bin/python" -I "$INSTALL_DIR/deploy/installers/verify_theme.py" "$THEME" "$PORT_THEME" "$PORT_API" || ok=false
