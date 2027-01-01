@@ -51,7 +51,9 @@ test('an editor publishes a post with a picture and readers see it on the site',
   // The post page on the site
   await page.goto(`${SITE_URL}/blog/${slug}`);
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
-  await expect(page.getByText('Written by the end-to-end test.')).toBeVisible();
+  // Related posts can show the same excerpt after an earlier publication.
+  const body = page.locator('article .prose');
+  await expect(body.getByText('Written by the end-to-end test.', { exact: true })).toBeVisible();
   await expect(page.getByText('e2e', { exact: true })).toBeVisible();
   await expect(page.getByText('smoke', { exact: true })).toBeVisible();
   const picture = page.locator(`img[src="${imageUrl}"]`);
