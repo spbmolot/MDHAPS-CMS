@@ -39,26 +39,46 @@ def summary(report):
     return "\n".join(["Playwright " + " ".join(totals), *locations(report["suites"])])
 
 
-def main():
+def passed_files(suites, project):
+    for suite in suites:
+        yield from passed_files(suite.get("suites", []), project)
+        for spec in suite["specs"]:
+            for test in spec["tests"]:
+                if (test.get("projectName") == project and test.get("status") == "expected"
+                        and [r["status"] for r in test["results"]] == ["passed"]):
+                    yield spec["file"]
+
+
+def main(*, specs=(), env=None):
+    env = os.environ if env is None else env
     with tempfile.TemporaryDirectory(prefix="mdhaps-browser-") as directory:
         report = Path(directory) / "report.json"
         result = subprocess.run(
             [shutil.which("pnpm") or "pnpm", "exec", "playwright", "test", "--trace=off", "--reporter=json",
-             "--output", str(Path(directory) / "results")],
+             "--output", str(Path(directory) / "results"), *specs],
             cwd=ROOT,
-            env={**os.environ, "PLAYWRIGHT_JSON_OUTPUT_FILE": str(report)},
+            env={**env, "PLAYWRIGHT_JSON_OUTPUT_FILE": str(report)},
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
         try:
-            message = summary(json.loads(report.read_bytes()))
+            data = json.loads(report.read_bytes())
+            message = summary(data)
+            status = result.returncode
+            if specs:
+                project = env.get("E2E_BROWSER", "chromium")
+                passed = set(passed_files(data["suites"], project))
+                if (set(specs) != passed or data["errors"]
+                        or any(data["stats"][key] for key in ("unexpected", "skipped", "flaky"))):
+                    message += "\nRequired browser coverage incomplete."
+                    status = 1
         except (OSError, ValueError, TypeError, KeyError, AttributeError):
             sys.exit("Playwright could not produce a valid report. Check the runner and web servers.")
     print(message)
     if step := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(step, "a", encoding="utf-8") as stream:
             stream.write("### Browser tests\n\n~~~text\n" + message + "\n~~~\n")
-    return result.returncode
+    return status
 
 
 if __name__ == "__main__":

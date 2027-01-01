@@ -86,6 +86,51 @@ def test_browser_rotation_replay_logout_and_independent_machine_session(browser)
     assert browser.post("/api/auth/refresh", json={"refresh_token": machine["refresh_token"]}).status_code == 200
 
 
+def test_cross_site_requests_with_a_real_session_cookie_cannot_use_it(browser):
+    """A browser may transmit Strict cookies even on a foreign navigation."""
+    machine = bearer(login(browser, "writer").json())
+    initial = sign_in(browser)
+    profile = browser.get(APPEARANCE, headers=HEADERS).json()
+    appearance = {"profile_key": profile["profile_key"], "accent_color": "#112233"}
+    password = {"current_password": LOGIN["password"], "new_password": "another-test-password"}
+    protected = (
+        ("GET", ME, None),
+        ("GET", ACCENT, None),
+        ("GET", APPEARANCE, None),
+        ("POST", URL + "/login", LOGIN),
+        ("POST", URL + "/refresh", None),
+        ("POST", URL + "/logout", None),
+        ("POST", URL + "/change-password", password),
+        ("PATCH", APPEARANCE, appearance),
+        ("PUT", ACCENT, appearance),
+    )
+    # Isolate each check: wrong Origin with the marker, cross-site metadata
+    # with an otherwise trusted origin, and a plain request without the marker.
+    for headers in (
+        {**HEADERS, "Origin": "https://foreign.invalid"},
+        {**HEADERS, "Sec-Fetch-Site": "cross-site"},
+        {"Origin": HEADERS["Origin"]},
+    ):
+        for method, path, body in protected:
+            response = browser.request(method, path, headers=headers, json=body)
+            carried_session = COOKIE + "=" in response.request.headers.get("cookie", "")
+            assert carried_session
+            anonymous = path == ME and "X-MDHAPS-Session" not in headers
+            assert response.status_code == (401 if anonymous else 403)
+            assert "set-cookie" not in response.headers
+        same_session = browser.cookies[COOKIE] == initial
+        assert same_session
+        assert browser.get(ME, headers=HEADERS).status_code == 200
+        assert browser.get(APPEARANCE, headers=HEADERS).json() == profile
+
+    # An ordinary API request still uses its own authentication channel.
+    assert browser.get(ME, headers=machine).status_code == 200
+    assert browser.get(ME, headers={**HEADERS, **machine}).status_code == 403
+    assert browser.get("/api/health").status_code == 200
+    assert browser.post(URL + "/logout", headers=HEADERS).status_code == 200
+    assert browser.get(ME, headers=machine).status_code == 200
+
+
 def test_password_rotation_invalidates_other_sessions(browser):
     old = TestClient(browser.app, base_url=HEADERS["Origin"])
     sign_in(old)

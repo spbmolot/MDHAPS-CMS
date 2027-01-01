@@ -12,6 +12,16 @@ import { ADMIN_URL, API_URL, SITE_URL } from './tests/e2e/env';
  * servers — including dev servers — are reused.
  */
 
+const browser = process.env.E2E_BROWSER || 'chromium';
+if (browser !== 'chromium' && browser !== 'firefox' && browser !== 'webkit') {
+  throw new Error('E2E_BROWSER must be chromium, firefox or webkit.');
+}
+const device = {
+  chromium: devices['Desktop Chrome'],
+  firefox: devices['Desktop Firefox'],
+  webkit: devices['Desktop Safari'],
+}[browser];
+
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 60_000,
@@ -25,9 +35,12 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // An already installed Chromium instead of `playwright install`
-    launchOptions: process.env.E2E_CHROMIUM ? { executablePath: process.env.E2E_CHROMIUM } : {},
+    launchOptions:
+      browser === 'chromium' && process.env.E2E_CHROMIUM
+        ? { executablePath: process.env.E2E_CHROMIUM }
+        : {},
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [{ name: browser, use: device }],
   webServer: [
     {
       // Plugin host with the example plugins (tests/e2e/plugins.spec.ts)

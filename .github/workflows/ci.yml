@@ -509,3 +509,54 @@ jobs:
       # browser captures, session state, raw reports or server output.
       - name: End-to-end tests
         run: python tools/ci/e2e.py
+
+  windows-webkit:
+    name: Windows WebKit — session cookies and publication
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:8020
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3010
+      NEXT_PUBLIC_ADMIN_URL: http://127.0.0.1:3011
+      MDHAPS_API_URL: http://127.0.0.1:8020/api
+      PYTHONUTF8: '1'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: core/api/requirements*.txt
+
+      - name: Install JavaScript dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install API and Redis fixture
+        run: python -m pip install -r core/api/requirements-dev.txt
+
+      - name: Build admin, site and plugin host
+        run: pnpm turbo run build --filter=@mdhaps/admin --filter=@mdhaps/theme-default --filter=@mdhaps/plugin-host
+
+      - name: Install matching WebKit
+        run: pnpm exec playwright install webkit
+
+      - name: Verify WebKit SameSite on an independent loopback server
+        run: node tests/compatibility/browser_cookie_check.mjs webkit
+
+      - name: Test cross-site cookies, preview and publication without retries
+        run: python tools/ci/windows_webkit.py

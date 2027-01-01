@@ -89,7 +89,7 @@ The linked repositories identify upstream projects. Their authors retain their r
 | [SBoudrias/Inquirer.js](https://github.com/SBoudrias/Inquirer.js) | MIT | `@inquirer/prompts@3.3.2` |
 | [modelcontextprotocol/typescript-sdk](https://github.com/modelcontextprotocol/typescript-sdk) | MIT | `@modelcontextprotocol/sdk@1.23.1` |
 | [vercel/next.js](https://github.com/vercel/next.js) | MIT | `@next/eslint-plugin-next@16.5.3`, `next@16.5.3` |
-| [microsoft/playwright](https://github.com/microsoft/playwright) | Apache-2.0 | `@playwright/test@1.61.0` |
+| [microsoft/playwright](https://github.com/microsoft/playwright) | Apache-2.0 | `@playwright/test@1.66.1` |
 | [tailwindlabs/tailwindcss-typography](https://github.com/tailwindlabs/tailwindcss-typography) | MIT | `@tailwindcss/typography@0.5.19` |
 | [ueberdosis/tiptap](https://github.com/ueberdosis/tiptap) | MIT | `@tiptap/core@2.27.2`, `@tiptap/extension-image@2.27.2`, `@tiptap/extension-link@2.27.2`, `@tiptap/extension-placeholder@2.27.2`, `@tiptap/extension-text-align@2.27.2`, `@tiptap/extension-underline@2.27.2`, `@tiptap/pm@2.27.2`, `@tiptap/react@2.27.2`, `@tiptap/starter-kit@2.27.2` |
 | [DefinitelyTyped/DefinitelyTyped](https://github.com/DefinitelyTyped/DefinitelyTyped) | MIT | `@types/fs-extra@11.0.4`, `@types/node@12.20.55`, `@types/node@20.19.24`, `@types/react@19.3.4`, `@types/react-dom@19.3.0`, `@types/sanitize-html@2.16.1` |
@@ -338,7 +338,7 @@ The linked repositories identify upstream projects. Their authors retain their r
 | [rawify/Fraction.js](https://github.com/rawify/Fraction.js) | MIT | `fraction.js@4.3.7` |
 | [jshttp/fresh](https://github.com/jshttp/fresh) | MIT | `fresh@2.0.0` |
 | [isaacs/fs.realpath](https://github.com/isaacs/fs.realpath) | ISC | `fs.realpath@1.0.0` |
-| [fsevents/fsevents](https://github.com/fsevents/fsevents) | MIT | `fsevents@2.3.2`, `fsevents@2.3.3` |
+| [fsevents/fsevents](https://github.com/fsevents/fsevents) | MIT | `fsevents@2.3.3` |
 | [Raynos/function-bind](https://github.com/Raynos/function-bind) | MIT | `function-bind@1.1.2` |
 | [es-shims/Function.prototype.name](https://github.com/es-shims/Function.prototype.name) | MIT | `function.prototype.name@1.1.8` |
 | [inspect-js/functions-have-names](https://github.com/inspect-js/functions-have-names) | MIT | `functions-have-names@1.2.3` |
@@ -531,7 +531,7 @@ The linked repositories identify upstream projects. Their authors retain their r
 | [danez/pirates](https://github.com/danez/pirates) | MIT | `pirates@4.0.7` |
 | [crouchcd/pkce-challenge](https://github.com/crouchcd/pkce-challenge) | MIT | `pkce-challenge@5.0.2` |
 | [unjs/pkg-types](https://github.com/unjs/pkg-types) | MIT | `pkg-types@1.3.1` |
-| [microsoft/playwright](https://github.com/microsoft/playwright) | Apache-2.0 | `playwright@1.61.0`, `playwright-core@1.61.0` |
+| [microsoft/playwright](https://github.com/microsoft/playwright) | Apache-2.0 | `playwright@1.66.1`, `playwright-core@1.66.1` |
 | [ljharb/possible-typed-array-names](https://github.com/ljharb/possible-typed-array-names) | MIT | `possible-typed-array-names@1.1.0` |
 | [postcss/postcss-import](https://github.com/postcss/postcss-import) | MIT | `postcss-import@15.1.0` |
 | [postcss/postcss-js](https://github.com/postcss/postcss-js) | MIT | `postcss-js@4.1.0` |

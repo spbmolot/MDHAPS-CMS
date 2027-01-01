@@ -72,6 +72,40 @@ class BrowserTests(unittest.TestCase):
             "Failed at tests/e2e/editorial.spec.ts:62\n",
         )
 
+    def test_required_browser_and_files_must_run_and_pass_once(self):
+        name = "browser-session.spec.ts"
+        test = {"projectName": "webkit", "status": "expected", "results": [{"status": "passed"}]}
+        spec = {"file": name, "ok": True, "tests": [test]}
+        report = {
+            "stats": {"expected": 1, "unexpected": 0, "skipped": 0, "flaky": 0},
+            "errors": [],
+            "suites": [{"specs": [], "suites": [{"specs": [spec]}]}],
+        }
+
+        def run(*specs):
+            with (
+                patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": "", "E2E_BROWSER": "webkit"}),
+                patch.object(e2e.subprocess, "run") as runner,
+                patch.object(Path, "read_bytes", return_value=json.dumps(report).encode()),
+                redirect_stdout(io.StringIO()),
+            ):
+                runner.return_value.returncode = 0
+                code = e2e.main(specs=specs)
+                self.assertEqual(runner.call_args.args[0][-len(specs):], list(specs))
+                return code
+
+        self.assertEqual(run(name), 0)
+        self.assertEqual(run(name, "publish.spec.ts"), 1)
+        for key in ("skipped", "unexpected", "flaky"):
+            report["stats"][key] = 1
+            self.assertEqual(run(name), 1)
+            report["stats"][key] = 0
+        test["projectName"] = "chromium"
+        self.assertEqual(run(name), 1)
+        test["projectName"] = "webkit"
+        test["results"].insert(0, {"status": "failed"})
+        self.assertEqual(run(name), 1)
+
     def test_missing_report_cannot_pass(self):
         with patch.object(e2e.subprocess, "run"), self.assertRaisesRegex(SystemExit, "valid report"):
             e2e.main()
