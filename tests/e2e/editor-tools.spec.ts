@@ -36,6 +36,22 @@ test('plan a draft, move its date and resolve a private field discussion', async
     await time.fill(tomorrow + 'T11:25');
     await page.getByTestId('calendar-save').click();
     await expect(day(tomorrow).getByTestId(item)).toBeVisible();
+    // A separate drag source cannot reschedule an item, even with its known ID.
+    await day(tomorrow).evaluate((cell, id) => {
+      const external = document.createElement('button');
+      external.textContent = 'External source';
+      external.draggable = true;
+      external.ondragstart = (event) => {
+        event.dataTransfer!.setData('application/x-mdhaps-calendar', id);
+        event.dataTransfer!.setData('text/plain', id);
+        external.dataset.started = 'yes';
+      };
+      cell.append(external);
+    }, content.id + '-publish');
+    const external = day(tomorrow).getByRole('button', { name: 'External source' });
+    await external.dragTo(day(next));
+    await expect(external).toHaveAttribute('data-started', 'yes');
+    await expect(time).toHaveCount(0);
     await day(tomorrow).getByTestId(item).dragTo(day(next));
     await expect(time).toHaveValue(new RegExp('^' + next + 'T11:25'));
     await page.getByTestId('calendar-save').click();

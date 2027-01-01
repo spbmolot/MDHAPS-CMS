@@ -285,10 +285,13 @@
         else hex.setAttribute('aria-invalid', 'true');
       };
       hex.onblur = () => this.sync();
-      root.addEventListener(
+      // WebKit can leave focus on the document after a swatch click. Handle Escape
+      // before the surrounding dialog, but only while the palette is open.
+      document.addEventListener(
         'keydown',
         (event) => {
           if (event.key === 'Escape' && !menu.hidden) {
+            event.preventDefault();
             event.stopPropagation();
             close();
             button.focus();
@@ -299,7 +302,7 @@
             button.focus();
           }
         },
-        signal
+        { ...signal, capture: true }
       );
       const outside = (event) => {
         if (!event.composedPath().includes(this)) close();

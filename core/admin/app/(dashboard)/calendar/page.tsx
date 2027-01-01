@@ -126,7 +126,7 @@ function Calendar({ today }: { today: Date }) {
   const [success, setSuccess] = useState(false);
   const [entry, setEntry] = useState<Entry>();
   const [hover, setHover] = useState('');
-  const dragged = useRef<Item | null>(null);
+  const dragged = useRef<{ item: Item; marker: string } | null>(null);
   const first = new Date(month.getFullYear(), month.getMonth(), 1);
   const offset = (first.getDay() + 6) % 7;
   const at = (index: number) => new Date(first.getFullYear(), first.getMonth(), 1 - offset + index);
@@ -208,9 +208,13 @@ function Calendar({ today }: { today: Date }) {
         onClick={() => open(item)}
         onDragStart={(e) => {
           if (!item.editable) return;
-          dragged.current = item;
+          // WebKit may expose only plain text during a drag. Transfer a one-use
+          // marker rather than the article ID, even when dropped outside the app.
+          const marker = crypto.getRandomValues(new Uint32Array(4)).join('-');
+          dragged.current = { item, marker };
           e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData(mime, key(item));
+          e.dataTransfer.setData(mime, marker);
+          e.dataTransfer.setData('text/plain', marker);
         }}
         onDragEnd={() => {
           dragged.current = null;
@@ -237,12 +241,14 @@ function Calendar({ today }: { today: Date }) {
     );
   }
   function drop(e: DragEvent, day: string) {
-    const item = dragged.current;
-    if (!item || e.dataTransfer.getData(mime) !== key(item)) return;
+    const drag = dragged.current;
+    if (!drag) return;
+    const marker = e.dataTransfer.getData(mime) || e.dataTransfer.getData('text/plain');
+    if (marker !== drag.marker) return;
     e.preventDefault();
     setHover('');
     dragged.current = null;
-    open(item, day);
+    open(drag.item, day);
   }
   const candidates = queue.page;
   const moreButton = events.page?.more && (
@@ -410,7 +416,11 @@ function Calendar({ today }: { today: Date }) {
                     key={day}
                     data-testid={'calendar-day-' + day}
                     onDragOver={(e) => {
-                      if (dragged.current && e.dataTransfer.types.includes(mime)) {
+                      if (
+                        dragged.current &&
+                        (e.dataTransfer.types.includes(mime) ||
+                          e.dataTransfer.types.includes('text/plain'))
+                      ) {
                         e.preventDefault();
                         e.dataTransfer.dropEffect = 'move';
                         setHover(day);

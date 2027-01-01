@@ -94,4 +94,22 @@ test('personal accent supports presets, HEX, keyboard dismissal and reset', asyn
     await picker.locator('.reset').click();
     await expect.poll(accent).toBe('#19bdd0');
   }
+
+  // A nested picker handles the first Escape. The enclosing dialog handles the next.
+  await page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'accent-dialog';
+    dialog.append(document.createElement('mdhaps-accent'));
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+  const dialog = page.locator('#accent-dialog');
+  await dialog.locator('.trigger').click();
+  await dialog.locator('.tone').first().click();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.menu')).toBeHidden();
+  await expect(dialog.locator('.trigger')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
