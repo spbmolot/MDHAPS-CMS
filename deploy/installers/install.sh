@@ -756,6 +756,7 @@ print_success "Сборка готова"
 (cd "$API_DIR" && venv/bin/python scripts/backup.py create --label installation --keep 2)
 
 if [ "$HAS_SYSTEMD" = "1" ]; then
+    bash "$INSTALL_DIR/deploy/installers/next-service-status.sh" /etc/systemd/system
     systemctl daemon-reload
     systemctl enable mdhaps-plugins mdhaps-api mdhaps-admin mdhaps-theme >/dev/null 2>&1
     systemctl enable --now mdhaps-backup.timer >/dev/null 2>&1

@@ -267,6 +267,11 @@ fi
 # ==================== 5. ЗАПУСК И ПРОВЕРКА ====================
 print_header "Запуск"
 if [ "$STOPPED" = "1" ]; then
+    # Older source checkpoints used for rollback do not ship this helper.
+    if [ -f "$INSTALL_DIR/deploy/installers/next-service-status.sh" ]; then
+        bash "$INSTALL_DIR/deploy/installers/next-service-status.sh" /etc/systemd/system
+        systemctl daemon-reload
+    fi
     systemctl start "${SERVICES[@]}"
     ok=true
     check() {

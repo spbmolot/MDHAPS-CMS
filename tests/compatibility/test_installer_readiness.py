@@ -1,4 +1,4 @@
-"""Run only the real readiness functions and their call sites, with fake HTTP and time."""
+"""Test installer commands and readiness in temporary directories without touching services."""
 
 import json
 import os
@@ -184,3 +184,53 @@ def test_readiness(script, endpoint, success_at, latency, attempts, waits, succe
     trace = [f"GET {origin}{path}", "wait 2"] * attempts
     verdict = str(success).lower() if script.endswith(".sh") else str(success)
     assert result.stdout.splitlines() == [*trace[: attempts + waits], verdict]
+
+
+def test_next_exit_status_drop_in_only_for_standard_next_services(tmp_path):
+    helper = "next-service-status.sh"
+    command = f'bash "$INSTALL_DIR/deploy/installers/{helper}" /etc/systemd/system'
+    for script in ("install.sh", "update.sh"):
+        source = (INSTALLERS / script).read_text(encoding="utf8")
+        assert command in source and source.index(command) < source.index(
+            "systemctl daemon-reload"
+        )
+
+    shutil.copyfile(INSTALLERS / helper, tmp_path / helper)
+    unit = (
+        "[Service]\n"
+        "ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3010\n"
+        "Restart=always\n"
+    )
+    for name in ("admin", "theme", "api", "plugins"):
+        (tmp_path / f"mdhaps-{name}.service").write_text(
+            unit, encoding="utf8", newline="\n"
+        )
+
+    def apply():
+        subprocess.run(
+            [*bash_shell(), f"bash ./{helper} ."], cwd=tmp_path, check=True, timeout=15
+        )
+
+    apply()
+    for name in ("admin", "theme"):
+        drop_in = tmp_path / f"mdhaps-{name}.service.d/50-mdhaps-next-exit.conf"
+        assert (
+            drop_in.read_text(encoding="utf8") == "[Service]\nSuccessExitStatus=143\n"
+        )
+        assert (tmp_path / f"mdhaps-{name}.service").read_text(encoding="utf8") == unit
+    assert not (tmp_path / "mdhaps-api.service.d").exists()
+    assert not (tmp_path / "mdhaps-plugins.service.d").exists()
+
+    # Site-specific settings and non-standard start commands must survive updates.
+    custom = tmp_path / "mdhaps-theme.service.d/50-mdhaps-next-exit.conf"
+    custom.write_text("[Service]\nSuccessExitStatus=42\n", encoding="utf8")
+    admin = tmp_path / "mdhaps-admin.service.d/50-mdhaps-next-exit.conf"
+    admin.unlink()
+    (tmp_path / "mdhaps-admin.service").write_text(
+        unit.replace("node_modules/next/dist/bin/next", "local-server.js"),
+        encoding="utf8",
+        newline="\n",
+    )
+    apply()
+    assert custom.read_text(encoding="utf8") == "[Service]\nSuccessExitStatus=42\n"
+    assert not admin.exists()
