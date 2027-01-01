@@ -237,7 +237,7 @@ print_step "Сборка админки и сайта (несколько мин
 run_logged "Сборка" env ADMIN_BASE_PATH=/admin NEXT_PUBLIC_API_URL="" \
     NEXT_PUBLIC_SITE_URL="$PUBLIC_URL" NEXT_PUBLIC_ADMIN_URL="$PUBLIC_URL/admin" \
     MDHAPS_API_URL="http://127.0.0.1:$PORT_API/api" NEXT_TELEMETRY_DISABLED=1 \
-    pnpm --dir "$INSTALL_DIR" turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$THEME" --filter=@mdhaps/plugin-host
+    pnpm --dir "$INSTALL_DIR" exec turbo run build --filter=@mdhaps/admin "--filter=@mdhaps/theme-$THEME" --filter=@mdhaps/plugin-host
 chown -R "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/config" "$INSTALL_DIR/content" "$INSTALL_DIR/data" \
     "$INSTALL_DIR/core/admin/.next" "$INSTALL_DIR/themes/$THEME/.next"
 chown "$SERVICE_USER:$SERVICE_USER" "$ENV_FILE"

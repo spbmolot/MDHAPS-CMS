@@ -1,5 +1,6 @@
 """Run only the real readiness functions and their call sites, with fake HTTP and time."""
 
+import json
 import os
 import re
 import shutil
@@ -21,7 +22,7 @@ def test_only_api_has_a_longer_retry_budget(script):
     assert overrides == [("API", "90")]
 
 
-def bash_command(source, call, success_at, latency):
+def bash_shell():
     if os.name == "nt":
         # Avoid starting WSL through the Windows bash.exe launcher.
         git = shutil.which("git")
@@ -32,6 +33,67 @@ def bash_command(source, call, success_at, latency):
         bash = shutil.which("bash")
         if not bash:
             pytest.skip("Bash is required")
+    return [bash, "--noprofile", "--norc", "-c"]
+
+
+@pytest.mark.parametrize("theme", ["studio", "default"])
+def test_update_build_runs_local_turbo_from_install_dir(tmp_path, theme):
+    """Exercise pnpm's real --dir and exec parsing without building any packages."""
+    if not shutil.which("pnpm"):
+        pytest.skip("pnpm 8.15.0 is required")
+    site = tmp_path / "installed site"
+    binaries = site / "node_modules/.bin"
+    binaries.mkdir(parents=True)
+    # A version-managing pnpm shim selects the release from the calling directory.
+    manifest = '{"name":"site","private":true,"packageManager":"pnpm@8.15.0"}'
+    for folder in (tmp_path, site):
+        (folder / "package.json").write_text(manifest, encoding="utf8")
+    turbo = binaries / "turbo"
+    turbo.write_text(
+        "#!/usr/bin/env node\n"
+        "console.log(JSON.stringify([process.cwd(), ...process.argv.slice(2)]));\n",
+        encoding="utf8",
+        newline="\n",
+    )
+    turbo.chmod(0o755)
+    if os.name == "nt":
+        (binaries / "turbo.cmd").write_text('@node "%~dp0turbo" %*\n', encoding="utf8")
+
+    def run(command):
+        return subprocess.run(
+            [*bash_shell(), command],
+            cwd=tmp_path,
+            env=dict(
+                os.environ,
+                INSTALL_DIR=str(site),
+                THEME=theme,
+                COREPACK_ENABLE_NETWORK="0",
+                npm_config_offline="true",
+            ),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+    version = run("pnpm -v")
+    if version.stdout.strip() != "8.15.0":
+        pytest.skip("pnpm 8.15.0 is required")
+    source = (INSTALLERS / "update.sh").read_text(encoding="utf8")
+    (command,) = re.findall(r"^[ \t]*(pnpm .*turbo run build .*)$", source, re.M)
+    result = run(command)
+    assert result.returncode == 0, result.stdout + result.stderr
+    cwd, *args = json.loads(result.stdout)
+    assert Path(cwd).samefile(site)
+    assert args == [
+        "run",
+        "build",
+        "--filter=@mdhaps/admin",
+        f"--filter=@mdhaps/theme-{theme}",
+        "--filter=@mdhaps/plugin-host",
+    ]
+
+
+def bash_command(source, call, success_at, latency):
     (function,) = re.findall(r"^    check\(\) \{.*?^    \}$", source, re.M | re.S)
     program = r"""
 set -eu
@@ -55,7 +117,7 @@ sleep() {
     program += (
         f'success_at={success_at} latency={latency}\n{function}\n{call}\necho "$ok"'
     )
-    return [bash, "--noprofile", "--norc", "-c", program]
+    return [*bash_shell(), program]
 
 
 def powershell_command(source, call, success_at, latency):
