@@ -146,7 +146,7 @@ export function isSlotEnabled(manifest: ThemeManifest, slotName: string): boolea
 /**
  * Get slot props
  */
-export function getSlotProps(manifest: ThemeManifest, slotName: string): Record<string, any> {
+export function getSlotProps(manifest: ThemeManifest, slotName: string): Record<string, unknown> {
   const slot = manifest.slots[slotName]
   return slot?.props || {}
 }
@@ -154,7 +154,7 @@ export function getSlotProps(manifest: ThemeManifest, slotName: string): Record<
 /**
  * Convert manifest to Tailwind config
  */
-export function toTailwindConfig(tokens: DesignTokens): any {
+export function toTailwindConfig(tokens: DesignTokens) {
   return {
     theme: {
       extend: {

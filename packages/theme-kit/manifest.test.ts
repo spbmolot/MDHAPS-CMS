@@ -8,10 +8,29 @@ import basic from '../../themes/default/theme.json';
 import studio from '../../themes/studio/theme.json';
 import { createProject, defaults, starters } from '../create-cms-theme/src/project';
 
-import { defaultManifest, validateManifest, validateRuntimeManifest } from './src';
+import {
+  defaultManifest,
+  getSlotProps,
+  toTailwindConfig,
+  validateManifest,
+  validateRuntimeManifest,
+} from './src';
 import type { RuntimeThemeManifest } from './src';
 
 describe('Theme Kit formats', () => {
+  it('preserves nested slot values and infers the generated Tailwind configuration', () => {
+    const props = { label: 'Header', links: [{ href: '/news' }], compact: false };
+    const header = { component: 'Header', props };
+    const manifest = { ...defaultManifest, slots: { ...defaultManifest.slots, header } };
+    expect(getSlotProps(manifest, 'header')).toEqual(props);
+    expect(getSlotProps(manifest, 'missing')).toEqual({});
+    const { tokens } = manifest;
+    const { extend } = toTailwindConfig(tokens).theme;
+    expect(extend.colors.primary).toBe(tokens.colors.brand.primary);
+    expect(extend.fontFamily.sans).toEqual([tokens.typography.fontFamily.sans]);
+    expect(extend.screens).toEqual(tokens.breakpoints);
+  });
+
   it('preserves the original design manifest format and warnings', () => {
     expect(validateManifest(defaultManifest).valid).toBe(true);
     expect(

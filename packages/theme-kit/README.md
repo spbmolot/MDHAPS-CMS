@@ -194,6 +194,8 @@ const tailwind = toTailwindConfig(theme.tokens)
 const component = getSlotComponent(theme, 'header')
 const enabled = isSlotEnabled(theme, 'header')
 const props = getSlotProps(theme, 'header')
+// Read custom fields only after checking their type.
+const logo = typeof props.logo === 'string' ? props.logo : '/logo.svg'
 ```
 
 ## 🎨 Design Tokens
@@ -255,7 +257,7 @@ const props = getSlotProps(theme, 'header')
   component: string,        // Путь к компоненту
   enabled?: boolean,        // Включен/выключен
   order?: number,           // Порядок
-  props?: Record<string, any>, // Props
+  props?: Record<string, unknown>, // Props
   conditions?: SlotCondition[] // Условия показа
 }
 ```

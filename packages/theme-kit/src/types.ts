@@ -299,7 +299,7 @@ export interface SlotConfig {
   component: string
 
   /** Props для компонента */
-  props?: Record<string, any>
+  props?: Record<string, unknown>
 
   /** Enabled/disabled */
   enabled?: boolean
@@ -336,7 +336,7 @@ export interface DataProvider {
   type: 'api' | 'static' | 'custom'
 
   /** Config */
-  config: Record<string, any>
+  config: Record<string, unknown>
 }
 
 /**
@@ -356,7 +356,7 @@ export interface ThemeSettings {
   customJs?: string
 
   /** Additional settings */
-  [key: string]: any
+  [key: string]: unknown
 }
 
 /**
