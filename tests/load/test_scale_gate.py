@@ -236,7 +236,7 @@ def test_seo_verification_requires_exact_final_link(monkeypatch, version, verifi
 
     async def request(client, path, **kwargs):
         if path == scenario.AUDIT + "/status":
-            return {"audit_status": {"state": "ready"}}
+            return {"audit_status": {"state": "ready", "mode": "incremental"}}
         if path == scenario.AUDIT:
             return {"issues": [{"id": key, "detail": scenario.marker(0, version)}]}
         assert path == "/api/content/post/" + scenario.draft(0)
@@ -316,9 +316,11 @@ def test_release_workflow_requires_mixed_services_launch_and_upgrade_checks():
     old["meta"].update(target_2_forecast="no_blockers_found", launch_s=[1, 0.2])
     assert not evaluate(old, require_mixed=True)["ok"]
     report = mixed()
+    report["meta"].update(target_2_forecast="no_blockers_found", launch_s=[5, 0.2])
+    assert evaluate(report)["ok"]
+    assert not evaluate(report, require_mixed=True)["ok"]
+    report = modern_report()
     meta = report["meta"]
-    meta.update(target_2_forecast="no_blockers_found", launch_s=[5, 0.2])
-    assert evaluate(report, require_mixed=True)["ok"]
     for samples in (None, [], [4], [4, False], [1, math.inf], [0, 0]):
         meta["launch_s"] = samples
         assert not evaluate(report, require_mixed=True)["ok"]
@@ -411,11 +413,75 @@ def test_report_rejects_missing_identity_proof_and_partial_language_checkpoint()
         assert "public language verification" in evaluate(report)["failures"]
 
 
+def test_release_cannot_skip_view_proof_by_omitting_all_markers():
+    report = modern_report()
+    del report["meta"]["view_ids"]
+    for row in report["runs"]:
+        del row["view_ids"]
+    result = evaluate(report, require_mixed=True)
+    assert "32/1 view identity reconciliation" in result["failures"]
+    del report["meta"]["public_read_locales"]
+    result = evaluate(report, require_mixed=True)
+    assert "public language verification" in result["failures"]
+    assert "32/1 view identity reconciliation" in result["failures"]
+    assert evaluate(report)["ok"]
+
+
+@pytest.mark.parametrize(
+    "counts",
+    [
+        {"list": 1},
+        {"list": 1, "open": 1},
+        {"publish": 1, "unpublish": 1},
+        {"publish": 12800, "unpublish": 12800},
+        {"unpublish": 1},
+        {"unpublish": 12800},
+    ],
+)
+def test_matching_acknowledgements_cannot_replace_editor_cycles(counts):
+    report = modern_report()
+    row = report["runs"][-1]
+    ops = row["metrics"]
+    for key, count in counts.items():
+        ops[key]["count"] = count
+    row["integrity"]["confirmed_changes"] = sum(
+        ops[key]["count"] for key in ("save", "publish", "unpublish")
+    )
+    assert evaluate(report, require_mixed=True)["failures"] == ["64/3 editor workload"]
+
+
+def test_editor_cycles_allow_partial_turns_and_failed_operations():
+    report = modern_report()
+    ops = report["runs"][0]["metrics"]
+    # One failed open, one failed preliminary unpublish and one failed save.
+    # Successful saves and the number of acknowledged changes stay the same.
+    ops["list"]["count"] += 3
+    for key, extra in (("open", 3), ("save", 1), ("unpublish", 1)):
+        ops[key]["count"] += extra
+        ops[key]["errors"] = 1
+    assert evaluate(report, require_mixed=True)["ok"]
+
+
+def test_queue_and_seo_counters_must_be_coherent():
+    report = modern_report()
+    row = report["runs"][0]
+    row["queue"]["end"]["pending"] = False
+    assert evaluate(report, require_mixed=True)["failures"] == ["32/1 worker recovery"]
+    row["queue"]["end"]["pending"] = 0
+    for count in (math.nan, row["metrics"]["seo"]["count"] + 1):
+        row["seo"]["generations"] = count
+        assert evaluate(report, require_mixed=True)["failures"] == [
+            "32/1 incremental SEO"
+        ]
+
+
 def test_release_check_needs_both_sidecars(monkeypatch, tmp_path, capsys):
     import json
     import sys
 
     import scale_gate
+    from scale_read import articles
+    from scale_run import write
 
     report = modern_report()
     path = tmp_path / "full.json"
@@ -423,16 +489,75 @@ def test_release_check_needs_both_sidecars(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(sys, "argv", ["scale_gate", "--require-mixed", str(path)])
     assert scale_gate.main() == 1
     preflight = tmp_path / "preflight-2.0.0.json"
-    preflight.write_text(json.dumps({"status": "no_blockers_found"}))
+    forecast = dict(
+        forecast=True,
+        target={"cms": "2.0.0", "api": "2.0.0"},
+        status="no_blockers_found",
+        blockers=[],
+        unknowns=[],
+        database={"dialect": "postgresql"},
+        content=100001,
+        translations=820000,
+    )
+    preflight.write_text(json.dumps(forecast))
     assert scale_gate.main() == 1
     samples = tmp_path / "public-read.json"
-    rows = [{"locale": code} for code in report["meta"]["public_read_locales"]]
+    rows = [
+        dict(
+            locale=code,
+            slug=slug,
+            timings_ms=dict(html=151, post=7, translation=10, navigation=5),
+        )
+        for code, slug, _ in articles()
+    ]
     samples.write_text(json.dumps(rows[:-1]))
     assert scale_gate.main() == 1
     samples.write_text(json.dumps(rows))
+    assert scale_gate.main() == 1  # Unbound files are not sufficient.
+
+    def bind(before, public):
+        report["meta"]["evidence_sha256"] = {
+            preflight.name: write(preflight, before),
+            samples.name: write(samples, public),
+        }
+        write(path, report)
+
+    bind(forecast, rows)
     assert scale_gate.main() == 0
-    preflight.write_text(json.dumps({"status": "blocked"}))
+    # A valid but different sample or forecast must not be accepted.
+    write(
+        samples,
+        [dict(rows[0], timings_ms=dict(rows[0]["timings_ms"], html=180)), *rows[1:]],
+    )
     assert scale_gate.main() == 1
+    write(samples, rows)
+    write(preflight, dict(forecast, elapsed=24))
+    assert scale_gate.main() == 1
+    for bad in (
+        {"status": "no_blockers_found"},
+        dict(forecast, forecast=False),
+        dict(forecast, target={"cms": "2.0.0", "api": "1.9.0"}),
+        dict(forecast, status="blocked"),
+        dict(forecast, blockers=[{"code": "schema_drift"}]),
+        dict(forecast, unknowns=[{"code": "unknown"}]),
+        dict(forecast, content=100000),
+        dict(forecast, translations=819999),
+    ):
+        bind(bad, rows)
+        assert scale_gate.main() == 1
+    preflight.write_text(json.dumps(forecast))
+    for first in (
+        {"locale": rows[0]["locale"]},
+        dict(rows[0], locale=rows[1]["locale"]),
+        dict(rows[0], slug=rows[1]["slug"]),
+        dict(rows[0], timings_ms={"html": 25}),
+        *(
+            dict(rows[0], timings_ms=dict(rows[0]["timings_ms"], post=value))
+            for value in (True, 0, -2, math.nan, math.inf, None)
+        ),
+    ):
+        bind(forecast, [first, *rows[1:]])
+        assert scale_gate.main() == 1
     capsys.readouterr()
 
 

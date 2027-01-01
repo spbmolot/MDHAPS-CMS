@@ -180,6 +180,8 @@ async def reconcile_views(env, token, confirmed):
 
 
 class MixedPhase(Phase):
+    recovery_channels = ("theme", "search")
+
     def visitors(self, group, visitor):
         self.readers = READERS[self.run - 1]
         self.visits = [0] * self.readers
@@ -311,6 +313,8 @@ class MixedPhase(Phase):
             if not pending or monotonic() >= deadline:
                 break
             await asyncio.sleep(1)
+        if not pending:
+            self.recovery_upper_bound("search_")
         result["search_pending"] = pending
         result["search_verified"] = await self.current_index_versions(env)
         return result

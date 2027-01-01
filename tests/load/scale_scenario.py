@@ -197,6 +197,8 @@ async def drain(db, timeout):
 
 
 class Phase:
+    recovery_channels = ("theme",)
+
     def __init__(self, servers, db, owner, clients, size, seconds, run):
         self.servers = servers
         self.db = db
@@ -212,6 +214,7 @@ class Phase:
         self.participation = Counter()
         self.queue = []
         self.seo = Counter()
+        self.seo_modes = Counter()
         self.audit_generations = set()
         self.checkpoint = None
         self.recovery = {}
@@ -334,7 +337,9 @@ class Phase:
 
     async def monitor(self, unused, turn):
         state = await audit(self.owner)
+        require(state["mode"] in {"incremental", "full"})
         self.seo[state["state"]] += 1
+        self.seo_modes[state["mode"]] += 1
         if state["generation"] is not None:
             self.audit_generations.add(state["generation"])
 
@@ -347,13 +352,50 @@ class Phase:
                 max(0, min(self.seconds, turn * interval) - self.elapsed())
             )
 
+    async def snapshot_backlog(self):
+        # New edits keep arriving while the worker recovers. Follow only the
+        # jobs waiting when it restarted, separately for each channel.
+        rows = await self.db.fetch(
+            "select channel, id from sync_jobs where channel=any($1::text[])",
+            list(self.recovery_channels),
+        )
+        pending = {}
+        for channel in self.recovery_channels:
+            key = "" if channel == "theme" else channel + "_"
+            jobs = [row["id"] for row in rows if row["channel"] == channel]
+            self.recovery[key + "backlog"] = len(jobs)
+            if jobs:
+                pending[key] = jobs
+        return pending
+
+    async def observe_recovery(self, pending, restarted):
+        for key, jobs in list(pending.items()):
+            remaining = await self.db.fetchval(
+                "select exists(select 1 from sync_jobs where id=any($1::text[]))",
+                jobs,
+            )
+            if not remaining:
+                self.recovery[key + "recovered_s"] = round(monotonic() - restarted, 3)
+                del pending[key]
+
+    def recovery_upper_bound(self, prefix=""):
+        if (
+            self.recovery.get(prefix + "backlog")
+            and prefix + "recovered_s" not in self.recovery
+        ):
+            # The last pending jobs drained after visitor traffic ended.
+            self.recovery[prefix + "recovered_s"] = round(
+                self.elapsed() - self.recovery["restart_at_s"], 3
+            )
+            self.recovery[prefix + "upper_bound"] = True
+
     async def observe_queue(self):
         # Stop a real child process; API and the SEO scanner remain active.
         stop_at = self.seconds / 2
         outage = min(30, self.seconds / 5)
         paused = False
         restarted = None
-        pending = []
+        pending = {}
         mark = -1
         try:
             while True:
@@ -366,24 +408,15 @@ class Phase:
                     self.recovery["stopped_at_s"] = round(self.elapsed(), 3)
                 if paused and self.elapsed() - self.recovery["stopped_at_s"] >= outage:
                     self.recovery["stopped"] = await depth(self.db)
-                    pending = await self.db.fetch(
-                        "select id from sync_jobs where channel='theme'"
-                    )
-                    pending = [row["id"] for row in pending]
-                    self.recovery["backlog"] = len(pending)
+                    pending = await self.snapshot_backlog()
                     restarted = monotonic()
                     self.recovery["restart_at_s"] = round(self.elapsed(), 3)
                     self.servers.resume()
                     paused = False
                 if not paused:
                     require(self.servers.worker.poll() is None)
-                if restarted is not None and "recovered_s" not in self.recovery:
-                    remaining = await self.db.fetchval(
-                        "select count(*) from sync_jobs where id=any($1::text[])",
-                        pending,
-                    )
-                    if not remaining:
-                        self.recovery["recovered_s"] = round(monotonic() - restarted, 3)
+                if restarted is not None and pending:
+                    await self.observe_recovery(pending, restarted)
                 sample = await depth(self.db)
 
                 def rss(proc):
@@ -512,6 +545,8 @@ class Phase:
             verified=confirmed,
             generations=len(self.audit_generations),
             polls=dict(self.seo),
+            mode_polls=dict(self.seo_modes),
+            final_mode=state["mode"],
             final_state=state["state"],
             catchup_s=lag,
         )
@@ -539,17 +574,8 @@ class Phase:
         elapsed = self.elapsed()
         drain_start = monotonic()
         drained = await drain(self.db, 240)
-        if (
-            drained
-            and self.recovery.get("backlog")
-            and "recovered_s" not in self.recovery
-        ):
-            # If the last pending jobs drained after visitor traffic ended,
-            # this is a conservative upper bound, not an exact timestamp.
-            self.recovery["recovered_s"] = round(
-                self.elapsed() - self.recovery["restart_at_s"], 3
-            )
-            self.recovery["upper_bound"] = True
+        if drained:
+            self.recovery_upper_bound()
         stats = dict(
             peak=max(item["pending"] for item in self.queue),
             oldest_s=max(item["oldest_s"] for item in self.queue),

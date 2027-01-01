@@ -1,11 +1,13 @@
 """Validate full release evidence. A shorter diagnostic run cannot open the gate."""
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
 
 from scale_scenario import TARGETS
 from scale_mixed import READERS
+from scale_read import articles
 from large_catalog import TEXT
 
 OPS = {"list", "open", "save", "publish", "unpublish", "form", "read", "seo"}
@@ -22,6 +24,27 @@ def positive(value):
 
 def count_of(value, minimum=0):
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
+
+
+def valid_editor_cycles(n, ops, successful):
+    # Every turn lists and opens a record. An unsuccessful preliminary
+    # unpublish can skip the save even after a successful open.
+    turns = ops["list"]["count"]
+    skipped = successful["open"] - ops["save"]["count"]
+    # Each editor publishes once per four turns, with a different offset.
+    # Allow one partial cycle each and a missed slot for each failed turn.
+    publishes = ops["publish"]["count"]
+    missed = turns - successful["save"]
+    return (
+        turns == ops["open"]["count"]
+        and 0 <= skipped <= ops["unpublish"]["errors"]
+        and turns - 3 * n <= 4 * (publishes + missed)
+        and 4 * publishes <= turns + 3 * n
+        # A successful publish always triggers an unpublish attempt.
+        # A previous failed attempt or an initially live record adds retries.
+        and successful["publish"] <= ops["unpublish"]["count"]
+        and successful["unpublish"] <= publishes + n
+    )
 
 
 def evaluate(report, *, strict=True, require_mixed=False):
@@ -63,11 +86,11 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 meta["languages"],
             ) != (100000, 820000, 10):
                 failures.append("release data profile")
-            # Older reports predate the final language checkpoint. A new
-            # report must never pass while its last ten reads are pending.
-            if ("public_read_locales" in meta or "view_ids" in meta) and (
-                sorted(meta.get("public_read_locales", [])) != sorted(TEXT)
-            ):
+            # Historical reports remain readable outside the release check.
+            has_checkpoint = "public_read_locales" in meta or "view_ids" in meta
+            if (require_mixed or has_checkpoint) and meta.get(
+                "public_read_locales"
+            ) != list(TEXT):
                 failures.append("public language verification")
             if [(row["editors"], row["run"]) for row in runs] != [
                 (n, r) for n in (32, 64) for r in (1, 2, 3)
@@ -125,6 +148,12 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 ):
                     failures.append(label + " inactive reader or pending index jobs")
                 successful = {k: op["count"] - op["errors"] for k, op in ops.items()}
+                if (
+                    strict
+                    and require_mixed
+                    and not valid_editor_cycles(n, ops, successful)
+                ):
+                    failures.append(label + " editor workload")
                 # Every reader attempts three Default pages and one Studio
                 # page per cycle. Each may end with up to three extra attempts.
                 if abs(3 * ops["studio"]["count"] - ops["read"]["count"]) > 3 * readers:
@@ -143,18 +172,19 @@ def evaluate(report, *, strict=True, require_mixed=False):
                     "searches": successful["search"],
                 }:
                     failures.append(label + " analytics reconciliation")
-                if "view_ids" in meta or "view_ids" in row:
+                if require_mixed or "view_ids" in meta or "view_ids" in row:
                     ids = row.get("view_ids", {})
+                    expected_ids = {
+                        "confirmed": successful["collect"],
+                        "matched": successful["collect"],
+                        "missing": 0,
+                        "unconfirmed": 0,
+                        "duplicates": 0,
+                    }
                     if (
                         meta.get("view_ids") is not True
                         or not all(count_of(v) for v in ids.values())
-                        or ids != {
-                            "confirmed": successful["collect"],
-                            "matched": successful["collect"],
-                            "missing": 0,
-                            "unconfirmed": 0,
-                            "duplicates": 0,
-                        }
+                        or ids != expected_ids
                     ):
                         failures.append(label + " view identity reconciliation")
                 if strict and (
@@ -202,6 +232,7 @@ def evaluate(report, *, strict=True, require_mixed=False):
             outage = row["outage"]
             if (
                 queue["drained"] is not True
+                or not count_of(queue["end"]["pending"])
                 or queue["end"]["pending"] != 0
                 or not count_of(queue["peak"], 1)
                 or not positive(queue["oldest_s"])
@@ -214,10 +245,12 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 or (strict and outage["restart_at_s"] - outage["stopped_at_s"] < 29.9)
             ):
                 failures.append(label + " worker recovery")
+            generations = row["seo"]["generations"]
             if (
                 row["seo"]["verified"] != n
                 or row["seo"]["final_state"] != "ready"
-                or row["seo"]["generations"] < 2
+                or not count_of(generations, 2)
+                or generations > ops["seo"]["count"] - ops["seo"]["errors"]
             ):
                 failures.append(label + " incremental SEO")
             delivery = {}
@@ -261,31 +294,76 @@ def evaluate(report, *, strict=True, require_mixed=False):
     )
 
 
+def valid_preflight(meta, preflight):
+    # The mixed fixture adds one Studio page to the editorial catalogue.
+    return (
+        preflight["forecast"] is True
+        and preflight["target"]["cms"] == preflight["target"]["api"] == "2.0.0"
+        and preflight["status"] == meta["target_2_forecast"] == "no_blockers_found"
+        and preflight["blockers"] == preflight["unknowns"] == []
+        and preflight["database"]["dialect"] == "postgresql"
+        and count_of(preflight["content"])
+        and count_of(preflight["translations"])
+        and preflight["content"] == meta["posts"] + 1
+        and preflight["translations"] == meta["translations"]
+    )
+
+
+def valid_public_reads(samples):
+    if not isinstance(samples, list) or len(samples) != len(TEXT):
+        return False
+    for sample, (locale, slug, _) in zip(samples, articles(), strict=True):
+        timings = sample["timings_ms"]
+        if (
+            sample["locale"] != locale
+            or sample["slug"] != slug
+            or not isinstance(timings, dict)
+            or set(timings) != {"html", "post", "translation", "navigation"}
+            or not all(map(positive, timings.values()))
+        ):
+            return False
+    return True
+
+
+def evaluate_bundle(report, directory, *, strict=True, require_mixed=False):
+    """One check for both the load runner and the offline CLI."""
+    verdict = evaluate(report, strict=strict, require_mixed=require_mixed)
+    if require_mixed:
+        try:
+            meta = report["meta"]
+            files = {
+                name: (directory / name).read_bytes()
+                for name in ("preflight-2.0.0.json", "public-read.json")
+            }
+            # Bind the two measurements to this run. Otherwise even valid
+            # files from a different 100k installation could pass here.
+            if meta["evidence_sha256"] != {
+                name: hashlib.sha256(data).hexdigest() for name, data in files.items()
+            }:
+                raise ValueError
+            if not valid_preflight(
+                meta, json.loads(files["preflight-2.0.0.json"])
+            ) or not valid_public_reads(json.loads(files["public-read.json"])):
+                raise ValueError
+        except (OSError, TypeError, ValueError, KeyError, OverflowError):
+            verdict["failures"].append("missing or inconsistent release evidence")
+            verdict["ok"] = False
+    return verdict
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("report", type=Path)
     parser.add_argument(
         "--require-mixed",
         action="store_true",
-        help="Require both themes, search, analytics, launch timings and successful preflight",
+        help="Require both themes, search, verified views, launch timings, preflight and public reads",
     )
     args = parser.parse_args()
     report = json.loads(args.report.read_text(encoding="utf8"))
-    verdict = evaluate(report, require_mixed=args.require_mixed)
-    if args.require_mixed and verdict["ok"] and "public_read_locales" in report["meta"]:
-        try:
-            directory = args.report.parent
-            preflight = json.loads(
-                (directory / "preflight-2.0.0.json").read_text(encoding="utf8")
-            )
-            samples = json.loads((directory / "public-read.json").read_text(encoding="utf8"))
-            if preflight["status"] != "no_blockers_found" or [
-                row["locale"] for row in samples
-            ] != report["meta"]["public_read_locales"]:
-                raise ValueError
-        except (OSError, TypeError, ValueError, KeyError):
-            verdict["failures"].append("missing or inconsistent release evidence")
-            verdict["ok"] = False
+    verdict = evaluate_bundle(
+        report, args.report.parent, require_mixed=args.require_mixed
+    )
     print(json.dumps(verdict, indent=2))
     return 0 if verdict["ok"] else 1
 

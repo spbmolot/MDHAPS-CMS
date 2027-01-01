@@ -1,6 +1,7 @@
 """Run a reproducible 100k / ten-language release rehearsal on a new stack."""
 import argparse
 import asyncio
+import hashlib
 import json
 import platform
 import subprocess
@@ -18,10 +19,10 @@ from scale_scenario import Phase, initialize, make_clients, now, session, wait_a
 
 def write(path, data):
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(
-        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf8"
-    )
+    payload = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    tmp.write_bytes(payload)
     tmp.replace(path)
+    return hashlib.sha256(payload).hexdigest()
 
 
 async def editorial_pool(resources, service):
@@ -78,8 +79,8 @@ def forecast(service, out):
     if check.returncode not in (0, 2):
         raise RuntimeError("Unable to inspect large catalogue")
     report = json.loads(check.stdout)
-    write(out / "preflight-2.0.0.json", report)
-    return report["status"]
+    digest = write(out / "preflight-2.0.0.json", report)
+    return report["status"], digest
 
 
 async def perform(service, password, size, action, out, *, mixed=False):
@@ -166,7 +167,9 @@ async def perform(service, password, size, action, out, *, mixed=False):
         full = action == "full"
         concurrency = (32, 64) if size >= 1280 else (max(1, min(8, size // 20)),)
         if full:
-            meta["target_2_forecast"] = await asyncio.to_thread(forecast, service, out)
+            status, digest = await asyncio.to_thread(forecast, service, out)
+            meta["target_2_forecast"] = status
+            meta["evidence_sha256"] = {"preflight-2.0.0.json": digest}
         meta.update(
             initial_versions=await db.fetchval("select count(*) from content_versions"),
             initial_leads=await db.fetchval("select count(*) from form_leads"),
@@ -290,15 +293,17 @@ def main():
                 from scale_read import check_public
 
                 samples = asyncio.run(check_public())
-                write(args.output / "public-read.json", samples)
+                digest = write(args.output / "public-read.json", samples)
+                result["meta"]["evidence_sha256"]["public-read.json"] = digest
                 # Until every final read passes, even the six-trial checkpoint
                 # is incomplete evidence for a separate scale_gate invocation.
                 result["meta"]["public_read_locales"] = [r["locale"] for r in samples]
                 write(args.output / "full.json", result)
-    from scale_gate import evaluate
+    from scale_gate import evaluate_bundle
 
-    verdict = evaluate(
+    verdict = evaluate_bundle(
         result,
+        args.output,
         strict=args.profile == "full",
         require_mixed=args.mixed and args.profile == "full",
     )

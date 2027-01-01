@@ -52,9 +52,7 @@ def test_equal_totals_do_not_hide_lost_events(
         return rows
 
     monkeypatch.setattr(scale_mixed, "analytics_query", query)
-    result = asyncio.run(
-        scale_mixed.reconcile_views({}, "test", {"test-1", "test-2"})
-    )
+    result = asyncio.run(scale_mixed.reconcile_views({}, "test", {"test-1", "test-2"}))
     assert result == dict(
         confirmed=2,
         matched=matched,
@@ -62,3 +60,66 @@ def test_equal_totals_do_not_hide_lost_events(
         unconfirmed=unconfirmed,
         duplicates=duplicates,
     )
+
+
+def test_recovery_tracks_the_two_starting_backlogs_independently(monkeypatch):
+    import scale_scenario as scenario
+
+    class Queue:
+        jobs = {"theme": {"t1", "t2"}, "search": {"s1"}}
+
+        async def fetch(self, sql, channels):
+            return [
+                {"channel": channel, "id": key}
+                for channel in channels
+                for key in self.jobs[channel]
+            ]
+
+        async def fetchval(self, sql, jobs):
+            return any(set(jobs) & current for current in self.jobs.values())
+
+    async def run():
+        db = Queue()
+        phase = scale_mixed.MixedPhase(None, db, None, [], 100000, 1800, 1)
+        pending = await phase.snapshot_backlog()
+        assert phase.recovery == {"backlog": 2, "search_backlog": 1}
+        db.jobs["theme"] = {"new"}
+        monkeypatch.setattr(scenario, "monotonic", lambda: 103)
+        await phase.observe_recovery(pending, 100)
+        assert phase.recovery["recovered_s"] == 3
+        assert "search_recovered_s" not in phase.recovery
+        db.jobs["search"] = {"new_search"}
+        monkeypatch.setattr(scenario, "monotonic", lambda: 110)
+        await phase.observe_recovery(pending, 100)
+        assert phase.recovery["search_recovered_s"] == 10
+        assert phase.recovery["recovered_s"] == 3
+        assert not pending
+
+    asyncio.run(run())
+
+
+def test_search_drain_after_sampling_records_only_an_upper_bound(monkeypatch):
+    phase = scale_mixed.MixedPhase(None, None, None, [], 100000, 1800, 1)
+    phase.recovery = {"search_backlog": 3, "restart_at_s": 930, "backlog": 0}
+    monkeypatch.setattr(phase, "elapsed", lambda: 1803)
+    phase.recovery_upper_bound("search_")
+    phase.recovery_upper_bound()
+    assert phase.recovery["search_recovered_s"] == 873
+    assert phase.recovery["search_upper_bound"] is True
+    assert "recovered_s" not in phase.recovery
+
+
+def test_seo_mode_is_observed_instead_of_inferred_from_generations(monkeypatch):
+    import scale_scenario as scenario
+
+    modes = iter(["full", "incremental", "incremental"])
+
+    async def audit(owner):
+        return {"state": "ready", "generation": 7, "mode": next(modes)}
+
+    monkeypatch.setattr(scenario, "audit", audit)
+    phase = scale_mixed.MixedPhase(None, None, None, [], 100000, 1800, 1)
+    for turn in range(3):
+        asyncio.run(phase.monitor(None, turn))
+    assert phase.seo_modes == {"full": 1, "incremental": 2}
+    assert phase.audit_generations == {7}
