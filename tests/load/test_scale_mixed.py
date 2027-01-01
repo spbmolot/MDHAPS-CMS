@@ -123,3 +123,32 @@ def test_seo_mode_is_observed_instead_of_inferred_from_generations(monkeypatch):
         asyncio.run(phase.monitor(None, turn))
     assert phase.seo_modes == {"full": 1, "incremental": 2}
     assert phase.audit_generations == {7}
+
+
+@pytest.mark.parametrize(
+    ("counts", "expected"),
+    [([0], (0, 0, 0)), ([8, 3, 0], (8, 0, 2)), ([8, 6, 4, 2], (8, 2, 3))],
+)
+def test_post_phase_index_wait_distinguishes_backlog_and_timeout(
+    monkeypatch, counts, expected
+):
+    pending = iter(counts)
+    clock = 10
+
+    class Queue:
+        async def fetchval(self, sql):
+            assert "channel='search'" in sql
+            return next(pending)
+
+    async def advance(seconds):
+        nonlocal clock
+        clock += seconds
+
+    monkeypatch.setattr(scale_mixed, "monotonic", lambda: clock)
+    monkeypatch.setattr(scale_mixed.asyncio, "sleep", advance)
+    result = asyncio.run(scale_mixed.wait_for_index(Queue(), timeout=3))
+    assert result == {
+        "search_backlog_at_check": expected[0],
+        "search_pending": expected[1],
+        "search_drain_s": expected[2],
+    }

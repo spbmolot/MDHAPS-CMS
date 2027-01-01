@@ -179,6 +179,21 @@ async def reconcile_views(env, token, confirmed):
     }
 
 
+async def wait_for_index(db, timeout=300):
+    """Measure post-check backlog separately from the mid-phase outage."""
+    query = "select count(*) from sync_jobs where channel='search'"
+    start = monotonic()
+    initial = pending = await db.fetchval(query)
+    while pending and monotonic() - start < timeout:
+        await asyncio.sleep(1)
+        pending = await db.fetchval(query)
+    return {
+        "search_backlog_at_check": initial,
+        "search_pending": pending,
+        "search_drain_s": round(monotonic() - start, 3),
+    }
+
+
 class MixedPhase(Phase):
     recovery_channels = ("theme", "search")
 
@@ -305,16 +320,8 @@ class MixedPhase(Phase):
             analytics_wait_s=round(monotonic() - start, 2),
             view_ids=await reconcile_views(env, self.token, self.confirmed_views),
         )
-        deadline = monotonic() + 300
-        while True:
-            pending = await self.db.fetchval(
-                "select count(*) from sync_jobs where channel='search'"
-            )
-            if not pending or monotonic() >= deadline:
-                break
-            await asyncio.sleep(1)
-        if not pending:
+        result.update(await wait_for_index(self.db))
+        if not result["search_pending"]:
             self.recovery_upper_bound("search_")
-        result["search_pending"] = pending
         result["search_verified"] = await self.current_index_versions(env)
         return result
