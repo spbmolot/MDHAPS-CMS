@@ -407,7 +407,10 @@ async def setup_content_indexes_from_database(content_type_id: str | None = None
 
     index_names = content_locale_index_names(type_names, locales)
     if index_names:
-        async with rebuild_lease(content_type_id):
+        async with rebuild_lease(content_type_id, configure_only=True) as acquired:
+            if not acquired:
+                logger.info("Search index setup delegated to the active writer or queue")
+                return []
             await setup_content_indexes(index_names)
     return index_names
 

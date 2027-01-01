@@ -9,9 +9,11 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from sqlalchemy import case, delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -93,7 +95,9 @@ async def _dispatch(job: SyncJob, followers: list[SyncJob]) -> revalidation.Reva
         elif action == "delete":
             await search_indexer.delete_content_from_search_indexes(p["content_id"], p["content_type"])
         elif action == "locales":
-            if p.get("content_type"):
+            if p.get("configure_only"):
+                await search_indexer.setup_content_indexes_from_database(p.get("content_type"))
+            elif p.get("content_type"):
                 await search_indexer.reindex(p["content_type"])
             else:
                 await search_indexer.handle_locale_search_reindex()
@@ -117,15 +121,35 @@ async def _dispatch(job: SyncJob, followers: list[SyncJob]) -> revalidation.Reva
     return revalidation.RevalidationResult([value] if ok else [], [] if ok else [value])
 
 
+def _channel_conflict(error: IntegrityError) -> bool:
+    # asyncpg puts the original server diagnostic behind its SQLAlchemy adapter.
+    original = error.orig
+    cause = original.__cause__ or original
+    return (
+        getattr(cause, "sqlstate", None) == "23505"
+        and getattr(cause, "constraint_name", None) == "sync_jobs_active_channel_key"
+    ) or str(original) == "UNIQUE constraint failed: sync_jobs.active_channel"
+
+
 async def _claim(job_id: str) -> SyncJob | None:
     async with _lease_session() as session:
         # Expired leases are recovered by claiming that same job with a new
         # token. Only the token owner can acknowledge or reschedule it.
+        # Skip an already visible writer in the same statement. Keep the
+        # unique constraint for two workers racing on an initially free channel.
+        other = SyncJob.__table__.alias("other_writer")
+        busy = select(other.c.id).where(
+            other.c.active_channel == "search", other.c.id != job_id
+        ).exists()
         try:
             claim = (
                 update(SyncJob)
-                .where(SyncJob.id == job_id, SyncJob.due_at <= utc_now(),
-                       SyncJob.channel.in_(enabled_channels()))
+                .where(
+                    SyncJob.id == job_id,
+                    SyncJob.due_at <= utc_now(),
+                    SyncJob.channel.in_(enabled_channels()),
+                    (SyncJob.channel != "search") | ~busy,
+                )
                 .values(active_channel=case((SyncJob.channel == "search", "search"), else_=None), lease_id=str(uuid4()),
                         due_at=_deadline())
                 .returning(SyncJob)
@@ -137,9 +161,10 @@ async def _claim(job_id: str) -> SyncJob | None:
                     job.payload = {**job.payload, "_recovered": True}
             await session.commit()
             return job
-        except IntegrityError:
-            # Another process owns the unique active_channel.
+        except IntegrityError as exc:
             await session.rollback()
+            if not _channel_conflict(exc):
+                raise
             return None
 
 
@@ -246,27 +271,61 @@ async def _complete(job: SyncJob, error: str | None, followers: list[SyncJob]) -
     return False
 
 
+async def _defer_setup(session: AsyncSession, payload: dict) -> None:
+    """Another startup covers its own scope. A document update does not."""
+    owner = await session.scalar(
+        select(SyncJob.payload).where(SyncJob.active_channel == "search")
+    )
+    scope = payload["content_type"]
+    if owner and owner.get("configure_only") and owner.get("content_type") in (None, scope):
+        return
+    # Concurrent starters blocked by a different writer need only one follow-up.
+    job_id = str(uuid5(NAMESPACE_URL, f"mdhaps/search/setup/{scope!r}"))
+    insert = sqlite_insert if session.get_bind().dialect.name == "sqlite" else pg_insert
+    await session.execute(
+        insert(SyncJob)
+        .values(id=job_id, channel="search", payload=payload)
+        .on_conflict_do_nothing(index_elements=[SyncJob.id])
+    )
+
+
 @asynccontextmanager
-async def rebuild_lease(content_type: str | None) -> AsyncIterator[None]:
-    """CLI and background rebuilds must use the same single-writer lock."""
+async def rebuild_lease(
+    content_type: str | None, *, configure_only: bool = False
+) -> AsyncIterator[bool]:
+    """Only startup may delegate setup. Explicit rebuilds require an exclusive lease."""
     if not get_settings().search_enabled:
         raise RuntimeError("Search is disabled (SEARCH_ENABLED=false)")
     if search.write_guard.get() is not None:
-        yield
+        yield True
         return
     async with _lease_session() as session:
-        job = SyncJob(
-            channel="search", active_channel="search", lease_id=str(uuid4()), due_at=_deadline(),
-            payload={"action": "locales", "content_type": content_type},
+        # Older workers recognize "locales" and can still recover the lease
+        # by rebuilding the same scope. New workers only refresh its settings.
+        payload: dict = {"action": "locales", "content_type": content_type}
+        if configure_only:
+            payload["configure_only"] = True
+        insert = sqlite_insert if session.get_bind().dialect.name == "sqlite" else pg_insert
+        job = await session.scalar(
+            insert(SyncJob)
+            .values(
+                channel="search", active_channel="search", lease_id=str(uuid4()),
+                due_at=_deadline(), payload=payload,
+            )
+            .on_conflict_do_nothing(index_elements=[SyncJob.active_channel])
+            .returning(SyncJob)
         )
-        session.add(job)
-        try:
-            await session.commit()
-        except IntegrityError as exc:
-            raise RuntimeError("Search writer busy. Retry after the queue drains.") from exc
+        if job is None and configure_only:
+            await _defer_setup(session, payload)
+        await session.commit()
+    if job is None:
+        if not configure_only:
+            raise RuntimeError("Search writer busy. Retry after the queue drains.")
+        yield False
+        return
     try:
         async with _running(job):
-            yield
+            yield True
     except Exception as exc:
         await _complete(job, type(exc).__name__, [])
         raise
