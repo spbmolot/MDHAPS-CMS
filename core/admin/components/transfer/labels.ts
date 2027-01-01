@@ -51,6 +51,7 @@ export const labels = {
     invalid: 'Check the title and body',
     skipped: 'Excluded item',
     schema: 'Check the content type fields',
+    fileUnavailable: 'The browser could not read the file. Select it again.',
     badFile: 'Check the export format and file limits.',
     boxIntro:
       'Edit a separate copy of the selected content. Only approved changes can reach the working site.',
@@ -124,6 +125,7 @@ export const labels = {
     invalid: 'Проверьте заголовок и текст',
     skipped: 'Исключено из импорта',
     schema: 'Проверьте поля типа материала',
+    fileUnavailable: 'Браузер не смог прочитать файл. Выберите его ещё раз.',
     badFile: 'Проверьте формат и размер файла, а также число материалов.',
     boxIntro:
       'Редактируйте копию выбранных материалов. На рабочий сайт можно перенести только согласованные правки.',
@@ -198,6 +200,7 @@ export const labels = {
     invalid: 'Titel und Text prüfen',
     skipped: 'Ausgeschlossen',
     schema: 'Felder des Inhaltstyps prüfen',
+    fileUnavailable: 'Der Browser konnte die Datei nicht lesen. Wählen Sie sie erneut aus.',
     badFile: 'Prüfen Sie Format, Dateigröße und Anzahl.',
     boxIntro:
       'Bearbeiten Sie eine Kopie der ausgewählten Inhalte. Nur freigegebene Änderungen gelangen auf die Website.',
@@ -272,6 +275,7 @@ export const labels = {
     invalid: 'Revisa el título y el texto',
     skipped: 'Elemento excluido',
     schema: 'Comprueba los campos del tipo de contenido',
+    fileUnavailable: 'El navegador no pudo leer el archivo. Vuelve a seleccionarlo.',
     badFile: 'Comprueba el formato y los límites del archivo.',
     boxIntro:
       'Edita una copia del contenido seleccionado. Solo los cambios aprobados pasan al sitio real.',
@@ -347,6 +351,7 @@ export const labels = {
     invalid: 'Vérifiez le titre et le texte',
     skipped: 'Élément exclu',
     schema: 'Vérifiez les champs du type de contenu',
+    fileUnavailable: 'Le navigateur n’a pas pu lire le fichier. Sélectionnez-le à nouveau.',
     badFile: 'Vérifiez le format et les limites du fichier.',
     boxIntro:
       'Modifiez une copie des champs des contenus sources. Seules les modifications approuvées passent sur le site.',
@@ -420,6 +425,7 @@ export const labels = {
     invalid: 'Confira o título e o texto',
     skipped: 'Item excluído',
     schema: 'Confira os campos do tipo de conteúdo',
+    fileUnavailable: 'O navegador não conseguiu ler o arquivo. Selecione-o novamente.',
     badFile: 'Confira o formato e os limites do arquivo.',
     boxIntro:
       'Edite uma cópia dos campos originais. Só as alterações aprovadas passam para o site.',
@@ -489,6 +495,7 @@ export const labels = {
     invalid: '检查标题和正文',
     skipped: '已排除',
     schema: '检查内容类型字段',
+    fileUnavailable: '浏览器无法读取文件。请重新选择文件。',
     badFile: '请检查导出格式和文件限制。',
     boxIntro: '在副本中编辑所选内容。只有已批准的更改才能应用到正式网站。',
     newBox: '测试副本名称',
@@ -558,6 +565,7 @@ export const labels = {
     invalid: 'タイトルと本文を確認',
     skipped: '対象外',
     schema: 'コンテンツタイプの項目を確認',
+    fileUnavailable: 'ブラウザーがファイルを読み込めませんでした。もう一度選択してください。',
     badFile: 'ファイルの形式と上限を確認してください。',
     boxIntro:
       '選択したコンテンツのコピーを編集します。承認した変更だけを本番サイトに反映できます。',
@@ -626,6 +634,7 @@ export const labels = {
     invalid: 'تحقق من العنوان والنص',
     skipped: 'عنصر مستبعد',
     schema: 'تحقق من حقول نوع المحتوى',
+    fileUnavailable: 'تعذّر على المتصفح قراءة الملف. اختره مرة أخرى.',
     badFile: 'تحقق من التنسيق وحجم الملف وعدد العناصر.',
     boxIntro:
       'عدّل نسخة مستقلة من حقول المحتوى الأصلي. يمكن نقل التغييرات المعتمدة فقط إلى الموقع الفعلي.',
@@ -697,6 +706,7 @@ export const labels = {
     invalid: 'शीर्षक और पाठ जाँचें',
     skipped: 'छोड़ा गया',
     schema: 'सामग्री प्रकार के फ़ील्ड जाँचें',
+    fileUnavailable: 'ब्राउज़र फ़ाइल नहीं पढ़ सका। कृपया इसे फिर से चुनें।',
     badFile: 'फ़ाइल का प्रारूप, आकार और प्रविष्टियों की संख्या जाँचें।',
     boxIntro:
       'चुनी गई सामग्री की अलग प्रति संपादित करें। सिर्फ़ स्वीकृत बदलाव लाइव साइट पर भेजे जा सकते हैं।',

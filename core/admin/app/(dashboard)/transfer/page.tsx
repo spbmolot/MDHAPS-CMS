@@ -79,6 +79,8 @@ export default function ImportPage() {
   }, [stageId]);
 
   const input = useRef<HTMLInputElement>(null);
+  const pendingFile = useRef<AbortController | null>(null);
+  useEffect(() => () => pendingFile.current?.abort(), []);
   const [format, setFormat] = useState<Source['format']>('auto');
   const [dragging, setDragging] = useState(false);
   const [source, setSource] = useState<Input>();
@@ -183,22 +185,31 @@ export default function ImportPage() {
 
   async function read(list: FileList | null) {
     if (!rights || disabled || !list?.length) return;
+    pendingFile.current?.abort();
+    const controller = new AbortController();
+    pendingFile.current = controller;
+    const { signal } = controller;
     const files = Array.from(list);
     setBusy(true);
     setError('');
     setSource(undefined);
     setMedia(noMedia);
     try {
-      const next = await readExport(files, format);
+      const next = await readExport(files, format, signal);
+      signal.throwIfAborted();
       setSource(next);
-      await preview(next);
+      await preview(next, { signal });
     } catch (err) {
+      if (signal.aborted) return;
       setError(
         err instanceof Error && err.message === 'invalid_batch' ? l.parts : errorMessage(err)
       );
     } finally {
-      setBusy(false);
-      if (input.current) input.current.value = '';
+      if (pendingFile.current === controller) {
+        pendingFile.current = null;
+        setBusy(false);
+        if (input.current) input.current.value = '';
+      }
     }
   }
 

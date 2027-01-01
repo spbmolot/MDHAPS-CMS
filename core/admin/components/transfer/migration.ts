@@ -13,12 +13,38 @@ export const formats = {
 
 export type Format = keyof typeof formats;
 export type Source = { data: string; name: string; format: Format | 'auto' };
-export async function readExport(files: File[], format: Source['format']): Promise<Source> {
+
+async function readBytes(file: File, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  try {
+    return await file.arrayBuffer();
+  } catch (error) {
+    // Windows WebKit can transiently lose access to a freshly selected file.
+    // Retry only the local read, before decoding or contacting the API.
+    if (!(error instanceof DOMException) || error.name !== 'NotFoundError')
+      throw new Error('file_unavailable');
+  }
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  signal?.throwIfAborted();
+  try {
+    return await file.arrayBuffer();
+  } catch {
+    throw new Error('file_unavailable');
+  }
+}
+
+export async function readExport(
+  files: File[],
+  format: Source['format'],
+  signal?: AbortSignal
+): Promise<Source> {
   if (files.length > 1000 || files.reduce((size, file) => size + file.size, 0) > 8 * 1024 * 1024)
     throw new Error('too_large');
   async function decode(file: File) {
+    const bytes = await readBytes(file, signal);
+    signal?.throwIfAborted();
     try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     } catch {
       throw new Error('invalid_export');
     }

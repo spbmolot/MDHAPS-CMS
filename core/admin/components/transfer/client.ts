@@ -78,6 +78,8 @@ export function useTools() {
         return t('content.versionConflict');
       case 'site_limit':
         return l.limits;
+      case 'file_unavailable':
+        return l.fileUnavailable;
       case 'invalid_export':
       case 'too_large':
       case 'too_many':
