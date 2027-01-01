@@ -32,6 +32,25 @@ PG_PORT, API_PORT, SITE_PORT, EDIT_1, EDIT_2, STUDIO_PORT, RENDER_PORT = lab_por
 EDITOR_PORTS = (EDIT_1, EDIT_2)
 API = origin(API_PORT)
 SITE = origin(SITE_PORT)
+WINDOWS = sys.platform == "win32"
+
+
+def render_listeners(workers: int) -> tuple[tuple[int, int], ...]:
+    """Return (loopback port, worker count) for each dedicated API server."""
+    if workers not in (0, 1, 2):
+        raise ValueError("Expected 0, 1 or 2 render workers")
+    if not workers:
+        return ()
+    # On Windows, two processes accepting on one socket can stall inside
+    # accept() with an already connected client still waiting for a response.
+    # Give each Next server its own listener and probe both before measuring.
+    if WINDOWS and workers == 2:
+        if RENDER_PORT >= 65535:
+            raise ValueError(
+                "Two Windows render workers need MDHAPS_SCALE_BASE_PORT <= 65528"
+            )
+        return ((RENDER_PORT, 1), (RENDER_PORT + 1, 1))
+    return ((RENDER_PORT, workers),)
 
 
 def isolated_env():
@@ -82,8 +101,7 @@ def stack(size, *, mixed=False, render_workers=0):
     ports = [PG_PORT, API_PORT, SITE_PORT, *EDITOR_PORTS]
     if mixed:
         ports.append(STUDIO_PORT)
-    if render_workers:
-        ports.append(RENDER_PORT)
+    ports.extend(port for port, _ in render_listeners(render_workers))
     for port in ports:
         with socket.socket() as sock:
             sock.bind((HOST, port))
@@ -256,9 +274,13 @@ class Servers:
     def __init__(self, folder, env, *, render_workers=0):
         self.folder, self.env = folder, env
         self.worker = None
-        self.render_api = None
+        self.render_apis = []
         self.render_workers = render_workers
-        self.render_origin = origin(RENDER_PORT) if render_workers else API
+        self.listeners = render_listeners(render_workers)
+        self.render_origin = origin(self.listeners[0][0]) if self.listeners else API
+        self.studio_render_origin = (
+            origin(self.listeners[-1][0]) if self.listeners else API
+        )
 
     @contextmanager
     def running(self):
@@ -309,12 +331,13 @@ class Servers:
             self.resume()
             resources.callback(self.pause)
             asyncio.run(ready(API + "/api/health", self.api))
-            if self.render_workers:
-                # Only the two Next.js servers use this origin. Keep the
-                # public API, forms, analytics, search and audit owner intact.
-                self.render_api = start(
+            # Only server-side theme requests use these listeners. Keep the
+            # browser API, forms, analytics, search and audit owner intact.
+            self.render_apis = []
+            for index, (port, workers) in enumerate(self.listeners):
+                proc = start(
                     self.folder,
-                    "render-api",
+                    "render-api" if index == 0 else "studio-render-api",
                     [
                         sys.executable,
                         "-m",
@@ -323,9 +346,9 @@ class Servers:
                         "--host",
                         HOST,
                         "--port",
-                        str(RENDER_PORT),
+                        str(port),
                         "--workers",
-                        str(self.render_workers),
+                        str(workers),
                         "--no-access-log",
                         "--log-level",
                         "warning",
@@ -335,8 +358,9 @@ class Servers:
                     API_DIR,
                     dict(self.env, DB_POOL_SIZE="8", DB_POOL_MAX_OVERFLOW="2"),
                 )
-                resources.callback(stop, self.render_api)
-                asyncio.run(ready(self.render_origin + "/api/health", self.render_api))
+                resources.callback(stop, proc)
+                self.render_apis.append(proc)
+                asyncio.run(ready(origin(port) + "/api/health", proc))
             asyncio.run(ready(SITE + "/api/theme-runtime", self.theme))
             yield self
 

@@ -105,6 +105,7 @@ async def perform(service, password, size, action, out, *, mixed=False):
             redis="7-alpine",
             api_processes=1 + service.render_workers,
             render_workers=service.render_workers,
+            render_listener_workers=[workers for _, workers in service.listeners],
             render_pool=8 if service.render_workers else 0,
             render_overflow=2 if service.render_workers else 0,
             sync_workers=1,
@@ -276,7 +277,7 @@ def main():
         service = Servers(folder, env, render_workers=args.render_workers)
         if args.mixed:
             resources.enter_context(
-                studio(folder, env, render_origin=service.render_origin)
+                studio(folder, env, render_origin=service.studio_render_origin)
             )
         with service.running() as servers:
             result = asyncio.run(

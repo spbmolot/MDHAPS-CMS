@@ -330,11 +330,17 @@ def test_release_workflow_requires_mixed_services_launch_and_upgrade_checks():
         assert not evaluate(report, require_mixed=True)["ok"]
 
 
+@pytest.mark.parametrize("windows", [False, True])
 @pytest.mark.parametrize("workers", [0, 1, 2])
-def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, workers):
+def test_separate_theme_api_does_not_change_browser_api(
+    tmp_path, monkeypatch, workers, windows
+):
     import scale_mixed
     import scale_stack
 
+    monkeypatch.setattr(scale_stack, "WINDOWS", windows)
+    monkeypatch.setattr(scale_stack, "RENDER_PORT", 41426)
+    checked = {}
     started = {}
     stopped = []
     for theme in ("default", "studio"):
@@ -348,6 +354,7 @@ def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, w
 
     async def ready(url, proc):
         assert url.startswith("http://127.0.0.1:")
+        checked[proc] = url
 
     for module in (scale_stack, scale_mixed):
         monkeypatch.setattr(module, "start", spawn)
@@ -356,23 +363,119 @@ def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, w
     monkeypatch.setattr(scale_stack, "THEME", tmp_path / "default")
     env = {"REVALIDATE_SECRET": "fixture", "SYNC_EXTERNAL_WORKER": "true"}
     servers = scale_stack.Servers(tmp_path, env, render_workers=workers)
-    with scale_mixed.studio(tmp_path, env, render_origin=servers.render_origin):
+    with scale_mixed.studio(tmp_path, env, render_origin=servers.studio_render_origin):
         with servers.running():
             api = scale_stack.API
-            target = scale_stack.origin(scale_stack.RENDER_PORT) if workers else api
-            for name in ("site", "studio"):
+            split = windows and workers == 2
+            targets = {
+                "site": scale_stack.origin(41426) if workers else api,
+                "studio": servers.render_origin
+                if not split
+                else scale_stack.origin(41427),
+            }
+            for name, target in targets.items():
                 assert started[name][1]["MDHAPS_API_URL"] == target + "/api"
                 assert started[name][1]["NEXT_PUBLIC_API_URL"] == api
+            planned = {}
             if workers:
-                cmd, config = started["render-api"]
-                assert cmd[cmd.index("--workers") + 1] == str(workers)
+                planned["render-api"] = ("site", 1 if split else workers)
+            if split:
+                planned["studio-render-api"] = ("studio", 1)
+            assert servers.render_apis == list(planned)
+            assert set(started) == {"api", "worker", "studio", "site", *planned}
+            assert "DB_POOL_SIZE" not in started["api"][1]
+            for name, (theme, count) in planned.items():
+                cmd, config = started[name]
+                port = int(cmd[cmd.index("--port") + 1])
+                assert scale_stack.origin(port) == targets[theme]
+                assert checked[name] == targets[theme] + "/api/health"
+                assert cmd[cmd.index("--workers") + 1] == str(count)
                 assert cmd[cmd.index("--host") + 1] == "127.0.0.1"
                 assert config["SYNC_EXTERNAL_WORKER"] == "true"
                 assert config["DB_POOL_SIZE"] == "8"
-                assert "DB_POOL_SIZE" not in started["api"][1]
-            else:
-                assert "render-api" not in started
+                assert config["DB_POOL_MAX_OVERFLOW"] == "2"
     assert sorted(stopped) == sorted(started)
+
+
+def test_render_port_bound_is_specific_to_windows_split(monkeypatch):
+    import scale_stack
+
+    monkeypatch.setattr(scale_stack, "WINDOWS", True)
+    monkeypatch.setattr(scale_stack, "RENDER_PORT", 65534)
+    assert scale_stack.render_listeners(2) == ((65534, 1), (65535, 1))
+    monkeypatch.setattr(scale_stack, "RENDER_PORT", 65535)
+    assert scale_stack.render_listeners(0) == ()
+    assert scale_stack.render_listeners(1) == ((65535, 1),)
+    with pytest.raises(ValueError, match="65528"):
+        scale_stack.render_listeners(2)
+    with pytest.raises(ValueError):
+        scale_stack.render_listeners(3)
+    monkeypatch.setattr(scale_stack, "WINDOWS", False)
+    assert scale_stack.render_listeners(2) == ((65535, 2),)
+
+
+def test_studio_listener_conflict_stops_before_creating_a_lab(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from contextlib import nullcontext
+
+    import scale_stack
+
+    for name in ("default", "studio"):
+        folder = tmp_path / name / ".next"
+        folder.mkdir(parents=True)
+        (folder / "BUILD_ID").write_text("fixture", encoding="utf8")
+    checked = []
+
+    def bind(address):
+        checked.append(address)
+        if len(checked) == 8 and address[1] == 41427:
+            raise OSError("Studio API port busy")
+
+    def no_setup(*args, **kwargs):
+        pytest.fail("Should check all ports before allocating the lab")
+
+    monkeypatch.setattr(scale_stack, "WINDOWS", True)
+    monkeypatch.setattr(scale_stack, "THEME", tmp_path / "default")
+    monkeypatch.setattr(scale_stack, "API_DIR", tmp_path / "api")
+    monkeypatch.setattr(scale_stack, "RENDER_PORT", 41426)
+    monkeypatch.setattr(scale_stack, "TemporaryDirectory", no_setup)
+    monkeypatch.setattr(
+        scale_stack,
+        "socket",
+        SimpleNamespace(socket=lambda: nullcontext(SimpleNamespace(bind=bind))),
+    )
+    with pytest.raises(OSError, match="Studio API port busy"):
+        with scale_stack.stack(2000, mixed=True, render_workers=2):
+            pytest.fail("Should not have started")
+    assert checked[-2:] == [("127.0.0.1", 41426), ("127.0.0.1", 41427)]
+
+
+def test_second_render_listener_failure_releases_every_process(monkeypatch, tmp_path):
+    import scale_stack
+
+    started, stopped = [], []
+
+    def spawn(folder, name, command, cwd, env):
+        started.append(name)
+        return name
+
+    async def ready(url, proc):
+        if proc == "studio-render-api":
+            raise RuntimeError("second listener unavailable")
+
+    monkeypatch.setattr(scale_stack, "WINDOWS", True)
+    monkeypatch.setattr(scale_stack, "RENDER_PORT", 41426)
+    monkeypatch.setattr(scale_stack, "start", spawn)
+    monkeypatch.setattr(scale_stack, "stop", stopped.append)
+    monkeypatch.setattr(scale_stack, "ready", ready)
+    service = scale_stack.Servers(
+        tmp_path, {"REVALIDATE_SECRET": "fixture"}, render_workers=2
+    )
+    with pytest.raises(RuntimeError, match="second listener unavailable"):
+        with service.running():
+            pytest.fail("Must check both listeners before yielding")
+    assert started[-2:] == ["render-api", "studio-render-api"]
+    assert stopped == started[::-1]
 
 
 def modern_report():
@@ -622,3 +725,35 @@ def test_studio_is_checked_before_building_a_large_lab(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="Studio"):
         with scale_stack.stack(100000, mixed=True):
             pytest.fail("Studio with a local environment was accepted")
+
+
+@pytest.mark.parametrize(
+    "system, workers, listeners",
+    [
+        ("Windows-Server", 0, []),
+        ("Windows-Server", 1, [1]),
+        ("Windows-Server", 2, [1, 1]),
+        ("Linux-x86_64", 2, [2]),
+    ],
+)
+def test_report_checks_measured_listener_plan(system, workers, listeners):
+    report = modern_report()
+    meta = report["meta"]
+    meta.update(
+        system=system,
+        render_workers=workers,
+        render_listener_workers=listeners,
+        editor_processes=2,
+        api_processes=3 + workers,
+    )
+    assert evaluate(report, require_mixed=True)["ok"]
+    meta["api_processes"] += 1
+    assert "render API layout" in evaluate(report, require_mixed=True)["failures"]
+    meta["api_processes"] -= 1
+    for bad in (
+        None,
+        [True] * workers if workers else [False],
+        [1, 1] if listeners == [2] else [2],
+    ):
+        meta["render_listener_workers"] = bad
+        assert "render API layout" in evaluate(report, require_mixed=True)["failures"]

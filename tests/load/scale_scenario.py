@@ -433,7 +433,7 @@ class Phase:
                     at_s=round(seconds, 2),
                     rss_mib=rss(self.servers.api)
                     + sum(rss(p) for p in self.servers.editors)
-                    + (rss(self.servers.render_api) if self.servers.render_api else 0),
+                    + sum(rss(p) for p in self.servers.render_apis),
                     cpu=psutil.cpu_percent(),
                 )
                 self.queue.append(sample)

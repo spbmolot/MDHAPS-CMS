@@ -26,6 +26,34 @@ def count_of(value, minimum=0):
     return isinstance(value, int) and not isinstance(value, bool) and value >= minimum
 
 
+def valid_render_layout(meta):
+    # Earlier reports did not record how workers shared listening sockets.
+    # Validate the measured machine, not the one rereading the report.
+    if "render_listener_workers" not in meta:
+        return True
+    workers = meta.get("render_workers")
+    counts = meta["render_listener_workers"]
+    system = meta.get("system")
+    if not (
+        isinstance(system, str)
+        and system
+        and count_of(workers)
+        and workers <= 2
+        and isinstance(counts, list)
+        and all(count_of(n, 1) for n in counts)
+    ):
+        return False
+    expected = [workers] if workers else []
+    if workers == 2 and system.startswith("Windows"):
+        expected = [1, 1]
+    return (
+        counts == expected
+        and count_of(meta.get("editor_processes"), 1)
+        and count_of(meta.get("api_processes"), 1)
+        and meta["api_processes"] == 1 + meta["editor_processes"] + workers
+    )
+
+
 def valid_editor_cycles(n, ops, successful):
     # Every turn lists and opens a record. An unsuccessful preliminary
     # unpublish can skip the save even after a successful open.
@@ -54,6 +82,8 @@ def evaluate(report, *, strict=True, require_mixed=False):
         meta = report["meta"]
         runs = report["runs"]
         mixed = bool(meta.get("search") or meta.get("analytics") or "readers" in meta)
+        if not valid_render_layout(meta):
+            failures.append("render API layout")
         if require_mixed:
             if not mixed:
                 failures.append("missing mixed workload")
