@@ -1,13 +1,13 @@
 """API keys: management, authentication and scope enforcement."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
+from app.db.models.api_key import APIKey
 
 
 def create_key(client, headers, scopes, name="test key", **extra):
@@ -141,8 +141,9 @@ def mark_key_expired(key_id: str) -> None:
         engine = create_async_engine(get_settings().database_url, poolclass=NullPool)
         async with engine.begin() as conn:
             await conn.execute(
-                text("UPDATE api_keys SET expires_at = :expires_at WHERE id = :id"),
-                {"expires_at": datetime.now(timezone.utc) - timedelta(seconds=1), "id": key_id},
+                APIKey.__table__.update()
+                .where(APIKey.id == key_id)
+                .values(expires_at=datetime.now(UTC) - timedelta(seconds=1))
             )
         await engine.dispose()
 
@@ -151,7 +152,7 @@ def mark_key_expired(key_id: str) -> None:
 
 def test_expired_key_is_rejected(api):
     client, admin = api
-    expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    expires = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
     created = create_key(client, admin, ["read:content"], expires_at=expires)
     mark_key_expired(created["id"])
 
@@ -227,7 +228,7 @@ def test_key_input_validation(api):
     assert client.post(
         "/api/api-keys", headers=admin, json={"name": "   ", "scopes": ["read:content"]}
     ).status_code == 422
-    past = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    past = (datetime.now(UTC) - timedelta(seconds=1)).isoformat()
     assert client.post(
         "/api/api-keys", headers=admin,
         json={"name": "x", "scopes": ["read:content"], "expires_at": past},
@@ -244,7 +245,7 @@ def test_missing_key_patch_and_delete_return_404(api):
 
 def test_expired_key_can_be_patched_with_unchanged_or_cleared_expiration(api):
     client, admin = api
-    expires = (datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat()
+    expires = (datetime.now(UTC) + timedelta(minutes=5)).isoformat()
     created = create_key(client, admin, ["read:content"], expires_at=expires)
     mark_key_expired(created["id"])
 
@@ -258,7 +259,7 @@ def test_expired_key_can_be_patched_with_unchanged_or_cleared_expiration(api):
     assert unchanged.json()["name"] == "renamed expired key"
     assert unchanged.json()["expires_at"] == stored["expires_at"]
 
-    different_past = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    different_past = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
     rejected = client.patch(
         f"/api/api-keys/{created['id']}",
         headers=admin,
@@ -274,7 +275,7 @@ def test_expired_key_can_be_patched_with_unchanged_or_cleared_expiration(api):
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["expires_at"] is None
 
-    future = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    future = (datetime.now(UTC) + timedelta(minutes=10)).isoformat()
     extended = client.patch(
         f"/api/api-keys/{created['id']}",
         headers=admin,
