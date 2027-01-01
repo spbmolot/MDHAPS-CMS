@@ -174,7 +174,7 @@ def _post_order(date, created, key, newer=False):
     return date.desc(), created.desc(), key.asc()
 
 
-def _post_slice(size, *, anchor=None, newer=False):
+def _post_slice(size, *, anchor=None, newer=False, include_order=False):
     """Merge two bounded index ranges in COALESCE(published_at, created_at) order."""
     # A single ORDER BY COALESCE cannot seek on either timestamp index.
     # A post without a publication date belongs to the created_at range only.
@@ -212,13 +212,12 @@ def _post_slice(size, *, anchor=None, newer=False):
         branches.append(select(branch))
     merged = union_all(*branches).subquery()
     order = _post_order(merged.c.date, merged.c.created_at, merged.c.id, newer)
-    return select(merged.c.id).order_by(*order).limit(size)
+    return select(merged if include_order else merged.c.id).order_by(*order).limit(size)
 
 
 class _NavigationQueries(NamedTuple):
     anchor: Select
-    recent: Select
-    tags: Select
+    recent_tags: Select
     cards: Select
 
 
@@ -262,12 +261,13 @@ def _navigation_queries(sqlite: bool) -> _NavigationQueries:
         .outerjoin(ContentTranslation, translated)
         .where(known)
     )
-    return _NavigationQueries(
-        anchor=anchor,
-        recent=_post_slice(_TAG_BATCH + 1),
-        tags=candidates.where(known),
-        cards=cards,
+    # Apply both bounded index scans before joining tags. The outer query
+    # must restore the total order even if the join changes the row order.
+    recent = _post_slice(_TAG_BATCH + 1, include_order=True).subquery()
+    recent_tags = candidates.join(recent, Content.id == recent.c.id).order_by(
+        *_post_order(recent.c.date, recent.c.created_at, recent.c.id)
     )
+    return _NavigationQueries(anchor=anchor, recent_tags=recent_tags, cards=cards)
 
 
 def _localized_tags(row):
@@ -282,21 +282,20 @@ async def _related(session, queries: _NavigationQueries, anchor, locale):
         return []
 
     # The recent prefix bounds JSON decoding, even for a tag unique to the anchor.
-    recent = (await session.execute(queries.recent)).scalars().all()
-    positions = {key: i for i, key in enumerate(recent) if key != anchor.id}
+    rows = await session.execute(queries.recent_tags, {"target_locale": locale})
+    recent = []
     ranked = []
     frequency = Counter()
-    if positions:
-        rows = await session.execute(
-            queries.tags, {"post_ids": list(positions), "target_locale": locale}
-        )
-        for row in rows:
-            matches = shared & _localized_tags(row)
-            if matches:
-                frequency.update(matches)
-                ranked.append((-len(matches), positions[row.id], row.id))
-        ranked.sort()
-        del ranked[3:]
+    for position, row in enumerate(rows):
+        recent.append(row.id)
+        if row.id == anchor.id:
+            continue
+        matches = shared & _localized_tags(row)
+        if matches:
+            frequency.update(matches)
+            ranked.append((-len(matches), position, row.id))
+    ranked.sort()
+    del ranked[3:]
 
     floor = -ranked[-1][0] if len(ranked) == 3 else 0
     if len(recent) > _TAG_BATCH and floor < len(shared):

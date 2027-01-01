@@ -154,8 +154,9 @@ def test_navigation_reuses_statements_but_not_locale_or_publication_state(api):
                 event.remove(connection, "before_execute", record)
             assert first["related"][0]["fields"]["title"] == "Сад"
             assert second["related"][0]["fields"]["title"] == "park"
-            assert len(statements) == 8
-            assert all(a is b for a, b in zip(statements[:4], statements[4:], strict=True))
+            # Anchor, ordered tags of recent posts, then visible cards.
+            assert len(statements) == 6
+            assert all(a is b for a, b in zip(statements[:3], statements[3:], strict=True))
 
     asyncio.run(check_reuse())
 
@@ -296,7 +297,7 @@ def test_related_matches_beyond_recent_batch_preserve_order_and_translation_visi
                 event.remove(connection, "before_cursor_execute", record)
             assert len(statements) == expected_queries
             archive = [stmt for stmt in statements if "content_tag_index" in stmt]
-            assert len(archive) == expected_queries - 4
+            assert len(archive) == expected_queries - 3
             if archive:
                 assert "limit" in archive[0].lower()
                 assert "row_number" not in archive[0].lower()
@@ -305,10 +306,10 @@ def test_related_matches_beyond_recent_batch_preserve_order_and_translation_visi
     asyncio.run(seed())
     # The third exact match is the oldest article. With no live translation
     # on item-1 the best partial match must come from the recent batch.
-    assert asyncio.run(related(f"item-{last}", "ru", 5)) == ["ru-3", "ru-1", "item-0"]
-    assert asyncio.run(related(f"item-{last}", "de", 5)) == ["item-3", "item-0", f"item-{last - 1}"]
+    assert asyncio.run(related(f"item-{last}", "ru", 4)) == ["ru-3", "ru-1", "item-0"]
+    assert asyncio.run(related(f"item-{last}", "de", 4)) == ["item-3", "item-0", f"item-{last - 1}"]
     # A complete match in the recent batch must not scan the archive.
-    assert asyncio.run(related("item-5", "ru", 4)) == [
+    assert asyncio.run(related("item-5", "ru", 3)) == [
         f"item-{last}",
         f"item-{last - 1}",
         f"item-{last - 2}",
