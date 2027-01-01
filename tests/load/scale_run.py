@@ -12,7 +12,7 @@ from time import monotonic
 import psutil
 
 from lab import API_DIR, HOST, origin, stop
-from scale_stack import Servers, ready, stack, start as spawn
+from scale_stack import EDITOR_PORTS, Servers, ready, stack, start as spawn
 from scale_scenario import Phase, initialize, make_clients, now, session, wait_audit
 
 
@@ -30,7 +30,7 @@ async def editorial_pool(resources, service):
 
     urls = []
     service.editors = []
-    for port in (65392, 65393):
+    for port in EDITOR_PORTS:
         with socket.socket() as probe:
             probe.bind((HOST, port))
         proc = spawn(
@@ -123,9 +123,21 @@ async def perform(service, password, size, action, out, *, mixed=False):
         print(json.dumps(meta), flush=True)
         if (meta["posts"], meta["languages"]) != (size, 10):
             raise RuntimeError("Incomplete data")
+        if action == "full":
+            meta["public_read_locales"] = []
         if mixed:
+            # The API can serve traffic before its analytics writer is ready.
+            # Check the real schema through the API before collecting baselines.
+            analytics = (
+                (await owner.get("/api/analytics/realtime", timeout=60))
+                .raise_for_status()
+                .json()
+            )
+            if analytics.get("enabled") is not True:
+                raise RuntimeError("Analytics did not start")
             meta["search_documents"] = await search_totals(service.env, db)
             meta["readers"] = list(READERS)
+            meta["view_ids"] = True
             meta["themes"] = ["default", "studio"]
             meta["search_interval_s"] = 2
             meta["worker_outage"] = True
@@ -238,7 +250,7 @@ def main():
             "A full run requires exactly 100000 posts. Quick supports 100 to 100000."
         )
     args.output.mkdir(parents=True, exist_ok=False)
-    with stack(args.size, render_workers=args.render_workers) as (
+    with stack(args.size, mixed=args.mixed, render_workers=args.render_workers) as (
         folder,
         env,
         admin,
@@ -277,7 +289,12 @@ def main():
             if args.profile == "full":
                 from scale_read import check_public
 
-                write(args.output / "public-read.json", asyncio.run(check_public()))
+                samples = asyncio.run(check_public())
+                write(args.output / "public-read.json", samples)
+                # Until every final read passes, even the six-trial checkpoint
+                # is incomplete evidence for a separate scale_gate invocation.
+                result["meta"]["public_read_locales"] = [r["locale"] for r in samples]
+                write(args.output / "full.json", result)
     from scale_gate import evaluate
 
     verdict = evaluate(

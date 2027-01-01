@@ -140,6 +140,13 @@ def mixed():
         themes=["default", "studio"],
     )
     for row in report["runs"]:
+        saves = row["editors"] * 200
+        row["min_saves"] = 200
+        for op in ("list", "open", "save"):
+            row["metrics"][op]["count"] = saves
+        for op in ("publish", "unpublish"):
+            row["metrics"][op]["count"] = saves // 4
+        row["integrity"]["confirmed_changes"] = saves + 2 * (saves // 4)
         readers = [1, 10, 50][row["run"] - 1]
         count = 1600 if readers == 1 else readers * 220
         row.update(
@@ -186,6 +193,112 @@ def test_mixed_traffic_evidence(field, bad):
         row = row[part]
     row[key] = bad
     assert not evaluate(report)["ok"]
+
+
+def test_strict_mixed_requires_sustained_saves_from_every_editor():
+    report = mixed()
+    assert evaluate(report)["ok"]
+    report["runs"][-1]["min_saves"] = 199
+    assert evaluate(report)["failures"] == ["64/3 insufficient mixed traffic"]
+    assert evaluate(report, strict=False)["ok"]
+
+
+@pytest.mark.parametrize("studio", [1, 10850])
+def test_balanced_total_cannot_hide_a_missing_theme_workload(studio):
+    report = mixed()
+    metrics = report["runs"][-1]["metrics"]
+    metrics["studio"]["count"] = studio
+    metrics["read"]["count"] = 11000 - studio
+    assert evaluate(report)["failures"] == ["64/3 theme traffic mix"]
+
+
+def test_partial_reader_cycle_and_failed_page_are_counted_as_attempts():
+    report = mixed()
+    row = report["runs"][0]
+    # The first three reads in a four-page cycle go to the default theme.
+    row["metrics"]["read"].update(count=1203, errors=1)
+    row["metrics"]["collect"]["count"] = row["analytics"]["views"] = 1602
+    row["min_reads"] = 1602
+    assert evaluate(report)["ok"]
+    row["metrics"]["read"]["count"] += 1
+    row["metrics"]["collect"]["count"] = row["analytics"]["views"] = 1603
+    assert evaluate(report)["failures"] == ["32/1 theme traffic mix"]
+
+
+@pytest.mark.parametrize("version,verified", [(12, 0), (123, 1)])
+def test_seo_verification_requires_exact_final_link(monkeypatch, version, verified):
+    import asyncio
+
+    import scale_scenario as scenario
+
+    phase = scenario.Phase(None, None, None, [None], 2000, 120, 1)
+    key = scenario.uid(scenario.draft(0))
+
+    async def request(client, path, **kwargs):
+        if path == scenario.AUDIT + "/status":
+            return {"audit_status": {"state": "ready"}}
+        if path == scenario.AUDIT:
+            return {"issues": [{"id": key, "detail": scenario.marker(0, version)}]}
+        assert path == "/api/content/post/" + scenario.draft(0)
+        body = f'<a href="{scenario.marker(0, 123)}">scale</a>'
+        return {"id": key, "status": "draft", "fields": {"body": body}}
+
+    monkeypatch.setattr(scenario, "request", request)
+    assert asyncio.run(phase.check_seo())["verified"] == verified
+
+
+def test_unacknowledged_view_and_clickhouse_mismatch_are_separate_failures():
+    report = mixed()
+    row = report["runs"][-1]
+    row["metrics"]["collect"]["errors"] = 1
+    row["analytics"]["views"] -= 1
+    result = evaluate(report)
+    assert not result["ok"]
+    assert result["failures"] == ["64/3 view delivery"]
+    sample = result["trials"][-1]
+    assert sample["page_reads"] == sample["collect_attempts"] == 11000
+    assert sample["collect_confirmed"] == sample["views_recorded"] == 10999
+
+    row["analytics"]["views"] -= 1
+    assert evaluate(report)["failures"] == [
+        "64/3 view delivery",
+        "64/3 analytics reconciliation",
+    ]
+    row["metrics"]["collect"]["errors"] = 0
+    assert evaluate(report)["failures"] == ["64/3 analytics reconciliation"]
+
+
+def test_safe_fault_sample_and_slowest_time():
+    import asyncio
+    import httpx
+    from scale_scenario import Timings
+
+    timings = Timings()
+
+    async def fail():
+        raise httpx.ReadError("private request URL")
+
+    async def exercise():
+        for _ in range(15):
+            await timings.timed("collect", fail)
+
+    asyncio.run(exercise())
+    row = timings.results()["collect"]
+    assert row["count"] == row["errors"] == 15
+    assert row["reasons"] == {"ReadError": 15}
+    assert row["slowest_finished"] and len(row["error_samples"]) == 12
+    assert "private" not in str(row)
+
+
+def test_scale_lab_port_range():
+    from scale_stack import lab_ports
+
+    assert lab_ports("65389") == tuple(range(65389, 65396))
+    assert lab_ports("41420") == tuple(range(41420, 41427))
+    assert lab_ports("65529")[-1] == 65535
+    for value in ("-1", "0", "1023", "65530", "1000.5", "remote:3000", " 4000"):
+        with pytest.raises(ValueError):
+            lab_ports(value)
 
 
 def test_mixed_must_include_all_services_and_languages():
@@ -238,13 +351,13 @@ def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, w
         monkeypatch.setattr(module, "start", spawn)
         monkeypatch.setattr(module, "stop", stopped.append)
         monkeypatch.setattr(module, "ready", ready)
-        monkeypatch.setattr(module, "THEME", tmp_path / "default")
+    monkeypatch.setattr(scale_stack, "THEME", tmp_path / "default")
     env = {"REVALIDATE_SECRET": "fixture", "SYNC_EXTERNAL_WORKER": "true"}
     servers = scale_stack.Servers(tmp_path, env, render_workers=workers)
     with scale_mixed.studio(tmp_path, env, render_origin=servers.render_origin):
         with servers.running():
             api = scale_stack.API
-            target = "http://127.0.0.1:65395" if workers else api
+            target = scale_stack.origin(scale_stack.RENDER_PORT) if workers else api
             for name in ("site", "studio"):
                 assert started[name][1]["MDHAPS_API_URL"] == target + "/api"
                 assert started[name][1]["NEXT_PUBLIC_API_URL"] == api
@@ -258,3 +371,82 @@ def test_separate_theme_api_does_not_change_browser_api(tmp_path, monkeypatch, w
             else:
                 assert "render-api" not in started
     assert sorted(stopped) == sorted(started)
+
+
+def modern_report():
+    from large_catalog import TEXT
+
+    report = mixed()
+    report["meta"].update(
+        view_ids=True,
+        public_read_locales=list(TEXT),
+        target_2_forecast="no_blockers_found",
+        launch_s=[5, 0.2],
+    )
+    for row in report["runs"]:
+        views = row["analytics"]["views"]
+        row["view_ids"] = dict(
+            confirmed=views, matched=views, missing=0, unconfirmed=0, duplicates=0
+        )
+    assert evaluate(report, require_mixed=True)["ok"]
+    return report
+
+
+@pytest.mark.parametrize(
+    "key", ["confirmed", "matched", "missing", "unconfirmed", "duplicates"]
+)
+def test_report_rejects_unreconciled_view_ids(key):
+    report = modern_report()
+    report["runs"][4]["view_ids"][key] += 1
+    assert "64/2 view identity reconciliation" in evaluate(report)["failures"]
+
+
+def test_report_rejects_missing_identity_proof_and_partial_language_checkpoint():
+    report = modern_report()
+    del report["runs"][2]["view_ids"]
+    assert not evaluate(report)["ok"]
+    report = modern_report()
+    for codes in ([], ["en"] * 10, report["meta"]["public_read_locales"][1:]):
+        report["meta"]["public_read_locales"] = codes
+        assert "public language verification" in evaluate(report)["failures"]
+
+
+def test_release_check_needs_both_sidecars(monkeypatch, tmp_path, capsys):
+    import json
+    import sys
+
+    import scale_gate
+
+    report = modern_report()
+    path = tmp_path / "full.json"
+    path.write_text(json.dumps(report))
+    monkeypatch.setattr(sys, "argv", ["scale_gate", "--require-mixed", str(path)])
+    assert scale_gate.main() == 1
+    preflight = tmp_path / "preflight-2.0.0.json"
+    preflight.write_text(json.dumps({"status": "no_blockers_found"}))
+    assert scale_gate.main() == 1
+    samples = tmp_path / "public-read.json"
+    rows = [{"locale": code} for code in report["meta"]["public_read_locales"]]
+    samples.write_text(json.dumps(rows[:-1]))
+    assert scale_gate.main() == 1
+    samples.write_text(json.dumps(rows))
+    assert scale_gate.main() == 0
+    preflight.write_text(json.dumps({"status": "blocked"}))
+    assert scale_gate.main() == 1
+    capsys.readouterr()
+
+
+def test_studio_is_checked_before_building_a_large_lab(tmp_path, monkeypatch):
+    import scale_stack
+
+    monkeypatch.setattr(scale_stack, "THEME", tmp_path / "default")
+    with pytest.raises(ValueError, match="Studio"):
+        with scale_stack.stack(100000, mixed=True):
+            pytest.fail("missing Studio was accepted")
+    studio = tmp_path / "studio"
+    (studio / ".next").mkdir(parents=True)
+    (studio / ".next" / "BUILD_ID").write_text("build")
+    (studio / ".env").touch()
+    with pytest.raises(ValueError, match="Studio"):
+        with scale_stack.stack(100000, mixed=True):
+            pytest.fail("Studio with a local environment was accepted")

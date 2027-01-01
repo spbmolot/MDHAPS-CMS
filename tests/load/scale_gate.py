@@ -63,6 +63,12 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 meta["languages"],
             ) != (100000, 820000, 10):
                 failures.append("release data profile")
+            # Older reports predate the final language checkpoint. A new
+            # report must never pass while its last ten reads are pending.
+            if ("public_read_locales" in meta or "view_ids" in meta) and (
+                sorted(meta.get("public_read_locales", [])) != sorted(TEXT)
+            ):
+                failures.append("public language verification")
             if [(row["editors"], row["run"]) for row in runs] != [
                 (n, r) for n in (32, 64) for r in (1, 2, 3)
             ]:
@@ -119,19 +125,41 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 ):
                     failures.append(label + " inactive reader or pending index jobs")
                 successful = {k: op["count"] - op["errors"] for k, op in ops.items()}
+                # Every reader attempts three Default pages and one Studio
+                # page per cycle. Each may end with up to three extra attempts.
+                if abs(3 * ops["studio"]["count"] - ops["read"]["count"]) > 3 * readers:
+                    failures.append(label + " theme traffic mix")
+                # A lost HTTP acknowledgement and a missing ClickHouse row are
+                # different failures. Count both, without retrying a POST.
+                page_reads = successful["read"] + successful["studio"]
                 if (
-                    row["analytics"]
-                    != {
-                        "views": successful["collect"],
-                        "searches": successful["search"],
-                    }
-                    or successful["read"] + successful["studio"]
-                    != successful["collect"]
-                    or row["min_reads"] * readers > successful["collect"]
+                    page_reads != ops["collect"]["count"]
+                    or page_reads != successful["collect"]
+                    or row["min_reads"] * readers > page_reads
                 ):
+                    failures.append(label + " view delivery")
+                if row["analytics"] != {
+                    "views": successful["collect"],
+                    "searches": successful["search"],
+                }:
                     failures.append(label + " analytics reconciliation")
+                if "view_ids" in meta or "view_ids" in row:
+                    ids = row.get("view_ids", {})
+                    if (
+                        meta.get("view_ids") is not True
+                        or not all(count_of(v) for v in ids.values())
+                        or ids != {
+                            "confirmed": successful["collect"],
+                            "matched": successful["collect"],
+                            "missing": 0,
+                            "unconfirmed": 0,
+                            "duplicates": 0,
+                        }
+                    ):
+                        failures.append(label + " view identity reconciliation")
                 if strict and (
                     successful["search"] < 850
+                    or row["min_saves"] < 200
                     or row["min_reads"] < (1600 if readers == 1 else 200)
                 ):
                     failures.append(label + " insufficient mixed traffic")
@@ -192,8 +220,21 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 or row["seo"]["generations"] < 2
             ):
                 failures.append(label + " incremental SEO")
+            delivery = {}
+            if mixed:
+                delivery = dict(
+                    page_reads=page_reads,
+                    collect_attempts=ops["collect"]["count"],
+                    collect_confirmed=successful["collect"],
+                    views_recorded=row["analytics"]["views"],
+                    searches_confirmed=successful["search"],
+                    searches_recorded=row["analytics"]["searches"],
+                )
+                if "view_ids" in row:
+                    delivery["view_ids"] = row["view_ids"]
             summary.append(
                 dict(
+                    **delivery,
                     trial=label,
                     operations=count,
                     errors=errors,
@@ -229,10 +270,22 @@ def main():
         help="Require both themes, search, analytics, launch timings and successful preflight",
     )
     args = parser.parse_args()
-    verdict = evaluate(
-        json.loads(args.report.read_text(encoding="utf8")),
-        require_mixed=args.require_mixed,
-    )
+    report = json.loads(args.report.read_text(encoding="utf8"))
+    verdict = evaluate(report, require_mixed=args.require_mixed)
+    if args.require_mixed and verdict["ok"] and "public_read_locales" in report["meta"]:
+        try:
+            directory = args.report.parent
+            preflight = json.loads(
+                (directory / "preflight-2.0.0.json").read_text(encoding="utf8")
+            )
+            samples = json.loads((directory / "public-read.json").read_text(encoding="utf8"))
+            if preflight["status"] != "no_blockers_found" or [
+                row["locale"] for row in samples
+            ] != report["meta"]["public_read_locales"]:
+                raise ValueError
+        except (OSError, TypeError, ValueError, KeyError):
+            verdict["failures"].append("missing or inconsistent release evidence")
+            verdict["ok"] = False
     print(json.dumps(verdict, indent=2))
     return 0 if verdict["ok"] else 1
 

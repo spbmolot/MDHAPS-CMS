@@ -1,19 +1,20 @@
 """Combined editor, visitor, search, analytics, SEO and worker outage trials."""
 import asyncio
 import json
+from collections import Counter
 from contextlib import contextmanager
 from time import monotonic
 
 import httpx
 
 from editor_scale import draft
-from lab import HOST, ROOT, THEME, origin, stop
+from lab import HOST, ROOT, origin, stop
 from large_catalog import TEXT, uid
 from scale_scenario import Phase
-from scale_stack import API, isolated_env, ready, start
+from scale_stack import API, STUDIO_PORT, check_studio, isolated_env, ready, start
 from workload import require
 
-STUDIO = origin(65394)
+STUDIO = origin(STUDIO_PORT)
 READERS = (1, 10, 50)
 PAGE = "scale-studio"
 AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
@@ -21,15 +22,19 @@ AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0"
 
 @contextmanager
 def studio(folder, env, *, render_origin=API):
-    theme = THEME.parent / "studio"
-    if not (theme / ".next/BUILD_ID").is_file() or any(
-        p.name not in (".env.example", ".env.sample") for p in theme.glob(".env*")
-    ):
-        raise ValueError("Build Studio in a clean checkout")
+    theme = check_studio()
     process = start(
         folder,
         "studio",
-        ["node", "node_modules/next/dist/bin/next", "start", "-H", HOST, "-p", "65394"],
+        [
+            "node",
+            "node_modules/next/dist/bin/next",
+            "start",
+            "-H",
+            HOST,
+            "-p",
+            str(STUDIO_PORT),
+        ],
         theme,
         dict(
             isolated_env(),
@@ -129,7 +134,7 @@ async def search_totals(env, db):
     return actual
 
 
-async def counters(env):
+async def analytics_query(env, sql, **params):
     require(
         env["CLICKHOUSE_HOST"] == HOST and env["CLICKHOUSE_DATABASE"] == "mdhaps_scale"
     )
@@ -140,17 +145,45 @@ async def counters(env):
     ) as client:
         res = await client.post(
             f"http://{HOST}:{env['CLICKHOUSE_PORT']}/",
-            content="SELECT (SELECT count() FROM mdhaps_scale.page_views), "
-            "(SELECT count() FROM mdhaps_scale.search_queries)",
+            content=sql,
+            params=params,
         )
-        views, searches = map(int, res.raise_for_status().text.split())
+        return res.raise_for_status().text
+
+
+async def counters(env):
+    data = await analytics_query(
+        env,
+        "SELECT (SELECT count() FROM mdhaps_scale.page_views), "
+        "(SELECT count() FROM mdhaps_scale.search_queries)",
+    )
+    views, searches = map(int, data.split())
     return {"views": views, "searches": searches}
+
+
+async def reconcile_views(env, token, confirmed):
+    """Equal totals can hide a missing event offset by a duplicate."""
+    data = await analytics_query(
+        env,
+        "SELECT title FROM mdhaps_scale.page_views "
+        "WHERE startsWith(title, {prefix:String}) FORMAT TabSeparated",
+        param_prefix=token + "-",
+    )
+    recorded = Counter(data.splitlines())
+    return {
+        "confirmed": len(confirmed),
+        "matched": len(confirmed.intersection(recorded)),
+        "missing": len(confirmed.difference(recorded)),
+        "unconfirmed": len(recorded.keys() - confirmed),
+        "duplicates": sum(n - 1 for n in recorded.values()),
+    }
 
 
 class MixedPhase(Phase):
     def visitors(self, group, visitor):
         self.readers = READERS[self.run - 1]
         self.visits = [0] * self.readers
+        self.confirmed_views = set()
         visitor.headers["User-Agent"] = AGENT
         for i in range(self.readers):
             group.create_task(self.reader(visitor, i))
@@ -180,12 +213,15 @@ class MixedPhase(Phase):
         require('data-block="hero"' in response.text and PAGE in response.text)
         return path
 
-    async def collect(self, visitor, path, code):
+    async def collect(self, visitor, path, code, serial):
+        # Give each synthetic view a distinct title without changing the API.
+        event = f"{self.token}-{serial}"
         result = await visitor.post(
             API + "/api/analytics/collect",
-            json={"locale": code, "path": path, "title": self.token},
+            json={"locale": code, "path": path, "title": event},
         )
-        require(result.status_code == 204)
+        require(result.raise_for_status().status_code == 204)
+        self.confirmed_views.add(event)
 
     async def reader(self, visitor, i):
         # First wave arrives together. Space subsequent requests across each
@@ -207,7 +243,9 @@ class MixedPhase(Phase):
             )
             if path:
                 self.visits[i] += 1
-                await self.metrics.timed("collect", self.collect, visitor, path, code)
+                await self.metrics.timed(
+                    "collect", self.collect, visitor, path, code, serial
+                )
             turn += 1
             due = min(self.seconds, (turn + i / self.readers) * delay)
             await asyncio.sleep(max(0, due - self.elapsed()))
@@ -263,6 +301,7 @@ class MixedPhase(Phase):
             min_reads=min(self.visits),
             analytics=actual,
             analytics_wait_s=round(monotonic() - start, 2),
+            view_ids=await reconcile_views(env, self.token, self.confirmed_views),
         )
         deadline = monotonic() + 300
         while True:

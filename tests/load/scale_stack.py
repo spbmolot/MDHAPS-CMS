@@ -17,10 +17,21 @@ from lab import API_DIR, HOST, THEME, origin, stop
 from large_catalog import seed
 
 EMAIL = "owner@example.org"
-PG_PORT = 65389
-API = origin(65390)
-SITE = origin(65391)
-RENDER_PORT = 65395
+
+
+def lab_ports(base: str) -> tuple[int, ...]:
+    """Keep every service on loopback. Only the first port is configurable."""
+    if not re.fullmatch(r"[0-9]{4,5}", base) or not 1024 <= int(base) <= 65529:
+        raise ValueError("MDHAPS_SCALE_BASE_PORT must be between 1024 and 65529")
+    return tuple(range(int(base), int(base) + 7))
+
+
+PG_PORT, API_PORT, SITE_PORT, EDIT_1, EDIT_2, STUDIO_PORT, RENDER_PORT = lab_ports(
+    os.environ.get("MDHAPS_SCALE_BASE_PORT", "65389")
+)
+EDITOR_PORTS = (EDIT_1, EDIT_2)
+API = origin(API_PORT)
+SITE = origin(SITE_PORT)
 
 
 def isolated_env():
@@ -47,8 +58,19 @@ def private_folder(folder):
     )
 
 
+def check_studio():
+    theme = THEME.parent / "studio"
+    if not (theme / ".next/BUILD_ID").is_file() or any(
+        p.name not in (".env.example", ".env.sample") for p in theme.glob(".env*")
+    ):
+        raise ValueError("Build Studio in a clean checkout")
+    return theme
+
+
 @contextmanager
-def stack(size, *, render_workers=0):
+def stack(size, *, mixed=False, render_workers=0):
+    if mixed:
+        check_studio()
     if not (THEME / ".next/BUILD_ID").is_file():
         raise ValueError("Build the default theme first")
     for project in (API_DIR, THEME):
@@ -57,7 +79,9 @@ def stack(size, *, render_workers=0):
             for path in project.glob(".env*")
         ):
             raise ValueError("Run in an isolated checkout without environment files")
-    ports = [PG_PORT, 65390, 65391, 65392, 65393]
+    ports = [PG_PORT, API_PORT, SITE_PORT, *EDITOR_PORTS]
+    if mixed:
+        ports.append(STUDIO_PORT)
     if render_workers:
         ports.append(RENDER_PORT)
     for port in ports:
@@ -181,16 +205,19 @@ def stack(size, *, render_workers=0):
             SYNC_LEASE_SECONDS="10",
             SYNC_EXTERNAL_WORKER="true",
         )
+        # Keep the disposable password out of process listings and failed
+        # command diagnostics. Only this child reads it.
         subprocess.run(
             [
                 sys.executable,
-                "app/db/init_db.py",
-                "--admin-email",
+                "-c",
+                "import asyncio, os, sys; from app.db.init_db import init_database; "
+                "asyncio.run(init_database(os.environ['DATABASE_URL'], sys.argv[1], sys.stdin.read()))",
                 EMAIL,
-                "--admin-password=" + admin,
             ],
             cwd=API_DIR,
             env=cfg,
+            input=admin.encode("ascii"),
             check=True,
             stdout=subprocess.DEVNULL,
         )
@@ -246,7 +273,7 @@ class Servers:
                     "-H",
                     HOST,
                     "-p",
-                    "65391",
+                    str(SITE_PORT),
                 ],
                 THEME,
                 dict(
@@ -270,7 +297,7 @@ class Servers:
                     "--host",
                     HOST,
                     "--port",
-                    "65390",
+                    str(API_PORT),
                     "--no-access-log",
                     "--log-level",
                     "warning",

@@ -46,6 +46,9 @@ class Timings:
         self.failures = defaultdict(Counter)
         self.peak = Counter()
         self.busy = Counter()
+        self.errors = defaultdict(list)
+        self.worst = {}
+        self.worst_at = {}
 
     async def timed(self, name, operation, *args):
         start = monotonic()
@@ -58,10 +61,24 @@ class Timings:
             if isinstance(exc, httpx.HTTPStatusError):
                 reason = "http_" + str(exc.response.status_code)
             self.failures[name][reason] += 1
+            # Correlate faults with worker outages without logging URLs,
+            # credentials, request bodies or exception messages.
+            if len(self.errors[name]) < 12:
+                self.errors[name].append(
+                    dict(
+                        at=now(),
+                        reason=reason,
+                        elapsed_ms=round((monotonic() - start) * 1000, 2),
+                    )
+                )
             return None
         finally:
             self.busy[name] -= 1
-            self.samples[name].append((monotonic() - start) * 1000)
+            duration = (monotonic() - start) * 1000
+            self.samples[name].append(duration)
+            if duration > self.worst.get(name, -1):
+                self.worst[name] = duration
+                self.worst_at[name] = now()
 
     def results(self):
         return {
@@ -69,6 +86,8 @@ class Timings:
                 count=len(times),
                 errors=sum(self.failures[name].values()),
                 reasons=dict(self.failures[name]),
+                error_samples=list(self.errors[name]),
+                slowest_finished=self.worst_at[name],
                 peak=self.peak[name],
                 p50_ms=percentile(times, 50),
                 p95_ms=percentile(times, 95),
@@ -483,7 +502,11 @@ class Phase:
                 if issue["id"] == row["id"]
                 and issue["detail"].startswith("/en/blog/scale-check-")
             ]
-            if len(details) == 1 and details[0] in row["fields"]["body"]:
+            # A stale version such as 12 is a prefix of 123. Match the whole
+            # link appended by change(), including its position in the body.
+            if len(details) == 1 and row["fields"]["body"].endswith(
+                f'<a href="{details[0]}">scale</a>'
+            ):
                 confirmed += 1
         return dict(
             verified=confirmed,
