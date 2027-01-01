@@ -10,7 +10,10 @@ Tags must match the ones @mdhaps/sdk puts on fetches (packages/sdk/src/server.ts
 
 import asyncio
 import ssl
+from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
+from http.cookiejar import DefaultCookiePolicy
 from threading import Lock
 
 import httpx
@@ -24,11 +27,14 @@ ALL_CONTENT_TAG = "content"
 UNSUPPORTED_BATCH = {400, 404, 405, 422}
 _tls: ssl.SSLContext | None = None
 _tls_lock = Lock()
+_worker: ContextVar[tuple[str, str, httpx.AsyncClient] | None] = ContextVar(
+    "theme_revalidation_client", default=None
+)
 
 
 def _tls_context() -> ssl.SSLContext:
     # Loading the trusted CA bundle for every job can block the scheduler.
-    # Share only TLS configuration, never sockets bound to another event loop.
+    # TLS configuration can be shared across loops, sockets cannot.
     global _tls
     with _tls_lock:
         if _tls is None:
@@ -41,6 +47,48 @@ async def _client(secret: str) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         timeout=5, verify=context, trust_env=True, headers={"x-revalidate-secret": secret}
     )
+
+
+class _NoCookies(DefaultCookiePolicy):
+    def set_ok(self, cookie, request):
+        # The secret header is the only credential of the revalidation worker.
+        return False
+
+
+@asynccontextmanager
+async def worker_client():
+    """Keep connections within one theme worker and close them on cancellation."""
+    settings = get_settings()
+    url, secret = settings.theme_revalidate_url, settings.revalidate_secret
+    if not url or not secret:
+        yield
+        return
+    try:
+        client = await _client(secret)
+    except Exception as exc:
+        # Leave the ordinary per-job error handling and retry schedule in place.
+        logger.warning("Theme connection pool unavailable", error=type(exc).__name__)
+        client = None
+    if client is None:
+        yield
+        return
+    client.cookies.jar.set_policy(_NoCookies())
+    async with client:
+        token = _worker.set((url, secret, client))
+        try:
+            yield
+        finally:
+            _worker.reset(token)
+
+
+@asynccontextmanager
+async def _connection(url: str, secret: str):
+    worker = _worker.get()
+    if worker is not None and worker[:2] == (url, secret):
+        yield worker[2]
+    else:
+        async with await _client(secret) as client:
+            yield client
 
 
 def content_type_tag(content_type: str) -> str:
@@ -71,10 +119,11 @@ async def _post(client: httpx.AsyncClient, url: str, kind: str, value: str | Non
 async def _revalidate(kind: str, value: str | None = None) -> bool:
     """Ask the theme to revalidate one tag or path. Returns False if it did not."""
     settings = get_settings()
-    if not settings.theme_revalidate_url or not settings.revalidate_secret:
+    url, secret = settings.theme_revalidate_url, settings.revalidate_secret
+    if not url or not secret:
         return False
-    async with await _client(settings.revalidate_secret) as client:
-        return await _post(client, settings.theme_revalidate_url, kind, value)
+    async with _connection(url, secret) as client:
+        return await _post(client, url, kind, value)
 
 
 async def revalidate_tag(tag: str) -> bool:
@@ -104,11 +153,11 @@ async def revalidate_content(
         tags.insert(1, content_slug_tag(content_type, previous_slug))
 
     settings = get_settings()
-    url = settings.theme_revalidate_url
-    if not url or not settings.revalidate_secret:
+    url, secret = settings.theme_revalidate_url, settings.revalidate_secret
+    if not url or not secret:
         return RevalidationResult([], tags)
 
-    async with await _client(settings.revalidate_secret) as client:
+    async with _connection(url, secret) as client:
         try:
             response = await client.put(url, json={"type": "tags", "value": tags})
         except httpx.HTTPError as exc:

@@ -7,7 +7,7 @@ the editor's old snapshot. No DB connection is held during network calls.
 
 import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, nullcontext
 from datetime import datetime, timedelta
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -29,6 +29,9 @@ CHANNELS = ("search", "theme")
 POLL_SECONDS = 0.5
 THEME_CONCURRENCY = 4
 SEARCH_BATCH_SIZE = 100
+# Many edits can describe the same document. Bound both the queue scan and
+# the (more expensive) number of distinct documents read in all locales.
+SEARCH_QUEUE_WINDOW = 5 * SEARCH_BATCH_SIZE
 
 
 class LeaseLost(RuntimeError):
@@ -67,14 +70,31 @@ def theme_enabled() -> bool:
 
 
 def enqueue_content(
-    session: AsyncSession, content: dict, previous_slug: str | None = None, *, deleted: bool = False
+    session: AsyncSession,
+    content: dict,
+    previous_slug: str | None = None,
+    *,
+    deleted: bool = False,
+    refresh_theme: bool = True,
 ) -> list[str]:
     jobs = [enqueue(session, "search", action="delete" if deleted else "index",
                     content_id=content["id"], content_type=content["content_type_id"])]
-    if theme_enabled():
+    if refresh_theme and theme_enabled():
         jobs.append(enqueue(session, "theme", action="content", content_type=content["content_type_id"],
                             slug=content["slug"], previous_slug=previous_slug))
     return [job for job in jobs if job is not None]
+
+
+def _index_payload(payload: object) -> bool:
+    # A corrupt row must follow the ordinary per-job error path. Raising
+    # during batch selection would strand the lease before _deliver_owned.
+    return (
+        isinstance(payload, dict)
+        and payload.get("action") == "index"
+        and isinstance(payload.get("content_id"), str)
+        and bool(payload["content_id"])
+        and (payload.get("content_type") is None or isinstance(payload["content_type"], str))
+    )
 
 
 async def _dispatch(job: SyncJob, followers: list[SyncJob]) -> revalidation.RevalidationResult | None:
@@ -83,6 +103,8 @@ async def _dispatch(job: SyncJob, followers: list[SyncJob]) -> revalidation.Reva
     if job.channel == "search":
         from app.services import search_indexer
 
+        if action == "index" and not _index_payload(p):
+            raise ValueError("Malformed search index job")
         if action == "reconcile":
             await search_indexer.index_content_group(p["items"])
         elif followers:
@@ -157,7 +179,8 @@ async def _claim(job_id: str) -> SyncJob | None:
             job = await session.scalar(claim.where(SyncJob.lease_id.is_(None)))
             if job is None:
                 job = await session.scalar(claim.where(SyncJob.lease_id.is_not(None)))
-                if job and job.channel == "search" and not job.payload.get("_settlement"):
+                if (job and job.channel == "search" and isinstance(job.payload, dict)
+                        and not job.payload.get("_settlement")):
                     job.payload = {**job.payload, "_recovered": True}
             await session.commit()
             return job
@@ -389,23 +412,40 @@ async def _followers(job: SyncJob, limit: int) -> list[SyncJob]:
     # The unique active_channel on the leader prevents other workers from
     # claiming these rows. Read only after winning that lease, as another
     # writer may have consumed them between polling and claiming.
-    if limit <= 0 or job.attempts or job.payload["action"] != "index":
+    if limit <= 0 or job.attempts or not _index_payload(job.payload) or job.payload.get("_settlement"):
+        return []
+    items = {job.payload["content_id"]: job.payload.get("content_type")}
+    recovered = job.payload.get("_recovered")
+    scope = job.payload.get("_batch") or items
+    if not isinstance(scope, dict):
         return []
     async with get_session_context() as session:
-        query = select(SyncJob).where(
-            SyncJob.channel == "search", SyncJob.due_at <= utc_now(),
-            SyncJob.lease_id.is_(None), SyncJob.attempts == 0,
-            SyncJob.payload["action"].as_string() == "index",
+        # Read a bounded FIFO prefix. Filtering out deletes, locale changes
+        # or retries in SQL would allow a later edit to jump over them.
+        query = (
+            select(SyncJob)
+            .where(SyncJob.channel == "search", SyncJob.due_at <= utc_now(), SyncJob.id != job.id)
+            .order_by(SyncJob.due_at, SyncJob.id)
+            .limit(min(limit, SEARCH_QUEUE_WINDOW - 1))
         )
-        if job.payload.get("_recovered"):
-            # A second takeover must never grow the original repair scope.
-            ids = job.payload.get("_batch") or [job.payload["content_id"]]
-            query = query.where(SyncJob.payload["content_id"].as_string().in_(list(ids)))
-        followers = list(await session.scalars(query.order_by(SyncJob.due_at, SyncJob.id).limit(limit)))
-        if followers and not job.payload.get("_recovered"):
-            # Persist IDs only, before the first external write. The original
-            # group may be gone by the time a delayed request arrives.
-            items = {item.payload["content_id"]: item.payload.get("content_type") for item in (job, *followers)}
+        followers = []
+        for row in await session.scalars(query):
+            p = row.payload
+            if (row.lease_id or row.attempts or not _index_payload(p)
+                    or p.get("_recovered") or p.get("_settlement") or p.get("_batch")):
+                break
+            key, kind = p.get("content_id"), p.get("content_type")
+            if key in items and items[key] != kind:
+                break
+            if recovered and (key not in scope or scope[key] != kind):
+                break  # A second takeover must never expand the original repair scope.
+            if key not in items and len(items) >= SEARCH_BATCH_SIZE:
+                break
+            items[key] = kind
+            followers.append(row)
+        if followers and not recovered:
+            # Persist the repair scope before the first external write.
+            # _finish acknowledges only these exact job IDs, never a newer edit.
             job.payload = {**job.payload, "_batch": items}
             saved = await session.execute(
                 update(SyncJob).where(*_owned(job)).values(payload=job.payload)
@@ -451,13 +491,16 @@ async def process_due(channel: str, limit: int = SEARCH_BATCH_SIZE) -> int:
 
 
 async def worker(channel: str) -> None:
-    while True:
-        try:
-            if await process_due(channel):
-                continue
-        except Exception as exc:
-            logger.error("Synchronization poll failed", channel=channel, error=type(exc).__name__)
-        await asyncio.sleep(POLL_SECONDS)
+    limit = SEARCH_QUEUE_WINDOW if channel == "search" else SEARCH_BATCH_SIZE
+    pool = revalidation.worker_client() if channel == "theme" else nullcontext()
+    async with pool:
+        while True:
+            try:
+                if await process_due(channel, limit=limit):
+                    continue
+            except Exception as exc:
+                logger.error("Synchronization poll failed", channel=channel, error=type(exc).__name__)
+            await asyncio.sleep(POLL_SECONDS)
 
 
 async def retry_failed(session: AsyncSession) -> int:

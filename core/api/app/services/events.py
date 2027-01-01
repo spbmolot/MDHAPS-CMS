@@ -94,7 +94,20 @@ async def emit_content_event(
     deliveries = await get_webhook_delivery_service().enqueue(
         session, events, "content", content.id, snapshot
     )
-    jobs = enqueue_content(session, snapshot, previous_slug, deleted=event == WebhookEvent.CONTENT_DELETED)
+    # A save of an existing draft at the same address cannot change the
+    # public page. Keep search/version tracking and any pending withdrawal.
+    draft_edit = (
+        event == WebhookEvent.CONTENT_UPDATED
+        and previous_status == content.status == "draft"
+        and previous_slug == content.slug
+    )
+    jobs = enqueue_content(
+        session,
+        snapshot,
+        previous_slug,
+        deleted=event == WebhookEvent.CONTENT_DELETED,
+        refresh_theme=not draft_edit,
+    )
     if dispatch_sync:
         background.add_task(deliver_background, *jobs)
     background.add_task(handle_content_event, deliveries, snapshot, previous_slug)

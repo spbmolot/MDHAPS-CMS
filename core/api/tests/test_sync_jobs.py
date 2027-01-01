@@ -1,6 +1,7 @@
 """Recovery across transactions, retries, and simultaneous workers."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -10,7 +11,7 @@ from sqlalchemy import select, update
 
 from app.api import health
 from app.config import get_settings
-from app.core import search
+from app.core import revalidation, search
 from app.core.datetimes import utc_now
 from app.db.models.sync_job import SyncJob
 from app.db.session import get_session_context
@@ -55,6 +56,47 @@ def test_crash_between_commit_and_background_tasks(api, monkeypatch):
     asyncio.run(sync_jobs.process_due("search"))
     assert calls == ["content-post-crash", "content-post", "content", result.json()["id"]]
     assert not asyncio.run(queue())
+
+
+def test_unchanged_draft_address_keeps_public_cache_and_pending_withdrawal(api, monkeypatch):
+    client, headers = api
+    configure_theme(monkeypatch)
+
+    async def hold(*ids):
+        pass
+
+    monkeypatch.setattr("app.services.events.deliver_background", hold)
+    url = "/api/content/post"
+    fields = {"title": "Article", "body": "Before"}
+    created = client.post(url, headers=headers, json={
+        "slug": "private-edit", "fields": fields, "status": "published",
+    })
+    assert created.status_code == 201
+    path = url + "/private-edit"
+    withdrawn = client.post(path + "/unpublish", headers=headers)
+    assert withdrawn.status_code == 200
+
+    def pending(channel):
+        return {job.id for job in asyncio.run(queue()) if job.channel == channel}
+
+    theme_before, search_before = pending("theme"), pending("search")
+    assert len(theme_before) == len(search_before) == 2
+    saved = client.put(path, headers=headers, json={
+        "expected_version": withdrawn.json()["version"], "fields": {**fields, "body": "Private"},
+    })
+    assert saved.status_code == 200 and saved.json()["status"] == "draft"
+    assert pending("theme") == theme_before
+    assert len(pending("search") - search_before) == 1
+    assert client.get(path).status_code == 404
+
+    changed = client.put(path, headers=headers, json={
+        "expected_version": saved.json()["version"], "slug": "renamed-draft",
+    })
+    assert changed.status_code == 200
+    renamed = pending("theme")
+    assert len(renamed - theme_before) == 1
+    assert client.post(url + "/renamed-draft/publish", headers=headers).status_code == 200
+    assert len(pending("theme") - renamed) == 1
 
 
 def test_disabled_search_never_contacts_provider_or_queues_work(api, monkeypatch):
@@ -312,3 +354,95 @@ def test_worker_standalone_registers_all_relationships():
          "import scripts.sync_worker; from sqlalchemy.orm import configure_mappers; configure_mappers()"],
         cwd=Path(__file__).resolve().parents[1], check=True, timeout=60,
     )
+
+
+def test_theme_worker_reuses_its_connections_without_reusing_cookies(monkeypatch):
+    configure_theme(monkeypatch)
+    settings = get_settings()
+    clients = []
+    sent = []
+
+    def handler(request):
+        sent.append((request.url.host, request.headers["x-revalidate-secret"], request.headers.get("cookie")))
+        return httpx.Response(200, headers={"set-cookie": "unexpected=value; Path=/; Secure"})
+
+    async def create(secret):
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handler), headers={"x-revalidate-secret": secret})
+        clients.append(client)
+        return client
+
+    async def process(channel, limit):
+        assert channel == "theme" and limit == sync_jobs.SEARCH_BATCH_SIZE
+        assert await revalidation.revalidate_tag("content")
+        await asyncio.gather(*(revalidation.revalidate_content("post", str(i)) for i in range(4)))
+        assert len(clients) == 1 and not clients[0].is_closed
+        monkeypatch.setattr(settings, "revalidate_secret", "rotated")
+        assert await revalidation.revalidate_all()
+        monkeypatch.setattr(settings, "theme_revalidate_url", "https://other.invalid/api/revalidate")
+        assert await revalidation.revalidate_tag("content")
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(revalidation, "_client", create)
+    monkeypatch.setattr(sync_jobs, "process_due", process)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(asyncio.wait_for(sync_jobs.worker("theme"), timeout=4))
+    assert len(clients) == 3 and all(client.is_closed for client in clients)
+    assert sent == [("theme.invalid", "testing", None)] * 5 + [
+        ("theme.invalid", "rotated", None), ("other.invalid", "rotated", None)
+    ]
+
+
+def test_search_worker_expands_only_the_queue_window(monkeypatch):
+    requested = []
+
+    async def process(channel, limit):
+        requested.append((channel, limit))
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(sync_jobs, "process_due", process)
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(sync_jobs.worker("search"))
+    assert requested == [("search", sync_jobs.SEARCH_QUEUE_WINDOW)]
+    assert sync_jobs.SEARCH_QUEUE_WINDOW > sync_jobs.SEARCH_BATCH_SIZE == 100
+
+
+def test_theme_pool_setup_error_keeps_per_job_retries(monkeypatch):
+    configure_theme(monkeypatch)
+    attempts = []
+
+    async def create(secret):
+        attempts.append(secret)
+        if len(attempts) == 1:
+            raise OSError
+        return httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(503)))
+
+    async def run():
+        async with revalidation.worker_client():
+            assert not await revalidation.revalidate_tag("content")
+
+    monkeypatch.setattr(revalidation, "_client", create)
+    asyncio.run(run())
+    assert attempts == ["testing", "testing"]
+
+
+def test_revalidation_does_not_mix_configuration_snapshots(monkeypatch):
+    configure_theme(monkeypatch)
+    settings = get_settings()
+    checked = []
+
+    @asynccontextmanager
+    async def connection(url, secret):
+        # Emulate a settings reload during connection setup. No HTTP requests.
+        monkeypatch.setattr(settings, "theme_revalidate_url", "https://theme.invalid/updated")
+        yield url
+
+    async def record(opened_for, destination, kind, value):
+        checked.append((opened_for, destination))
+        return True
+
+    monkeypatch.setattr(revalidation, "_connection", connection)
+    monkeypatch.setattr(revalidation, "_post", record)
+    assert asyncio.run(revalidation.revalidate_all())
+    assert asyncio.run(revalidation.revalidate_all())
+    assert len(checked) == 2 and checked[0] != checked[1]
+    assert all(opened_for == destination for opened_for, destination in checked)

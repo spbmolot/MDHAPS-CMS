@@ -241,3 +241,164 @@ def test_failed_group_retries_individually_without_starving_valid_rows(api, monk
         assert sorted(recorded) == ["0", "2"]
 
     asyncio.run(run())
+
+
+def test_repeated_edits_acknowledge_only_the_claimed_snapshot(api, monkeypatch):
+    calls = []
+    later = []
+
+    async def write(items):
+        calls.append(dict(items))
+        rows = await pending()
+        [leader] = [row for row in rows if row.lease_id]
+        assert leader.payload["_batch"] == items
+        # This commit happens after reading the current versions. A deletion
+        # by content_id or a high-water mark would incorrectly acknowledge it.
+        later.extend(await schedule(1))
+        assert await sync_jobs.process_due("search") == 0
+
+    async def single(item):
+        calls.append({item: "latest"})
+
+    async def run():
+        monkeypatch.setattr(search_indexer, "index_content_group", write)
+        monkeypatch.setattr(search_indexer, "index_content_in_search_indexes", single)
+        for _ in range(6):
+            await schedule(64)
+        assert await sync_jobs.process_due("search", sync_jobs.SEARCH_QUEUE_WINDOW) == 384
+        assert calls == [{str(i): "post" for i in range(64)}]
+        [row] = await pending()
+        assert later == [row.id] and row.attempts == 0
+        assert await sync_jobs.process_due("search", limit=1) == 1
+        assert calls[-1] == {"0": "latest"} and not await pending()
+
+    asyncio.run(run())
+
+
+def test_queue_window_bounds_documents_and_explicit_limit(api, monkeypatch):
+    calls = []
+
+    async def write(items):
+        calls.append(set(items))
+
+    async def single(item):
+        calls.append({item})
+
+    async def run():
+        monkeypatch.setattr(search_indexer, "index_content_group", write)
+        monkeypatch.setattr(search_indexer, "index_content_in_search_indexes", single)
+        await schedule(103)
+        assert await sync_jobs.process_due("search", limit=1) == 1
+        assert len(await pending()) == 102
+        assert await sync_jobs.process_due("search", sync_jobs.SEARCH_QUEUE_WINDOW) == 102
+        assert list(map(len, calls)) == [1, 100, 2]
+        assert set.union(*calls) == {str(i) for i in range(103)}
+        assert not await pending()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("boundary", ["delete", "locales", "delete_locale", "reconcile", "retry", "type", "recovered"])
+def test_coalescing_stops_at_ordering_boundary(api, boundary):
+    async def run():
+        base = {"action": "index", "content_id": "0", "content_type": "post"}
+        barrier = dict(base)
+        if boundary == "type":
+            barrier["content_type"] = "page"
+        elif boundary == "recovered":
+            barrier["_recovered"] = True
+        elif boundary != "retry":
+            barrier["action"] = boundary
+        start = sync_jobs.utc_now() - timedelta(seconds=5)
+        async with get_session_context() as session:
+            rows = [
+                SyncJob(channel="search", payload=p, attempts=int(i == 2 and boundary == "retry"),
+                        due_at=start + timedelta(seconds=i))
+                for i, p in enumerate([base, base, barrier, base])
+            ]
+            session.add_all(rows)
+            await session.commit()
+        job = await sync_jobs._claim(rows[0].id)
+        group = await sync_jobs._followers(job, sync_jobs.SEARCH_QUEUE_WINDOW)
+        assert [row.id for row in group] == [rows[1].id]
+        assert await sync_jobs._finish(job, None, group)
+        assert {row.id for row in await pending()} == {rows[2].id, rows[3].id}
+
+    asyncio.run(run())
+
+
+def test_failed_coalesced_write_retains_every_original_job(api, monkeypatch):
+    calls = []
+
+    async def failed(items):
+        calls.append(len(items))
+        raise TimeoutError("last locale was not confirmed")
+
+    async def run():
+        monkeypatch.setattr(search_indexer, "index_content_group", failed)
+        ids = [*await schedule(64), *await schedule(64)]
+        assert await sync_jobs.process_due("search", sync_jobs.SEARCH_QUEUE_WINDOW) == 128
+        rows = await pending()
+        assert calls == [64]
+        assert {row.id for row in rows} == set(ids)
+        assert all(row.attempts == 1 and row.last_error == "TimeoutError" and not row.lease_id for row in rows)
+
+    asyncio.run(run())
+
+
+def test_expired_coalesced_batch_never_widens_repair_scope(api, monkeypatch):
+    async def run():
+        ids = [*await schedule(64), *await schedule(64)]
+        stale = await sync_jobs._claim(ids[0])
+        original = await sync_jobs._followers(stale, sync_jobs.SEARCH_QUEUE_WINDOW)
+        assert len(original) == 127
+        async with get_session_context() as session:
+            late = sync_jobs.enqueue(session, "search", action="index", content_id="later", content_type="post")
+            await session.commit()
+        advance_clock(monkeypatch)
+        current = await sync_jobs._claim(stale.id)
+        assert not await sync_jobs._finish(stale, None, original)
+        assert len(await pending()) == 129
+        recovered = await sync_jobs._followers(current, sync_jobs.SEARCH_QUEUE_WINDOW)
+        assert {row.id for row in recovered} == set(ids[1:])
+        assert await sync_jobs._finish(current, None, recovered)
+        remaining = {row.id: row.payload for row in await pending()}
+        assert remaining.keys() == {current.id, late}
+        assert remaining[current.id]["items"] == {str(i): "post" for i in range(64)}
+        assert remaining[late]["content_id"] == "later"
+
+    asyncio.run(run())
+
+
+def test_bad_queue_rows_release_the_search_lease(api, monkeypatch):
+    indexed = []
+
+    async def index(item):
+        indexed.append(item)
+
+    async def run():
+        monkeypatch.setattr(search_indexer, "index_content_in_search_indexes", index)
+        base = {"action": "index", "content_type": "post"}
+        payloads = [
+            {**base, "content_id": "before"},
+            {**base, "content_id": ["not-a-string"]},
+            base,
+            {**base, "content_id": {}},
+            {**base, "content_id": "after"},
+        ]
+        start = sync_jobs.utc_now() - timedelta(seconds=10)
+        async with get_session_context() as session:
+            rows = [
+                SyncJob(channel="search", payload=payload, due_at=start + timedelta(seconds=i))
+                for i, payload in enumerate(payloads)
+            ]
+            session.add_all(rows)
+            await session.commit()
+        assert await sync_jobs.process_due("search") == len(rows)
+        assert indexed == ["before", "after"]
+        failed = await pending()
+        assert {row.id for row in failed} == {row.id for row in rows[1:-1]}
+        assert all(row.last_error == "ValueError" and row.attempts == 1 for row in failed)
+        assert all(not row.active_channel and not row.lease_id for row in failed)
+
+    asyncio.run(run())
