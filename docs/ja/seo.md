@@ -29,9 +29,18 @@ GET /api/site-audit/impact/{content_id}?background=true
 
 ## 2.0.0-rc.1 の混合負荷テスト
 
-`.env` ファイルのない専用の作業コピーを使います。Python 3.12、Node.js 24、pnpm、Redis 用の Docker、PostgreSQL を用意し、`initdb`、`pg_ctl`、`createdb` にパスを通します。ポート 65389～65394 を空け、一般ユーザーでルートから次のコマンドを実行します。出力先には新しいディレクトリ名を指定してください。
+`.env` ファイルのない専用の作業コピーを使います。Python 3.12、Node.js 24、pnpm、Redis 用の Docker、PostgreSQL を用意し、`initdb`、`pg_ctl`、`createdb` にパスを通します。一般ユーザーでルートから次のコマンドを実行します。出力先には新しいディレクトリ名を指定してください。
 
-これらのポートが使用中の場合は、ビルド前に `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` を設定し、テスト終了まで同じ環境で変数を維持してください。この例ではポート 41420–41426 を空けておきます。API は基準ポートの次、サイトはその次のポートを使います。
+`--mixed` では、次の表に従って `127.0.0.1` 上の連続したポートを空けてください。先頭のポート `base` は `MDHAPS_SCALE_BASE_PORT` で指定します。既定値は 65389 です。Windows で `--mixed --render-workers 2` を指定すると 8 個のポートが必要になるため、先頭のポートは 1024～65528 の範囲で指定します。それ以外のモードでは 1024～65529 を指定できます。
+
+| `--render-workers` | ポート (`base=65389`) | ポート (`base=41420`) | Default → API | Studio → API |
+| --- | --- | --- | --- | --- |
+| `0` (既定) | 65389–65394 | 41420–41425 | `base+1` | `base+1` |
+| `1` | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Linux) | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Windows) | 65389–65396 | 41420–41427 | `base+6` | `base+7` |
+
+既定のポートが使用中の場合は、ビルド前に `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` を設定し、テスト終了まで同じ環境で変数を維持してください。API は基準ポートの次、サイトはその次のポートを使います。
 
 テスト環境は Docker 上で専用の Meilisearch 1.13.3 と ClickHouse 24.8 を起動します。Meilisearch をローカルで実行する場合は `scale_run.py` に `--meili-binary` を追加し、信頼できるバージョン 1.13.3 の実行ファイルを絶対パスで指定してください。
 
@@ -55,7 +64,9 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 各試験での p95 の上限は、一覧表示と保存が 1 秒、公開が 3 秒、各テーマの HTML 読み込み、検索、フォーム送信がそれぞれ 1.5 秒です。エラー率は操作の種類ごとに 0.1% 未満とします。ClickHouse のカウンターと検索インデックスを照合し、確認済みの変更や問い合わせがすべて保持され、SEO レポートが最新で、処理後のキューが空であることを確認してください。
 
-まず API を3プロセスで試験します。2つは編集者向けで、残りの1つがその他のリクエストを処理します。比較用にテーマ専用の Uvicorn プロセスを `127.0.0.1:65395` に2つ追加できます。`MDHAPS_API_URL` で指定した別の接続先を使うのは Next.js のサーバー側のみです。追加プロセスごとに最大10本の PostgreSQL 接続を確保してください。各レポートの `render_workers` と `api_processes` を比較します。インストーラーの起動設定は変わりません。
+まず API を 3 プロセスで試験します。2 つが編集者のリクエストを、残りの 1 つがその他のリクエストを処理します。比較のため、Uvicorn のプロセスを 2 つ追加して再度試験します。今回の Windows 試験環境では、同じポートを共有する 2 プロセスが新しい接続を受け付けなくなりました。そこで、Windows のこのモードではテーマごとに専用のプロセスとポートを割り当てます。Linux では引き続き 2 プロセスで 1 つのポートを共有します。
+
+`MDHAPS_API_URL` で API の接続先が変わるのは Next.js のサーバー側からのリクエストだけです。ブラウザーからのリクエスト、公開 API、フォーム、検索、アクセス解析、SEO、バックグラウンドワーカーの設定は変わりません。追加プロセスごとに最大 10 本の PostgreSQL 接続を確保してください。各レポートの `render_listener_workers`、`render_workers` と `api_processes` を比較します。インストーラーは既定で Uvicorn を 1 プロセス起動します。
 
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split

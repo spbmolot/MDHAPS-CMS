@@ -29,9 +29,18 @@ GET /api/site-audit/impact/{content_id}?background=true
 
 ## 在 2.0.0-rc.1 中进行混合负载测试
 
-使用不含 `.env` 文件的独立工作副本。准备 Python 3.12、Node.js 24、pnpm、运行 Redis 所需的 Docker 和本地 PostgreSQL，确保能从搜索路径调用 `initdb`、`pg_ctl` 和 `createdb`。空出端口 65389–65394。在根目录以普通用户身份执行命令，并选择新的输出目录名。
+使用不含 `.env` 文件的独立工作副本。准备 Python 3.12、Node.js 24、pnpm、运行 Redis 所需的 Docker 和本地 PostgreSQL，确保能从搜索路径调用 `initdb`、`pg_ctl` 和 `createdb`。在根目录以普通用户身份执行命令，并选择新的输出目录名。
 
-如果这些端口已被占用，请在构建前设置 `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422`，并在同一环境中保留这些变量，直到测试结束。本示例要求端口 41420–41426 空闲。API 使用基础端口之后的第一个端口，网站使用再下一个端口。
+使用 `--mixed` 时，请按下表在 `127.0.0.1` 上预留连续的空闲端口。起始端口 `base` 由 `MDHAPS_SCALE_BASE_PORT` 指定，默认值为 65389。在 Windows 上，`--mixed --render-workers 2` 需要八个端口，因此起始端口的取值范围为 1024–65528。其他模式的取值范围均为 1024–65529。
+
+| `--render-workers` | 端口 (`base=65389`) | 端口 (`base=41420`) | Default → API | Studio → API |
+| --- | --- | --- | --- | --- |
+| `0` (默认) | 65389–65394 | 41420–41425 | `base+1` | `base+1` |
+| `1` | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Linux) | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Windows) | 65389–65396 | 41420–41427 | `base+6` | `base+7` |
+
+如果默认端口已被占用，请在构建前设置 `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422`，并在同一环境中保留这些变量，直到测试结束。API 使用基础端口之后的第一个端口，网站使用再下一个端口。
 
 测试环境会在 Docker 中启动独立的 Meilisearch 1.13.3 和 ClickHouse 24.8 实例。如需在本机运行 Meilisearch，请为 `scale_run.py` 添加 `--meili-binary` 参数，指定可信的 1.13.3 版可执行文件的绝对路径。
 
@@ -55,7 +64,9 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 每轮测试要求列表和保存的 p95 不超过 1 秒，发布不超过 3 秒，各主题的 HTML 加载、搜索和表单提交分别不超过 1.5 秒。每类操作的错误率均须低于 0.1%。请核对 ClickHouse 计数和搜索索引，确认所有已确认的修改和表单提交都已保留，SEO 报告是最新的，所有队列在处理完毕后均已清空。
 
-先在测试环境启动三个 API 进程，两个负责编辑请求，另一个处理其余请求。作为对照，可在 `127.0.0.1:65395` 为主题增加两个 Uvicorn 进程。只有 Next.js 服务端请求会通过 `MDHAPS_API_URL` 使用此地址。每个新增进程最多需要十个 PostgreSQL 连接。请对比报告中的 `render_workers` 和 `api_processes`。安装程序保留原有的启动配置。
+先用三个 API 进程进行测试。两个进程处理编辑人员的请求，第三个进程处理其余请求。再增加两个 Uvicorn 进程，重复测试以便对比。我们在 Windows 测试环境中发现，共享同一端口的两个进程曾停止接受新连接。因此，在 Windows 上使用此模式时，每个主题都有独立的进程和端口。Linux 上的两个进程仍共用一个端口。
+
+只有 Next.js 服务端请求通过 `MDHAPS_API_URL` 切换 API 地址。浏览器请求、公共 API、表单、搜索、分析、SEO 和后台任务进程的配置保持不变。每个新增进程最多需要十个 PostgreSQL 连接。请对比报告中的 `render_listener_workers`、`render_workers` 和 `api_processes`。安装程序默认启动一个 Uvicorn 进程。
 
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split

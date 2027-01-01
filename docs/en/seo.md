@@ -29,9 +29,18 @@ On the synthetic 100,000-record, ten-language dataset, one full scan took 234 se
 
 ## Test mixed traffic in 2.0.0-rc.1
 
-Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Free ports 65389–65394. Run these commands from the root as a regular user. Pick a new output directory name.
+Use a separate checkout without `.env` files. You need Python 3.12, Node.js 24, pnpm, Docker for Redis and local PostgreSQL with `initdb`, `pg_ctl` and `createdb` on your path. Run these commands from the root as a regular user. Pick a new output directory name.
 
-If these ports are busy, set `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` before building and keep the variables in the same environment throughout the run. This example needs ports 41420–41426 free. The API uses the first port after the base port and the site uses the next one.
+For `--mixed`, reserve consecutive ports on `127.0.0.1` as shown below. The starting port `base` comes from `MDHAPS_SCALE_BASE_PORT` (default 65389). On Windows, `--mixed --render-workers 2` needs eight ports, so the allowed range for the starting port is 1024–65528. All other modes accept 1024–65529.
+
+| `--render-workers` | Ports (`base=65389`) | Ports (`base=41420`) | Default → API | Studio → API |
+| --- | --- | --- | --- | --- |
+| `0` (default) | 65389–65394 | 41420–41425 | `base+1` | `base+1` |
+| `1` | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Linux) | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Windows) | 65389–65396 | 41420–41427 | `base+6` | `base+7` |
+
+If the default ports are busy, choose another free range. For this example, set `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` before building and keep the variables in the same environment throughout the run. The API uses the first port after the base port and the site uses the next one.
 
 The lab starts dedicated Meilisearch 1.13.3 and ClickHouse 24.8 instances in Docker. To run Meilisearch locally, run `scale_run.py` and pass `--meili-binary` with the absolute path to a trusted 1.13.3 executable.
 
@@ -55,7 +64,9 @@ The lab contains 100,000 posts, 820,000 translations across ten languages and on
 
 In each trial, p95 must be at most 1 s for lists and saves, 3 s for publishing and 1.5 s each for HTML on both themes, search and form submissions. Errors must stay below 0.1% for each operation type. Reconcile the ClickHouse counters and search indexes. Preserve all acknowledged changes and submissions, keep the SEO report current and check that queues drain completely.
 
-Start with three API processes in the lab. Two serve editors and one serves all other requests. For comparison, dedicate two additional Uvicorn workers at `127.0.0.1:65395` to the themes. Only server-side Next.js requests use the alternate origin via `MDHAPS_API_URL`. Allow up to ten PostgreSQL connections per additional worker. Compare `render_workers` and `api_processes` across reports. The installer keeps its existing startup configuration.
+Start with three API processes. Two serve editors and the third handles all other requests. For comparison, run the test with two additional Uvicorn processes. In our Windows test, two processes sharing a port stopped accepting new connections. The lab therefore gives each theme its own process and port on Windows in this mode. On Linux the two processes still share a port.
+
+Only server-side Next.js requests use the alternate API address via `MDHAPS_API_URL`. Browser and public API requests, forms, search, analytics, SEO and the background worker keep their existing configuration. Allow up to ten PostgreSQL connections per additional process. Compare `render_listener_workers`, `render_workers` and `api_processes` across reports. The installers start one Uvicorn process by default.
 
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split

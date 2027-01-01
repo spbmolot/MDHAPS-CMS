@@ -29,9 +29,18 @@ Con datos sintéticos de 100 000 registros en diez idiomas, un análisis complet
 
 ## Prueba de carga mixta en 2.0.0-rc.1
 
-Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Deje libres los puertos 65389–65394. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
+Use una copia independiente sin archivos `.env`. Necesita Python 3.12, Node.js 24, pnpm, Docker para Redis y PostgreSQL con `initdb`, `pg_ctl` y `createdb` en la ruta de búsqueda. Ejecute los comandos desde la raíz como usuario normal. Elija un nombre nuevo para el directorio de resultados.
 
-Si esos puertos están ocupados, configure `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` antes de compilar y mantenga las variables en el mismo entorno hasta el final de la prueba. Este ejemplo requiere los puertos 41420–41426 libres. La API usa el primer puerto después del puerto base y el sitio usa el siguiente.
+Para `--mixed`, deje libres los puertos consecutivos de `127.0.0.1` que indica la tabla. La variable `MDHAPS_SCALE_BASE_PORT` define el puerto inicial `base` (65389 de forma predeterminada). En Windows, `--mixed --render-workers 2` necesita ocho puertos, por lo que el puerto inicial debe estar en el intervalo 1024–65528. En los demás modos se admite el intervalo 1024–65529.
+
+| `--render-workers` | Puertos (`base=65389`) | Puertos (`base=41420`) | Default → API | Studio → API |
+| --- | --- | --- | --- | --- |
+| `0` (predeterminado) | 65389–65394 | 41420–41425 | `base+1` | `base+1` |
+| `1` | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Linux) | 65389–65395 | 41420–41426 | `base+6` | `base+6` |
+| `2` (Windows) | 65389–65396 | 41420–41427 | `base+6` | `base+7` |
+
+Si los puertos predeterminados están ocupados, configure `MDHAPS_SCALE_BASE_PORT=41420`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:41421`, `NEXT_PUBLIC_SITE_URL=http://127.0.0.1:41422` antes de compilar y mantenga las variables en el mismo entorno hasta el final de la prueba. La API usa el primer puerto después del puerto base y el sitio usa el siguiente.
 
 El entorno inicia instancias independientes de Meilisearch 1.13.3 y ClickHouse 24.8 en Docker. Para ejecutar Meilisearch localmente, añada a `scale_run.py` la opción `--meili-binary` con la ruta absoluta a un ejecutable de confianza de la versión 1.13.3.
 
@@ -55,7 +64,9 @@ El entorno contiene 100 000 entradas, 820 000 traducciones en diez idiomas y una
 
 En cada prueba, el p95 no debe superar 1 s para listar y guardar, 3 s para publicar y 1,5 s para cargar HTML en cada tema, buscar y enviar formularios. La tasa de errores debe ser inferior al 0,1 % por tipo de operación. Contraste los contadores de ClickHouse y los índices de búsqueda. Deben conservarse todos los cambios y envíos confirmados, el informe SEO debe estar al día y las colas deben quedar vacías.
 
-Inicie la prueba con tres procesos de la API. Dos atienden a los editores y uno al resto. Para comparar, dedique dos procesos adicionales de Uvicorn a los temas en `127.0.0.1:65395`. Solo las solicitudes del servidor de Next.js usan la dirección alternativa mediante `MDHAPS_API_URL`. Reserve hasta diez conexiones de PostgreSQL por cada proceso adicional. Compare `render_workers` y `api_processes` en los informes. El instalador mantiene la configuración de arranque habitual.
+Inicie la prueba con tres procesos de la API. Dos atienden a los editores y el tercero recibe las demás solicitudes. Repita la prueba con dos procesos adicionales de Uvicorn para comparar los resultados. En nuestro entorno de pruebas de Windows, dos procesos que compartían un puerto dejaron de aceptar conexiones nuevas. Por eso, en este modo en Windows cada tema tiene su propio proceso y puerto. En Linux los dos procesos siguen compartiendo un puerto.
+
+Solo las solicitudes del servidor de Next.js utilizan la dirección alternativa de la API mediante `MDHAPS_API_URL`. Las solicitudes del navegador y de la API pública, los formularios, la búsqueda, la analítica, el SEO y el proceso en segundo plano mantienen su configuración habitual. Reserve hasta diez conexiones de PostgreSQL por proceso adicional. Compare `render_listener_workers`, `render_workers` y `api_processes` en los informes. Los instaladores inician un único proceso de Uvicorn de forma predeterminada.
 
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
