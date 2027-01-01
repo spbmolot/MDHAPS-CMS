@@ -1,13 +1,62 @@
 """Immutable report generations. Merge changed sources without rescanning unrelated HTML."""
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from operator import itemgetter
+from types import MappingProxyType
+from typing import TypeVar
 from uuid import uuid4
 
 from app.db.catalog_changes import Watermark
 from app.services.site_audit import SECTIONS, Audit, Key
+
+Value = TypeVar("Value")
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _Index(Mapping[Key, Value]):
+    """Read-only snapshots for unordered indexes keyed by pairs of strings.
+
+    About 450 titles per bucket for a catalogue of 100k articles in ten languages.
+    Each update copies a short directory and the touched buckets once. There is
+    no chain of older reports to retain or walk. Empty buckets share one proxy.
+    """
+
+    _parts: tuple[MappingProxyType[Key, Value], ...] = (MappingProxyType({}),) * 2048
+
+    def __getitem__(self, key: Key) -> Value:
+        return self._parts[hash(key) % len(self._parts)][key]
+
+    def __iter__(self) -> Iterator[Key]:
+        for part in self._parts:
+            yield from part
+
+    def __len__(self) -> int:
+        return sum(map(len, self._parts))
+
+    def replacing(
+        self, removed: Iterable[Key], rows: Iterable[tuple[Key, Value]]
+    ) -> "_Index[Value]":
+        changed: dict[int, dict[Key, Value]] = {}
+
+        def writable(key: Key) -> dict[Key, Value]:
+            index = hash(key) % len(self._parts)
+            if index not in changed:
+                changed[index] = self._parts[index].copy()
+            return changed[index]
+
+        for key in removed:
+            writable(key).pop(key, None)
+        for key, value in rows:
+            writable(key)[key] = value
+        if not changed:
+            return self
+        parts = list(self._parts)
+        for index, values in changed.items():
+            parts[index] = MappingProxyType(values)
+        return _Index(tuple(parts))
 
 
 @dataclass
@@ -29,7 +78,7 @@ class Report:
     flagged: dict[str | None, int]
     lookup: dict[str, str]
     by_source: dict[str, list[dict]]
-    title_keys: dict[Key, list[tuple[str, str]]]
+    title_keys: _Index[tuple[Key, ...]]
     generation: str = field(default_factory=lambda: uuid4().hex)
     updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
@@ -105,6 +154,13 @@ def affected(previous: Report, ids: set[str], current: dict[Key, dict]) -> set[s
     return dirty
 
 
+def merge_entries(previous: Report, dirty: set[str], changed: dict[Key, dict]) -> Mapping[Key, dict]:
+    entries = previous.audit.catalog.entries
+    assert isinstance(entries, _Index)
+    removed = (previous.by_id[uid] for uid in dirty if uid in previous.by_id)
+    return entries.replacing(removed, changed.items())
+
+
 def replace_issues(old, sources, rows, flagged):
     """Splice sorted runs, preserving all prior-generation rows outside this batch."""
     updated = defaultdict(list)
@@ -131,33 +187,42 @@ def replace_issues(old, sources, rows, flagged):
     return result, flagged
 
 
+def _owners(keys):
+    if isinstance(keys, tuple):
+        return keys
+    return (next(iter(keys)),) if len(keys) == 1 else frozenset(keys)
+
+
 def merge_titles(previous: Report, delta: Audit, removed: set[Key], title_keys: dict):
     old = previous.audit
-    if all(
-        set(previous.title_keys.get(k, ())) == set(title_keys.get(k, ()))
-        for k in removed | title_keys.keys()
-    ):
+    # An edit in one language leaves the other translated title groups intact.
+    changed = set()
+    touched = set()
+    for key in removed | title_keys.keys():
+        difference = set(previous.title_keys.get(key, ())) ^ set(title_keys.get(key, ()))
+        if difference:
+            changed.add(key)
+            touched.update(difference)
+    peers = set(title_keys)
+    if not changed:
         # Status or body-only edits need the duplicate checks for the rescanned
         # sources, but cannot affect the counts shown on their peers.
         delta.titles = old.titles
-        return previous.title_keys, set(title_keys)
+        return previous.title_keys, peers
 
-    titles = old.titles.copy()
-    inverse = previous.title_keys.copy()
-    touched = set(delta.titles)
-    for key in removed:
-        touched.update(inverse.pop(key, ()))
-    inverse.update(title_keys)
+    inverse = previous.title_keys.replacing(
+        changed, ((key, tuple(title_keys[key])) for key in changed if key in title_keys)
+    )
+    assert isinstance(old.titles, _Index)
+    updates = {}
     # Process each title bucket once even when many members were edited.
     for token in touched:
-        remaining = set(titles.get(token, ())) - removed
+        remaining = set(old.titles.get(token, ())) - removed
         remaining.update(delta.titles.get(token, ()))
         if remaining:
-            titles[token] = (next(iter(remaining)),) if len(remaining) == 1 else remaining
-        else:
-            del titles[token]
-    delta.titles = titles
-    peers = {key for token in touched for key in titles.get(token, ())}
+            updates[token] = _owners(remaining)
+            peers.update(remaining)
+    delta.titles = old.titles.replacing(touched, updates.items())
     return inverse, peers
 
 
@@ -169,10 +234,10 @@ def finish(
     ids: set[str],
     scanned: dict[str, Key] | None = None,
 ) -> Report:
-    title_keys = defaultdict(list)
+    scanned_titles = defaultdict(list)
     for title, keys in delta.titles.items():
         for key in keys:
-            title_keys[key].append(title)
+            scanned_titles[key].append(title)
     if previous is not None:
         old = previous.audit
         removed = {previous.by_id[i] for i in ids if i in previous.by_id}
@@ -181,7 +246,7 @@ def finish(
         graph = old.graph.copy()
         reverse = old.reverse.copy()
         missing = old.missing.copy()
-        title_keys, peers = merge_titles(previous, delta, removed, title_keys)
+        title_keys, peers = merge_titles(previous, delta, removed, scanned_titles)
         missing_index = old.missing_by_source.copy()
         lost = {target for source_key in removed for target in missing_index.pop(source_key, ())}
         missing_index.update(delta.missing_by_source)
@@ -220,6 +285,13 @@ def finish(
         sources = sorted(replaced)
     else:
         delta.duplicates()
+        delta.titles = _Index().replacing(
+            (), ((title, _owners(keys)) for title, keys in delta.titles.items())
+        )
+        title_keys = _Index().replacing(
+            (), ((key, tuple(tokens)) for key, tokens in scanned_titles.items())
+        )
+    del scanned_titles
     if previous is None:
         by_id = scanned if scanned is not None else {
             row["id"]: k for k, row in delta.catalog.entries.items()
@@ -242,6 +314,8 @@ def finish(
     for uid in changed:
         row = delta.catalog.entries[by_id[uid]]
         lookup[uid] = (row["title"] + " " + row["slug"]).casefold()
+    if not isinstance(delta.catalog.entries, _Index):
+        delta.catalog.entries = _Index().replacing((), delta.catalog.entries.items())
     grouped = {name: [] for name in SECTIONS}
     updates = defaultdict(list)
     for issue in delta.issues:

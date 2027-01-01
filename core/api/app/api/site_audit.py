@@ -25,7 +25,7 @@ from app.db.models.editorial import EditorialRevision
 from app.db.models.translation import ContentTranslation, Locale
 from app.db.session import get_session, get_session_context
 from app.security.auth import TokenData, require_human_user, require_permission
-from app.services.audit_report import Inputs, Report, affected, finish
+from app.services.audit_report import Inputs, Report, affected, finish, merge_entries
 from app.services.content_types import ensure_content_types_initialized, row_to_dict
 from app.services.deletion_impact import deletion_impact
 from app.services.editor_search import title_match
@@ -163,12 +163,9 @@ async def scan(
         # supports bind parameters. Keep every incremental query bounded.
         if len(ids) > MAX_INCREMENT:
             cache.mode = "full"
+            cache.total = 0
             return await scan(session, source, None, set(), watermark, cache)
-        items = previous.audit.catalog.entries.copy()
-        for uid in dirty:
-            if key := previous.by_id.get(uid):
-                items.pop(key)
-        items.update(changed)
+        items = merge_entries(previous, dirty, changed)
         cache.total = len(ids)
         by_id = {uid: previous.by_id[uid] for uid in ids - dirty}
         by_id.update((r["id"], key) for key, r in changed.items())
@@ -276,6 +273,7 @@ async def _rebuild(engine, cache: Cache, refresh: bool):
             if len(ids) > MAX_INCREMENT or (previous and watermark.high < previous.watermark.high):
                 previous = None
             cache.mode = "incremental" if previous else "full"
+            cache.total = len(ids) if previous else 0
             if previous and not ids:
                 return
             built = await scan(session, current, previous, ids, watermark, cache)
@@ -303,14 +301,18 @@ async def request_report(session: AsyncSession, refresh: bool = False) -> Cache:
         # The worker itself takes the first expensive media/form fingerprint.
         await ensure_content_types_initialized(session, get_settings())
     elif previous is not None:
-        full = await inputs(session) != previous.inputs
-        if not full:
-            watermark, ids = await changes_since(
-                session, previous.watermark, limit=MAX_INCREMENT + 1
-            )
-            if not ids and watermark.high >= previous.watermark.high:
+        watermark, ids = await changes_since(
+            session, previous.watermark, limit=MAX_INCREMENT + 1
+        )
+        full = len(ids) > MAX_INCREMENT or watermark.high < previous.watermark.high
+        # A journal hit already requires a worker. Let its consistent transaction
+        # check schema, languages, forms and media once and promote to a full
+        # rebuild if needed. On a quiet journal those independent changes are
+        # still sufficient to start a scan.
+        if not full and not ids:
+            if await inputs(session) == previous.inputs:
                 return cache
-            full = len(ids) > MAX_INCREMENT or watermark.high < previous.watermark.high
+            full = True
     # There is no await between the final generation check and task assignment.
     if cache.task is None and cache.report is previous:
         cache.failed = False

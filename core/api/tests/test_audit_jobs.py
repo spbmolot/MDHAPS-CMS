@@ -141,6 +141,46 @@ def test_incremental_matches_full_for_titles_missing_targets_and_deletions(api):
     assert client.get(graph, headers=admin).status_code == 404
 
 
+def test_dirty_poll_checks_external_inputs_once_in_the_worker_snapshot(api, monkeypatch):
+    client, admin = api
+    create_locale(client, admin, "en", "English", "English", is_default=True)
+    create_post(client, admin, "initial")
+    assert client.get(URL, headers=admin).json()["checked"] == 1
+    fingerprint = site_audit.inputs
+    sessions = []
+
+    async def record(session):
+        sessions.append(session)
+        return await fingerprint(session)
+
+    async def poll():
+        sessions.clear()
+        async with get_session_context() as caller:
+            cache = await site_audit.request_report(caller)
+            task = cache.task
+            assert task is not None
+            await caller.commit()
+        await task
+        assert len(sessions) == 1 and sessions[0] is not caller
+        assert cache.status()["state"] == "ready"
+        return cache.status()
+
+    monkeypatch.setattr(site_audit, "inputs", record)
+    create_post(client, admin, "second")
+    status = asyncio.run(poll())
+    assert (status["mode"], status["processed"]) == ("incremental", 1)
+
+    # Both the change journal and the active language set changed. The worker
+    # must promote the scan to full, including the two unchanged articles.
+    create_post(client, admin, "third")
+    create_locale(client, admin)
+    status = asyncio.run(poll())
+    assert (status["mode"], status["processed"]) == ("full", 3)
+    result = client.get(URL, headers=admin).json()
+    assert result["counts"]["languages"] == 3
+    assert result == client.get(URL + "?refresh=true", headers=admin).json()
+
+
 def test_background_single_flight_failure_and_recovery(api, monkeypatch):
     sync, admin = api
     create_post(sync, admin, "hello")

@@ -1,7 +1,7 @@
 """Static checks on saved CMS data. No visitor-controlled URL is ever requested."""
 import re
 from collections import defaultdict, deque
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from posixpath import normpath
@@ -11,6 +11,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 from app.services.localization import overlay_translation_fields
 
 Key = tuple[str, str]
+TitleOwners = tuple[Key] | set[Key] | frozenset[Key]
 DETAIL = {"blog": "post", "services": "service", "specialists": "specialist"}
 LANGUAGES = {"ru", "en", "de", "es", "fr", "pt", "zh", "hi", "ar", "ja"}
 SECTIONS = ("links", "metadata", "headings", "languages")
@@ -233,7 +234,7 @@ class Catalog:
     studio: bool
     site: str
     languages: set[str]
-    entries: dict[Key, dict]
+    entries: Mapping[Key, dict]
     forms: set[str]
     media: set[str]
     prefixes: set[str] = field(init=False)
@@ -314,7 +315,7 @@ class Audit:
     issues: list[dict] = field(default_factory=list)
     # Most titles are unique. A singleton tuple is smaller than one set per
     # language per source. Promote to a set only when a duplicate appears.
-    titles: dict[tuple[str, str], tuple[Key] | set[Key]] = field(default_factory=dict)
+    titles: Mapping[tuple[str, str], TitleOwners] = field(default_factory=dict)
     graph: dict[Key, dict[Key, set]] = field(
         default_factory=lambda: defaultdict(lambda: defaultdict(set))
     )
@@ -323,6 +324,8 @@ class Audit:
     missing_by_source: dict[Key, set[Key]] = field(default_factory=lambda: defaultdict(set))
 
     def add_title(self, token: tuple[str, str], key: Key) -> None:
+        if not isinstance(self.titles, dict):
+            raise TypeError("Cannot add a title to a completed audit")
         existing = self.titles.get(token)
         if existing is None:
             self.titles[token] = (key,)
