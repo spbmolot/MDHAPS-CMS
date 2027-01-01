@@ -9,6 +9,7 @@ from app.core.datetimes import normalize_datetime_to_utc
 from app.schemas.base import (
     BaseSchema,
     CamelCaseSchema,
+    IsoDateTime,
     ListResponse,
     TimestampMixin,
     UUIDMixin,
@@ -24,8 +25,12 @@ class ContentBase(BaseSchema):
     meta: dict[str, Any] | None = Field(
         default=None, description="SEO and metadata (title, description, image)"
     )
-    publish_at: datetime | None = Field(default=None, description="Scheduled publication time (UTC)")
-    unpublish_at: datetime | None = Field(default=None, description="Scheduled unpublication time (UTC)")
+    publish_at: IsoDateTime | None = Field(
+        default=None, description="Scheduled publication time (UTC)"
+    )
+    unpublish_at: IsoDateTime | None = Field(
+        default=None, description="Scheduled unpublication time (UTC)"
+    )
 
     @field_validator("publish_at", "unpublish_at")
     @classmethod
@@ -82,8 +87,8 @@ class ContentUpdate(BaseSchema):
     status: Literal["draft", "published"] | None = None
     fields: dict[str, Any] | None = None
     meta: dict[str, Any] | None = None
-    publish_at: datetime | None = None
-    unpublish_at: datetime | None = None
+    publish_at: IsoDateTime | None = None
+    unpublish_at: IsoDateTime | None = None
 
     @field_validator("publish_at", "unpublish_at")
     @classmethod
@@ -120,7 +125,7 @@ class ContentRead(ContentBase, UUIDMixin, TimestampMixin, CamelCaseSchema):
 
     status: Literal["draft", "published"] = Field(description="Content status")
     version: int = Field(ge=1, description="Version number")
-    published_at: datetime | None = Field(default=None, description="Publication timestamp")
+    published_at: IsoDateTime | None = Field(default=None, description="Publication timestamp")
     created_by: str = Field(description="Creator user ID")
     updated_by: str = Field(description="Last updater user ID")
 

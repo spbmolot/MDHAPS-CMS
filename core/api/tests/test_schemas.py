@@ -1,11 +1,100 @@
 """Tests for Pydantic schemas"""
 
+import json
+from datetime import UTC, datetime
+
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.content import ContentCreate, ContentUpdate
-from app.schemas.media import MediaCreate, MediaUpdate
-from app.schemas.user import UserCreate, PasswordChange
+from app.schemas.base import TimestampMixin
+from app.schemas.content import ContentCreate, ContentRead, ContentUpdate
+from app.schemas.media import MediaCreate
+from app.schemas.user import PasswordChange, UserCreate, UserRead
+
+
+class TestDateTimeSchemas:
+    def test_schedule_normalizes_to_utc_and_keeps_python_datetimes(self):
+        schedule = {
+            "publish_at": "2026-12-01T10:00:00",
+            "unpublish_at": "2026-12-01T14:00:00+03:00",
+        }
+        for model in (
+            ContentCreate(content_type_id="article", slug="post", **schedule),
+            ContentUpdate(**schedule),
+        ):
+            python_data = model.model_dump()
+            assert python_data["publish_at"] == datetime(2026, 12, 1, 10, tzinfo=UTC)
+            assert python_data["unpublish_at"] == datetime(2026, 12, 1, 11, tzinfo=UTC)
+            json_data = model.model_dump(mode="json")
+            assert json_data["publish_at"] == "2026-12-01T10:00:00+00:00"
+            assert json_data["unpublish_at"] == "2026-12-01T11:00:00+00:00"
+            assert json.loads(model.model_dump_json()) == json_data
+
+    def test_explicit_null_clears_schedule_without_setting_other_fields(self):
+        update = ContentUpdate.model_validate_json('{"publish_at":null}')
+        assert update.model_dump(mode="json", exclude_unset=True) == {"publish_at": None}
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            datetime(2026, 12, 1, tzinfo=UTC),
+            datetime(2026, 12, 1, 10, 0, 0, 123456),
+            datetime.fromisoformat("2026-12-01T12:00:00+03:00"),
+            None,
+        ],
+    )
+    def test_read_dates_and_timestamp_mixin(self, value):
+        stamps = {
+            "created_at": datetime(2026, 12, 1, tzinfo=UTC),
+            "updated_at": datetime(2026, 12, 2),
+        }
+        content = ContentRead(
+            **stamps,
+            id="1",
+            content_type_id="article",
+            slug="post",
+            version=1,
+            status="draft",
+            created_by="user",
+            updated_by="user",
+            published_at=value,
+        )
+        user = UserRead(
+            **stamps,
+            id="user",
+            username="tester",
+            email="tester@example.com",
+            role={"id": "editor", "name": "Editor"},
+            last_login=value,
+        )
+        expected = value.isoformat() if value is not None else None
+        assert content.model_dump()["published_at"] == value
+        assert user.model_dump()["last_login"] == value
+        assert content.model_dump_public()["publishedAt"] == expected
+        assert user.model_dump_admin()["lastLogin"] == expected
+        for model in (TimestampMixin(**stamps), content, user):
+            for mode in ("python", "json"):
+                data = model.model_dump(mode=mode)
+                assert data["created_at"] == "2026-12-01T00:00:00+00:00"
+                assert data["updated_at"] == "2026-12-02T00:00:00"
+
+    @pytest.mark.parametrize("mode", ["validation", "serialization"])
+    def test_json_schema_preserves_nullable_dates_and_aliases(self, mode):
+        for model, names in (
+            (ContentCreate, ("publish_at", "unpublish_at")),
+            (ContentUpdate, ("publish_at", "unpublish_at")),
+            (ContentRead, ("publishAt", "unpublishAt", "publishedAt")),
+            (UserRead, ("lastLogin",)),
+        ):
+            props = model.model_json_schema(mode=mode)["properties"]
+            for name in names:
+                assert props[name]["anyOf"] == [
+                    {"type": "string", "format": "date-time"},
+                    {"type": "null"},
+                ]
+            if issubclass(model, TimestampMixin):
+                for name in ("createdAt", "updatedAt"):
+                    assert props[name]["format"] == "date-time"
 
 
 class TestContentSchemas:
@@ -170,7 +259,6 @@ class TestBaseSchemas:
     def test_camel_case_serialization(self):
         """Test camelCase alias generation"""
         from app.schemas.base import CamelCaseSchema
-        from pydantic import Field
 
         class TestSchema(CamelCaseSchema):
             first_name: str

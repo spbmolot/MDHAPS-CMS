@@ -1,9 +1,14 @@
 """Base Pydantic schemas"""
 
 from datetime import datetime
-from typing import Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, PlainSerializer, field_serializer
+
+# Keep the API's explicit +00:00 offset for UTC and native datetime values in Python.
+IsoDateTime = Annotated[
+    datetime, PlainSerializer(lambda value: value.isoformat(), when_used="json")
+]
 
 
 def to_camel(string: str) -> str:
@@ -21,8 +26,6 @@ class BaseSchema(BaseModel):
         use_enum_values=True,
         validate_assignment=True,
         str_strip_whitespace=True,
-        # Serialize datetime as ISO strings
-        json_encoders={datetime: lambda v: v.isoformat()},
     )
 
 

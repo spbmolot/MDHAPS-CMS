@@ -1,13 +1,11 @@
 """User and Role schemas"""
 
-from datetime import datetime
-from typing import Literal
-
-from pydantic import EmailStr, Field, field_validator, SecretStr
+from pydantic import EmailStr, Field, SecretStr, field_validator
 
 from app.schemas.base import (
     BaseSchema,
     CamelCaseSchema,
+    IsoDateTime,
     ListResponse,
     TimestampMixin,
     UUIDMixin,
@@ -170,7 +168,7 @@ class UserRead(UserBase, UUIDMixin, TimestampMixin, CamelCaseSchema):
 
     role: RoleRead = Field(description="User role")
     is_active: bool = Field(default=True, description="Is user account active")
-    last_login: datetime | None = Field(default=None, description="Last login timestamp")
+    last_login: IsoDateTime | None = Field(default=None, description="Last login timestamp")
     email_verified: bool = Field(default=False, description="Is email verified")
 
     model_config = CamelCaseSchema.model_config.copy()
