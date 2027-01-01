@@ -58,14 +58,18 @@ test('launch review, manual confirmation, private export and revocation', async 
   };
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
+  // Use the same sidebar as an editor. Replacing the document twenty times
+  // would repeatedly start (and abort) speculative requests in WebKit.
+  const navigate = async (path: '/profile' | '/launch') => {
+    await page.locator(`#workspace-sidebar a[href$="${path}"]`).click();
+    await expect(page).toHaveURL(ADMIN_URL + path);
+  };
   for (const [locale, title] of Object.entries(titles)) {
-    await beforeLeaving();
-    await page.goto(ADMIN_URL + '/profile');
+    await navigate('/profile');
     await page.getByTestId('profile-language').selectOption(locale);
     await expect.poll(async () => (await preferences()).locale).toBe(locale);
     const loaded = report();
-    await beforeLeaving();
-    await page.goto(ADMIN_URL + '/launch');
+    await navigate('/launch');
     const data = await (await loaded).json();
     expect(data.can_decide).toBe(true);
     expect(data.items.length).toBeGreaterThan(0);

@@ -124,23 +124,34 @@ test('Default renders reordered translated quotes, local overrides and restored 
       );
       expect(response.status()).toBe(201);
     }
-    const check = async (code: string) => {
-      const response = await page.goto(SITE_URL + '/' + code + '/' + slug);
+    const readColor = async (code: string, reader = page) => {
+      const response = await reader.goto(SITE_URL + '/' + code + '/' + slug);
       expect(response?.status()).toBe(200);
-      const quotes = page.locator('blockquote p');
+      const quotes = reader.locator('blockquote p');
       await expect(quotes).toHaveText(['B ' + code, 'A ' + code]);
-      await expect(quotes.first()).toHaveCSS('color', 'rgb(0, 0, 255)');
       await expect(quotes.last()).toHaveCSS('color', 'rgb(0, 153, 51)');
+      return quotes.first().evaluate((node) => getComputedStyle(node).color);
     };
-    for (const code of languages) await check(code);
+    for (const code of languages) expect(await readColor(code)).toBe('rgb(0, 0, 255)');
+    // The revalidation queue is asynchronous. Each new visitor must receive a full 200
+    // even when restoring version 1 also restores its original ETag.
+    const newVisitor = async () => {
+      const reader = await browser.newPage({ javaScriptEnabled: false });
+      try {
+        return await readColor('ru', reader);
+      } finally {
+        await reader.close();
+      }
+    };
     const changed = await request.put(endpoint + '/' + slug, {
       headers,
       data: {
         expected_version: 1,
-        fields: { blocks: [{ ...container, blocks: [quote('New', 'e', '#abcdef'), a] }] },
+        fields: { blocks: [{ ...container, blocks: [quote('B', 'b', '#abcdef'), a] }] },
       },
     });
     expect(changed.ok()).toBeTruthy();
+    await expect.poll(newVisitor, { timeout: 15_000 }).toBe('rgb(171, 205, 239)');
     const restored = await request.post(
       endpoint + '/' + slug + '/versions/1/restore?expected_version=2',
       { headers }
@@ -148,7 +159,7 @@ test('Default renders reordered translated quotes, local overrides and restored 
     expect(restored.ok()).toBeTruthy();
     const fields = (await (await request.get(endpoint + '/' + slug, { headers })).json()).fields;
     expect(fields.blocks[0].blocks).toEqual([a, b]);
-    await check('ru');
+    await expect.poll(newVisitor, { timeout: 15_000 }).toBe('rgb(0, 0, 255)');
   } finally {
     await page.close();
     await request.delete(endpoint + '/' + slug, { headers });
