@@ -245,6 +245,21 @@ def evaluate(report, *, strict=True, require_mixed=False):
                 or (strict and outage["restart_at_s"] - outage["stopped_at_s"] < 29.9)
             ):
                 failures.append(label + " worker recovery")
+            if strict and require_mixed:
+                if not count_of(outage.get("search_backlog"), 1) or not positive(
+                    outage.get("search_recovered_s")
+                ):
+                    failures.append(label + " search recovery")
+                modes = row["seo"].get("mode_polls", {})
+                if (
+                    not isinstance(modes, dict)
+                    or not set(modes) <= {"full", "incremental"}
+                    or not all(count_of(value) for value in modes.values())
+                    or not modes.get("incremental")
+                    or sum(modes.values()) != ops["seo"]["count"] - ops["seo"]["errors"]
+                    or row["seo"].get("final_mode") != "incremental"
+                ):
+                    failures.append(label + " SEO mode")
             generations = row["seo"]["generations"]
             if (
                 row["seo"]["verified"] != n
@@ -276,6 +291,8 @@ def evaluate(report, *, strict=True, require_mixed=False):
                     peak_backlog=queue["peak"],
                     oldest_s=queue["oldest_s"],
                     recovered_s=outage.get("recovered_s"),
+                    search_recovered_s=outage.get("search_recovered_s"),
+                    seo_mode=row["seo"].get("final_mode"),
                     changes=checks["confirmed_changes"],
                     leads=checks["confirmed_forms"],
                 )

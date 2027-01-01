@@ -387,6 +387,11 @@ def modern_report():
     )
     for row in report["runs"]:
         views = row["analytics"]["views"]
+        row["outage"].update(search_backlog=8, search_recovered_s=2.5)
+        row["seo"].update(
+            mode_polls={"incremental": row["metrics"]["seo"]["count"]},
+            final_mode="incremental",
+        )
         row["view_ids"] = dict(
             confirmed=views, matched=views, missing=0, unconfirmed=0, duplicates=0
         )
@@ -473,6 +478,48 @@ def test_queue_and_seo_counters_must_be_coherent():
         assert evaluate(report, require_mixed=True)["failures"] == [
             "32/1 incremental SEO"
         ]
+
+
+@pytest.mark.parametrize(
+    "missing,invalid",
+    [
+        ("search_backlog", False),
+        ("search_backlog", 0),
+        ("search_recovered_s", math.inf),
+        ("search_recovered_s", 0),
+    ],
+)
+def test_release_requires_the_search_backlog_to_drain(missing, invalid):
+    report = modern_report()
+    outage = report["runs"][0]["outage"]
+    outage.pop(missing)
+    for updates in ({}, {missing: invalid}):
+        outage.update(updates)
+        assert evaluate(report, require_mixed=True)["failures"] == [
+            "32/1 search recovery"
+        ]
+
+
+def test_release_requires_consistent_incremental_audit_samples():
+    report = modern_report()
+    row = report["runs"][0]
+    count = row["metrics"]["seo"]["count"]
+    seo = row["seo"]
+    seo["mode_polls"] = {"full": 1, "incremental": count - 1}
+    assert evaluate(report, require_mixed=True)["ok"]
+    for field, invalid in (
+        ("mode_polls", {}),
+        ("mode_polls", {"full": count}),
+        ("mode_polls", {"incremental": count + 1}),
+        ("mode_polls", {"full": True, "incremental": count - 1}),
+        ("mode_polls", {"unknown": 1, "incremental": count - 1}),
+        ("final_mode", "full"),
+        ("final_mode", None),
+    ):
+        original = seo[field]
+        seo[field] = invalid
+        assert evaluate(report, require_mixed=True)["failures"] == ["32/1 SEO mode"]
+        seo[field] = original
 
 
 def test_release_check_needs_both_sidecars(monkeypatch, tmp_path, capsys):
