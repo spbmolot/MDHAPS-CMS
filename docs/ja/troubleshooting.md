@@ -79,6 +79,7 @@ docker compose exec -T redis redis-cli ping
 - アップロードが `404` を返す場合は `UPLOADS_DIR` と `/uploads/` のプロキシ割り当てを比較します。旧構成なら API 環境で `python scripts/migrate_uploads.py --dry-run` を実行して確認します。ファイルを移す前に計画を確認し、バックアップを取ります。
 - プラグインフックで保存できない場合は plugin-host ログ、`PLUGIN_HOST_SECRET` の一致、`plugins/approved.json` の承認版を確認します。コード変更後はサービスを再起動し、管理画面でレジストリを同期します。
 - Windows で `SameSite=Strict` を確認するには、`pnpm exec playwright install webkit` でプロジェクト指定の Playwright に対応するブラウザーをインストールし、プロジェクトのルートで `node tests/compatibility/browser_cookie_check.mjs webkit` を実行します。別のサイトから移動したときに受信する Cookie をローカルサーバーで確認できます。
+- ブラウザーがエクスポートファイルを読み込めない場合は、アクセス権を確認してファイルを選び直してください。`NotFoundError` が起きると、管理画面は 80 ミリ秒後に一度だけローカルで再読み込みを試みます。読み込みと UTF-8 の検証が終わるまでファイルは送信されません。読み込み中にページを離れるとプレビューが取り消されます。
 - プロキシ経由で Default のプレビューが `HTTP 500` を返す場合は、HTTPS 接続がプロキシで終端し、その先でテーマサーバーのプロトコルを使っていることを確認してください。テーマを再ビルドして再起動し、ログでは `preview_token` をマスクしてください。
 - 下書きの公開 URL が返す `404` はキャッシュに残さないでください。公開を取り消した後も、キャッシュの無効化が完了するまでは以前の公開内容が表示される場合があります。`/api/health/operations` でテーマのキューを確認し、ログアウトした状態で URL を開いてください。
 

@@ -79,6 +79,7 @@ docker compose exec -T redis redis-cli ping
 - 若上传文件返回 `404`，将 `UPLOADS_DIR` 与 `/uploads/` 的代理映射比较。若沿用旧目录结构，请在 API 环境中运行 `python scripts/migrate_uploads.py --dry-run` 查看结果。移动文件前检查计划并备份。
 - 若插件钩子阻止保存，请检查 plugin-host 日志、`PLUGIN_HOST_SECRET` 是否一致以及 `plugins/approved.json` 中批准的版本。修改插件代码后重启服务并在管理后台同步注册表。
 - 在 Windows 上检查 `SameSite=Strict` 时，请先用 `pnpm exec playwright install webkit` 安装与项目锁定的 Playwright 版本匹配的浏览器，然后在项目根目录运行 `node tests/compatibility/browser_cookie_check.mjs webkit`。本地服务器会检查从其他网站跳转时实际收到的 Cookie。
+- 如果浏览器无法读取导出文件，请检查文件访问权限并重新选择文件。遇到 `NotFoundError` 时，管理后台会在 80 毫秒后重试一次本地读取。读取成功并通过 UTF-8 编码检查之前，文件会保留在本机。读取期间离开页面会取消预览。
 - 如果通过代理预览 Default 主题时返回 `HTTP 500`，请确认 HTTPS 连接在代理处终止，并且下一段连接使用主题服务器支持的协议。重新构建并重启主题服务。请在日志中隐藏 `preview_token`。
 - 草稿公开网址的 `404` 响应不应被缓存。取消发布后，原来公开的内容可能会一直显示到缓存失效为止。请在 `/api/health/operations` 中检查主题队列，然后退出登录并访问该网址。
 

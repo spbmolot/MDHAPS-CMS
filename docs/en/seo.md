@@ -49,6 +49,8 @@ Compare successful page loads, `/api/analytics/collect` requests, `204` response
 
 Each editor must save at least 200 times per full mixed trial. Each reader requests Studio every fourth time. Each synthetic view has a unique ID. Matching IDs against ClickHouse reveals omissions and duplicates even when totals agree. The lab then opens a published article in each of the ten languages. For a separate check, keep `preflight-2.0.0.json` and `public-read.json` alongside `full.json`.
 
+Keep all three files together and unchanged. The `evidence_sha256` field in `full.json` ties the measurements to one run. The `--require-mixed` check rejects incomplete older bundles and files from different runs. Compare `recovered_s` for the site queue with `search_recovered_s` for the search queue. Both measure the time to clear jobs waiting at restart. The `mode_polls` field counts SEO status responses for each audit mode.
+
 The lab contains 100,000 posts, 820,000 translations across ten languages and one additional Studio page with blocks. Run 32 editors first, then 64. Each group runs three 30-minute trials with 1, 10 and 50 concurrent readers respectively. Search, analytics, form submissions and background SEO checks run concurrently. Use `--profile quick` for diagnostics.
 
 In each trial, p95 must be at most 1 s for lists and saves, 3 s for publishing and 1.5 s each for HTML on both themes, search and form submissions. Errors must stay below 0.1% for each operation type. Reconcile the ClickHouse counters and search indexes. Preserve all acknowledged changes and submissions, keep the SEO report current and check that queues drain completely.
