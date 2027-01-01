@@ -550,8 +550,8 @@ def test_expired_final_attempt_does_not_send_again(recorded, monkeypatch):
     assert webhook["failure_count"] == 1
 
 
-def test_anonymous_search_cannot_see_drafts_or_inject(api, monkeypatch):
-    client, headers = api
+def test_anonymous_search_cannot_see_drafts_or_inject(recorded, monkeypatch):
+    (client, headers), _ = recorded
     response = client.post(
         "/api/i18n/locales",
         headers=headers,
@@ -567,10 +567,9 @@ def test_anonymous_search_cannot_see_drafts_or_inject(api, monkeypatch):
         seen.append((index_names, filters))
         return {"hits": [], "estimatedTotalHits": 0, "processingTimeMs": 0}
 
-    async def known_content_types(session):
-        return ["post"]
-
-    monkeypatch.setattr("app.api.search.content_types_in_use", known_content_types)
+    # Exercise both discovery and the single-type lookup against the same
+    # database. The public filter must hide this real draft in both paths.
+    create_post(client, headers, status="draft")
     monkeypatch.setattr("app.api.search.setup_content_indexes", setup_content_indexes)
     monkeypatch.setattr("app.api.search.search_content", search_content)
 

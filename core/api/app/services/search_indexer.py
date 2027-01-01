@@ -201,6 +201,13 @@ async def content_types_in_use(session: AsyncSession) -> list[str]:
     return sorted(names)
 
 
+async def content_type_in_use(session: AsyncSession, name: str) -> bool:
+    """Check both sources of content_types_in_use with indexed lookups."""
+    stored = select(1).where(ContentType.name == name).exists()
+    used = select(1).where(Content.content_type_id == name).exists()
+    return bool(await session.scalar(select(stored | used)))
+
+
 def _index_name_or_warn(content_type: str, locale_code: str) -> str | None:
     index_name = content_index_name(content_type, locale_code)
     if index_name is None:

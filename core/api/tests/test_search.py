@@ -5,9 +5,14 @@ from contextlib import asynccontextmanager, nullcontext
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy import event, select
 
 import app.core.search as core_search
 import app.services.search_indexer as search_indexer
+from app.config import get_settings
+from app.db.core_models import Content, User
+from app.db.models.content_type import ContentType
+from app.db.session import get_engine, get_session_context
 
 
 def create_locale(client, headers, code="en", name="English", native_name="English", **extra):
@@ -224,6 +229,84 @@ def test_search_routes_explicit_default_and_typed_locale(api, monkeypatch):
     response = client.get("/api/search", params={"q": "hello", "locale": "ru", "content_type": "post"})
     assert response.status_code == 200
     assert calls[-1][1] == ["post_ru"]
+
+
+def test_typed_search_checks_stored_and_legacy_types_without_enumerating_them(api, monkeypatch):
+    client, headers = api
+    create_default_locales(client, headers)
+    calls = patch_public_search(monkeypatch)
+
+    async def seed_types():
+        async with get_session_context() as session:
+            user_id = await session.scalar(select(User.id))
+            session.add(ContentType(name="vacant", label="No entries"))
+            # Legacy/plugin types can have rows but no stored schema, even for drafts.
+            session.add(
+                Content(
+                    content_type_id="retired",
+                    slug="old",
+                    status="draft",
+                    created_by=user_id,
+                    updated_by=user_id,
+                )
+            )
+            await session.commit()
+
+    asyncio.run(seed_types())
+    engine = get_engine(get_settings()).sync_engine
+    lookups = []
+
+    def record_lookup(conn, cursor, statement, parameters, context, executemany):
+        sql = " ".join(statement.lower().split())
+        if "from content" in sql:
+            lookups.append(sql)
+
+    event.listen(engine, "before_cursor_execute", record_lookup)
+    try:
+        for name in ("vacant", "retired"):
+            response = client.get(
+                "/api/search",
+                params={"q": "x", "locale": "ru", "content_type": name, "status": "draft"},
+            )
+            assert response.status_code == 200, response.text
+            assert calls[-1][1] == [f"{name}_ru"]
+            assert calls[-1][2] == f'content_type_id = "{name}" AND status = "published"'
+
+        calls.clear()
+        response = client.get("/api/search", params={"q": "x", "content_type": "absent"})
+        assert response.status_code == 400
+        assert response.json()["detail"] == "Unknown content type 'absent'"
+        assert calls == []
+    finally:
+        event.remove(engine, "before_cursor_execute", record_lookup)
+
+    # One statement per request on SQLite and PostgreSQL, including negative lookups.
+    assert len(lookups) == 3
+    for sql in lookups:
+        assert "distinct" not in sql
+        assert sql.count("exists") == 2
+        assert "content_types.name =" in sql and "content.content_type_id =" in sql
+
+    response = client.get("/api/search", params={"q": "x", "locale": "ru"})
+    assert response.status_code == 200
+    assert {"vacant_ru", "retired_ru"} <= set(calls[-1][1])
+
+
+def test_typed_search_validates_sort_before_reporting_engine_unavailable(api, monkeypatch):
+    client, headers = api
+    create_default_locales(client, headers)
+    create_post(client, headers)
+
+    async def unavailable(index_names):
+        assert index_names == ["post_en"]
+        raise ConnectionError
+
+    monkeypatch.setattr("app.api.search.setup_content_indexes", unavailable)
+    params = {"q": "hello", "content_type": "post"}
+    assert client.get("/api/search", params={**params, "sort": "title:asc"}).status_code == 400
+    response = client.get("/api/search", params=params)
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Search service unavailable"
 
 
 def test_search_rejects_unknown_inactive_locale_and_invalid_type(api, monkeypatch):

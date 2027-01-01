@@ -30,10 +30,13 @@ from app.security.auth import (
     require_permission,
 )
 from app.services.search_indexer import (
+    content_type_in_use,
     content_types_in_use,
-    ensure_public_indexes as setup_content_indexes,
     list_active_locales,
     resolve_search_locale,
+)
+from app.services.search_indexer import (
+    ensure_public_indexes as setup_content_indexes,
 )
 
 
@@ -126,14 +129,16 @@ async def search_index_targets(
             detail="content_type must be a valid machine name of at most 100 characters",
         )
 
-    known_type_names = await content_types_in_use(session)
-    if content_type is not None and content_type not in known_type_names:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unknown content type '{content_type}'",
-        )
+    if content_type is None:
+        type_names = await content_types_in_use(session)
+    else:
+        if not await content_type_in_use(session, content_type):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unknown content type '{content_type}'",
+            )
+        type_names = [content_type]
 
-    type_names = [content_type] if content_type else known_type_names
     index_names = []
     for type_name in type_names:
         index_name = content_index_name(type_name, locale.code)
