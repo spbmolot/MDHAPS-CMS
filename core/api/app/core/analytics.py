@@ -15,8 +15,9 @@ import hashlib
 import hmac
 import re
 import time
+from collections.abc import Callable, Coroutine
 from datetime import UTC, date, datetime
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlsplit
 
 import clickhouse_connect
@@ -28,8 +29,10 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 RECONNECT_SECONDS = 30
+REPORT_TIMEOUT_SECONDS = 30
 MAX_BUFFER = 50_000
 _dropped_events = 0
+_in_flight = 0
 
 PAGE_VIEW_COLUMNS = ["timestamp", "visitor_id", "path", "title", "referrer_domain", "device", "browser", "os", "locale"]
 SEARCH_COLUMNS = ["timestamp", "visitor_id", "query", "results", "locale"]
@@ -42,16 +45,10 @@ _page_views: list[list[Any]] = []
 _searches: list[list[Any]] = []
 _form_events: list[list[Any]] = []
 _flusher: asyncio.Task | None = None
-_flush_lock = asyncio.Lock()
-# Serializes every use of the shared client. clickhouse_connect autogenerates
-# one session id per client and rejects concurrent queries within it, while
-# report queries and buffered inserts run in worker threads at the same time.
-# The lock is only held around the blocking client calls (insert/query/close),
-# never while waiting for a connection in _ensure_client(); _report() and
-# close_analytics() call flush() before acquiring it, and flush() takes
-# _flush_lock first and this one inside — so there is no lock-ordering cycle
-# and no deadlock.
+# clickhouse_connect rejects concurrent operations in the same session.
 _client_lock = asyncio.Lock()
+_active_io: asyncio.Task | None = None
+T = TypeVar("T")
 
 
 def analytics_enabled(settings: Settings | None = None) -> bool:
@@ -142,7 +139,8 @@ def _push(buffer: list[list[Any]], row: list[Any]) -> None:
 
 
 def buffer_status() -> dict[str, int]:
-    return {"queued": len(_page_views) + len(_searches) + len(_form_events), "dropped": _dropped_events}
+    queued = _in_flight + len(_page_views) + len(_searches) + len(_form_events)
+    return {"queued": queued, "dropped": _dropped_events}
 
 
 def record_page_view(*, path: str, title: str, referrer: str | None, site_host: str | None,
@@ -151,8 +149,9 @@ def record_page_view(*, path: str, title: str, referrer: str | None, site_host: 
     if not analytics_enabled() or is_bot(user_agent):
         return False
     device, browser, os_name = parse_user_agent(user_agent)
+    stamp = _now()
     _push(_page_views, [
-        _now(), visitor_id(ip, user_agent, _settings.secret_key), path, title,
+        stamp, visitor_id(ip, user_agent, _settings.secret_key, stamp.date()), path, title,
         referrer_domain(referrer, site_host), device, browser, os_name, locale,
     ])
     return True
@@ -161,7 +160,8 @@ def record_page_view(*, path: str, title: str, referrer: str | None, site_host: 
 def record_search(*, query: str, results: int, locale: str, ip: str, user_agent: str) -> None:
     if not analytics_enabled() or is_bot(user_agent):
         return
-    _push(_searches, [_now(), visitor_id(ip, user_agent, _settings.secret_key),
+    stamp = _now()
+    _push(_searches, [stamp, visitor_id(ip, user_agent, _settings.secret_key, stamp.date()),
                       query.strip().lower()[:200], max(0, int(results)), locale])
 
 
@@ -247,8 +247,12 @@ def _connect_sync() -> Client:
         password=s.clickhouse_password, secure=s.clickhouse_secure,
         connect_timeout=5, send_receive_timeout=30,
     )
-    for statement in _schema(_db(), s.analytics_retention_days):
-        client.command(statement)
+    try:
+        for statement in _schema(_db(), s.analytics_retention_days):
+            client.command(statement)
+    except Exception:
+        client.close()
+        raise
     return client
 
 
@@ -268,43 +272,82 @@ async def _ensure_client() -> Client | None:
     return _client
 
 
+async def _serialized(operation: Callable[[], Coroutine[Any, Any, T]]) -> T:
+    """A cancelled waiter cannot stop a thread that is already using ClickHouse.
+
+    Waiters can leave the queue immediately. Once started, the task owns the
+    session until it has accounted for the insert or finished the query.
+    """
+    global _active_io
+    lock = _client_lock
+    await lock.acquire()
+
+    def finished(task: asyncio.Task) -> None:
+        global _active_io
+        _active_io = None
+        lock.release()
+        if not task.cancelled():
+            task.exception()  # Retrieve errors even if the caller already disconnected.
+
+    try:
+        _active_io = asyncio.create_task(operation())
+    except BaseException:
+        lock.release()
+        raise
+    _active_io.add_done_callback(finished)
+    return await asyncio.shield(_active_io)
+
+
+async def _write_buffers(client: Client, *, for_report: bool = False) -> int:
+    global _client, _in_flight
+    written = 0
+    for table, buffer, columns in (("page_views", _page_views, PAGE_VIEW_COLUMNS),
+                                   ("search_queries", _searches, SEARCH_COLUMNS),
+                                   ("form_events", _form_events, FORM_EVENT_COLUMNS)):
+        if not buffer:
+            continue
+        # _push may trim the oldest rows while the thread is writing.
+        rows = buffer[:]
+        buffer.clear()
+        _in_flight = len(rows)
+        try:
+            await asyncio.to_thread(client.insert, f"{_db()}.{table}", rows, column_names=columns)
+        except Exception as e:  # noqa: BLE001 - keep the rows and reconnect later
+            buffer[:0] = rows
+            _trim(buffer)
+            _client = None
+            _in_flight = 0
+            logger.warning("ClickHouse insert failed, will retry", table=table, rows=len(rows), error=str(e))
+            try:
+                await asyncio.to_thread(client.close)
+            except Exception as close_error:
+                logger.warning("Closing failed ClickHouse client", error=str(close_error))
+            if for_report:
+                # Do not reconnect and generate a snapshot missing the failed batch.
+                raise AnalyticsUnavailable from e
+            break
+        finally:
+            _in_flight = 0
+        written += len(rows)
+    return written
+
+
+async def _flush_locked() -> int:
+    if not (_page_views or _searches or _form_events):
+        return 0
+    client = await _ensure_client()
+    return await _write_buffers(client) if client is not None else 0
+
+
 async def flush() -> int:
     """Write the buffered events; returns how many were written."""
-    global _client
-    async with _flush_lock:
-        if not (_page_views or _searches or _form_events):
-            return 0
-        client = await _ensure_client()
-        if client is None:
-            return 0
-        written = 0
-        async with _client_lock:
-            for table, buffer, columns in (("page_views", _page_views, PAGE_VIEW_COLUMNS),
-                                           ("search_queries", _searches, SEARCH_COLUMNS),
-                                           ("form_events", _form_events, FORM_EVENT_COLUMNS)):
-                rows = buffer[:]
-                if not rows:
-                    continue
-                # _push may trim the oldest rows while the thread is writing.
-                # Keep the in-flight batch separate from new arrivals.
-                buffer.clear()
-                try:
-                    await asyncio.to_thread(client.insert, f"{_db()}.{table}", rows, column_names=columns)
-                except asyncio.CancelledError:
-                    buffer[:0] = rows
-                    _trim(buffer)
-                    raise
-                except Exception as e:  # noqa: BLE001 - keep the rows and reconnect later
-                    buffer[:0] = rows
-                    _trim(buffer)
-                    logger.warning("ClickHouse insert failed, will retry", table=table, rows=len(rows), error=str(e))
-                    _client = None
-                    break
-                written += len(rows)
-        return written
+    return await _serialized(_flush_locked)
 
 
 async def _flush_loop() -> None:
+    # Prepare the tables eagerly without holding up unrelated API routes while
+    # the optional analytics server connects. The first report shares this lock.
+    await _serialized(_ensure_client)
     while True:
         await asyncio.sleep(_settings.analytics_flush_seconds)
         try:
@@ -321,24 +364,30 @@ async def init_analytics(settings: Settings) -> None:
     if not analytics_enabled(settings):
         logger.info("Analytics is off (CLICKHOUSE_HOST is not set)")
         return
-    await _ensure_client()
     _flusher = asyncio.create_task(_flush_loop())
 
 
 async def close_analytics() -> None:
-    global _client, _flusher
+    global _flusher
     if _flusher is not None:
         _flusher.cancel()
+        await asyncio.gather(_flusher, return_exceptions=True)
         _flusher = None
+    await _serialized(_drain_and_close)
+
+
+async def _drain_and_close() -> None:
+    global _client
     if analytics_enabled():
         try:
-            await flush()
+            await _flush_locked()
         except Exception as e:  # noqa: BLE001
-            logger.warning("Analytics events lost at shutdown", error=str(e))
-    async with _client_lock:
-        client, _client = _client, None
-        if client is not None:
-            await asyncio.to_thread(client.close)
+            logger.warning("Analytics flush failed at shutdown", error=str(e))
+        if queued := buffer_status()["queued"]:
+            logger.warning("Analytics events still queued at shutdown", rows=queued)
+    client, _client = _client, None
+    if client is not None:
+        await asyncio.to_thread(client.close)
 
 
 # ---------- reports ----------
@@ -420,13 +469,19 @@ def _realtime_sync(client: Client, db: str, minutes: int) -> dict[str, Any]:
 async def _report(fn, *args: Any) -> dict[str, Any]:
     if not analytics_enabled():
         return {"enabled": False}
-    await flush()  # include what is still in the buffer; takes and releases both locks itself
-    client = await _ensure_client()
-    if client is None:
-        raise AnalyticsUnavailable
+
+    async def read():
+        client = await _ensure_client()
+        if client is None:
+            raise AnalyticsUnavailable
+        await _write_buffers(client, for_report=True)
+        return await asyncio.to_thread(fn, client, _db(), *args)
+
     try:
-        async with _client_lock:
-            return await asyncio.to_thread(fn, client, _db(), *args)
+        async with asyncio.timeout(REPORT_TIMEOUT_SECONDS):
+            return await _serialized(read)
+    except AnalyticsUnavailable:
+        raise
     except Exception as e:
         logger.error("Analytics query failed", error=str(e))
         raise AnalyticsUnavailable from e

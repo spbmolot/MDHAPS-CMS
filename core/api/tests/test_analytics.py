@@ -17,8 +17,8 @@ import clickhouse_connect
 import pytest
 
 import app.core.analytics as analytics
-from tests.test_security import add_user, bearer, ensure_roles, login
 from app.config import get_settings
+from tests.test_security import add_user, bearer, ensure_roles, login
 
 CH_HOST = os.environ.get("CLICKHOUSE_TEST_HOST")
 CH_PORT = int(os.environ.get("CLICKHOUSE_TEST_PORT", "8123"))
@@ -146,12 +146,8 @@ def test_parallel_reports_and_flushes_never_use_the_client_concurrently(monkeypa
     monkeypatch.setattr(analytics, "_next_attempt", 0.0)
     monkeypatch.setattr(analytics, "_page_views", [])
     monkeypatch.setattr(analytics, "_searches", [])
-    # Fresh locks: an asyncio lock is bound to the loop it first waits in, and the
-    # locks are contested here inside a loop of asyncio.run that outlives no test.
-    # raising=False: on the unfixed implementation there is no _client_lock yet,
-    # and the test must fail on the assertion below, not on the patching.
-    monkeypatch.setattr(analytics, "_flush_lock", asyncio.Lock())
-    monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock(), raising=False)
+    # A contested asyncio lock belongs to the loop in which it first waited.
+    monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock())
 
     def queue_view():
         analytics.record_page_view(path="/", title="", referrer=None, site_host="testserver",
@@ -302,7 +298,6 @@ def test_arrivals_during_insert_are_not_removed_with_sent_rows(monkeypatch, fail
     monkeypatch.setattr(analytics, "_dropped_events", 0)
     monkeypatch.setattr(analytics, "_page_views", [[1], [2], [3]])
     monkeypatch.setattr(analytics, "_searches", [])
-    monkeypatch.setattr(analytics, "_flush_lock", asyncio.Lock())
     monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock())
     monkeypatch.setattr(analytics, "_client", None)
     monkeypatch.setattr(analytics, "_db", lambda: "test")
@@ -317,7 +312,7 @@ def test_arrivals_during_insert_are_not_removed_with_sent_rows(monkeypatch, fail
             raise RuntimeError("temporary outage")
 
     async def connect():
-        return SimpleNamespace(insert=insert)
+        return SimpleNamespace(insert=insert, close=lambda: None)
 
     monkeypatch.setattr(analytics, "_ensure_client", connect)
 
@@ -332,6 +327,82 @@ def test_arrivals_during_insert_are_not_removed_with_sent_rows(monkeypatch, fail
     asyncio.run(run())
     assert analytics._page_views == ([[3], [4], [5]] if failure else [[4], [5]])
     assert analytics.buffer_status()["dropped"] == (2 if failure else 0)
+
+
+@needs_clickhouse
+def test_shutdown_during_first_connection_drains_queued_views(clickhouse, monkeypatch):
+    entered, resume = threading.Event(), threading.Event()
+    connect = analytics._connect_sync
+
+    def delayed_connect():
+        entered.set()
+        assert resume.wait(10)
+        return connect()
+
+    monkeypatch.setattr(analytics, "_connect_sync", delayed_connect)
+    monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock())
+    monkeypatch.setattr(analytics, "_form_events", [])
+
+    async def run():
+        await asyncio.wait_for(analytics.init_analytics(analytics._settings), 2)
+        try:
+            assert await asyncio.to_thread(entered.wait, 5)
+            assert analytics.record_page_view(path="/startup", title="", referrer=None, site_host="test",
+                                              ip="203.0.113.1", user_agent=CHROME)
+        finally:
+            stopping = asyncio.create_task(analytics.close_analytics())
+            await asyncio.sleep(0)  # Cancel the background waiter while connect() is blocked.
+            resume.set()
+            await stopping
+
+    asyncio.run(run())
+    assert analytics._client is None
+    assert analytics._flusher is None
+    assert analytics.buffer_status()["queued"] == 0
+    conn = clickhouse_connect.get_client(host=CH_HOST, port=CH_PORT, username=CH_USER, password=CH_PASSWORD)
+    try:
+        assert conn.query(f"SELECT path FROM {analytics._db()}.page_views").result_rows == [("/startup",)]
+    finally:
+        conn.close()
+
+
+@needs_clickhouse
+def test_disconnected_waiter_does_not_duplicate_real_clickhouse_rows(clickhouse, monkeypatch):
+    """Cancel after ClickHouse commits, before the worker can return to the event loop."""
+    conn = analytics._connect_sync()
+    committed, resume = threading.Event(), threading.Event()
+
+    def insert(table, rows, column_names):
+        conn.insert(table, rows, column_names=column_names)
+        if not committed.is_set():
+            committed.set()
+            assert resume.wait(10)
+
+    monkeypatch.setattr(analytics, "_client", SimpleNamespace(insert=insert, close=conn.close))
+    monkeypatch.setattr(analytics, "_client_lock", asyncio.Lock())
+    monkeypatch.setattr(analytics, "_form_events", [])
+
+    async def run():
+        assert analytics.record_page_view(path="/first", title="", referrer=None, site_host="test",
+                                          ip="203.0.113.1", user_agent=CHROME)
+        task = asyncio.create_task(analytics.flush())
+        try:
+            assert await asyncio.to_thread(committed.wait, 5)
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(task, 2)
+            assert analytics.record_page_view(path="/second", title="", referrer=None, site_host="test",
+                                              ip="203.0.113.1", user_agent=CHROME)
+        finally:
+            resume.set()
+        await analytics.flush()
+
+    try:
+        asyncio.run(run())
+        rows = conn.query(f"SELECT path, count() FROM {analytics._db()}.page_views GROUP BY path ORDER BY path")
+        assert rows.result_rows == [("/first", 1), ("/second", 1)]
+    finally:
+        conn.close()
 
 
 @needs_clickhouse
