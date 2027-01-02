@@ -23,17 +23,20 @@ async function check() {
     // The isolated import uses a random API port and has no browser sessions.
     // Mock only the profile transport. Pages and translations use the real API.
     const prefs = { profile_key: '1'.repeat(64), theme: null, locale: null, accent_color: null };
-    let failNextSave = false;
-    let writes = 0;
+    let dropWrites = 0;
+    const writes = [];
     await page.route('**/api/auth/session/appearance', async (route) => {
       const request = route.request();
       if (request.method() === 'PATCH') {
-        writes++;
-        if (failNextSave) {
-          failNextSave = false;
+        const payload = request.postDataJSON();
+        writes.push(payload);
+        if (dropWrites > 0) {
+          dropWrites--;
           return route.abort();
         }
-        Object.assign(prefs, request.postDataJSON());
+        for (const key of Object.keys(prefs)) {
+          if (key in payload) prefs[key] = payload[key];
+        }
       }
       await route.fulfill({
         headers: {
@@ -310,7 +313,7 @@ async function check() {
     await expect(page.locator('[role="option"][lang=hi]')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(language).toBeFocused();
-    expect(writes).toBe(0);
+    expect(writes).toHaveLength(0);
     await page.getByRole('button', { name: 'Тёмная тема' }).click();
     await expect.poll(() => prefs.theme).toBe('dark');
     for (const [code, content] of Object.entries(translations)) {
@@ -390,17 +393,39 @@ async function check() {
     expect(prefs.locale).toBe('fr');
 
     await page.goto('/fr/home');
-    failNextSave = true;
+    const alert = page.locator('.display-tools [role="alert"]');
+    const profile_key = prefs.profile_key;
+
+    // A lost request is retried once, conditional on the previous language.
+    const beforeLost = writes.length;
+    dropWrites = 1;
+    await chooseLanguage('de');
+    expect(writes.slice(beforeLost)).toEqual([
+      { profile_key, locale: 'de' },
+      { profile_key, locale: 'de', expected: { locale: 'fr' } },
+    ]);
+    await expect(alert).toHaveCount(0);
+
+    // Two lost requests must leave the current language and a visible retry.
+    const beforeOutage = writes.length;
+    dropWrites = 2;
     await language.click();
     await page.locator('[role="option"][lang=pt]').click();
-    await expect(page.locator('.display-tools [role="alert"]')).toContainText(messages.fr.notSaved);
-    expect(prefs.locale).toBe('fr');
-    await page.getByRole('button', { name: messages.fr.retry }).click();
+    await expect(alert).toContainText(messages.de.notSaved);
+    expect(writes.slice(beforeOutage)).toEqual([
+      { profile_key, locale: 'pt' },
+      { profile_key, locale: 'pt', expected: { locale: 'de' } },
+    ]);
+    expect(prefs.locale).toBe('de');
+    await checkLanguage('de');
+    await alert.getByRole('button', { name: messages.de.retry }).click();
     await checkLanguage('pt');
+    await expect(alert).toHaveCount(0);
     expect(prefs.locale).toBe('pt');
+    expect(writes).toHaveLength(beforeOutage + 3);
 
     // Signing out restores the language used before the account took over.
-    const savedWrites = writes;
+    const savedWrites = writes.length;
     Object.assign(prefs, { profile_key: null, locale: null, theme: null, accent_color: null });
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await checkLanguage('ru');
@@ -412,7 +437,7 @@ async function check() {
     await page.goto('/es');
     await expect(language).toBeEnabled();
     await checkLanguage('es');
-    expect(writes).toBe(savedWrites);
+    expect(writes).toHaveLength(savedWrites);
 
     // A real view and submission exercise the anonymous runtime proxy. No form
     // should accumulate views from the catalog or Next.js prefetch requests.
