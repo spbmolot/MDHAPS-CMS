@@ -14,7 +14,15 @@ import psutil
 
 from lab import API_DIR, HOST, origin, stop
 from scale_stack import EDITOR_PORTS, Servers, ready, stack, start as spawn
-from scale_scenario import Phase, initialize, make_clients, now, session, wait_audit
+from scale_scenario import (
+    VISITOR_KEEPALIVE_S,
+    Phase,
+    initialize,
+    make_clients,
+    now,
+    session,
+    wait_audit,
+)
 
 
 def write(path, data):
@@ -185,6 +193,7 @@ async def perform(service, password, size, action, out, *, mixed=False):
             publication_every=4,
             form_interval_s=10,
             reader_interval_s=[1, 8, 8] if mixed else 1,
+            visitor_keepalive_s=VISITOR_KEEPALIVE_S,
         )
         clients = await make_clients(resources, db, size, concurrency[-1], origins)
         result = dict(meta=meta, profile=action, runs=[])

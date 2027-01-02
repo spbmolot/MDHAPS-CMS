@@ -6,7 +6,63 @@ import httpx
 import pytest
 
 import scale_mixed
-from scale_scenario import Timings
+from scale_scenario import SITE, Timings, transport_codes, visitor_client
+
+
+def test_idle_visitor_connection_retires_before_public_api_close(monkeypatch):
+    def options(**kwargs):
+        return kwargs
+
+    monkeypatch.setattr(httpx, "AsyncClient", options)
+    config = visitor_client()
+    assert config["base_url"] == SITE
+    assert config["trust_env"] is False
+    assert config["timeout"] == 30
+    limits = config["limits"]
+    assert limits.max_connections == 100
+    assert limits.max_keepalive_connections == 20
+    assert limits.keepalive_expiry == 2
+
+
+def test_failed_view_delivery_is_not_replayed_or_counted_as_an_acknowledgement():
+    phase = object.__new__(scale_mixed.MixedPhase)
+    phase.confirmed_views = set()
+    phase.token = "test"
+    metrics = Timings()
+    attempts = []
+
+    async def broken(request):
+        attempts.append(request.method)
+        try:
+            raise ConnectionAbortedError(10053, "private socket details")
+        except OSError as exc:
+            raise httpx.ReadError("private request URL", request=request) from exc
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(broken)) as client:
+            await metrics.timed(
+                "collect", phase.collect, client, "/en/blog/test", "en", 1
+            )
+
+    asyncio.run(run())
+    assert attempts == ["POST"]
+    assert phase.confirmed_views == set()
+    result = metrics.results()["collect"]
+    assert result["count"] == result["errors"] == 1
+    assert result["reasons"] == {"ReadError": 1}
+    assert result["error_samples"][0]["errno"] == 10053
+    assert "private" not in str(result)
+
+
+def test_transport_diagnostics_ignore_messages_and_cyclic_causes():
+    error = httpx.ReadError("private")
+    error.__cause__ = error
+    assert transport_codes(error) == {}
+    os_error = OSError(5, "private")
+    os_error.winerror = 10054
+    error.__cause__ = os_error
+    assert transport_codes(error) == {"errno": 5, "winerror": 10054}
+    assert transport_codes(os_error) == {}
 
 
 def test_only_acknowledged_views_count_and_http_errors_keep_their_status():

@@ -27,6 +27,7 @@ from workload import require
 
 FORM = "scale-contact"
 CYCLE = 8
+VISITOR_KEEPALIVE_S = 2
 TARGETS = {"list": 1000, "save": 1000, "publish": 3000, "form": 1500, "read": 1500}
 
 
@@ -38,6 +39,38 @@ def percentile(values, pct):
     if not values:
         return None
     return round(sorted(values)[math.ceil(len(values) * pct / 100) - 1], 2)
+
+
+def visitor_client():
+    # Leave room between retiring an idle HTTP/1.1 connection and the public
+    # API closing it at 5 s. Replaying a POST after a read error is unsafe.
+    return httpx.AsyncClient(
+        base_url=SITE,
+        trust_env=False,
+        timeout=30,
+        limits=httpx.Limits(
+            max_connections=100,
+            max_keepalive_connections=20,
+            keepalive_expiry=VISITOR_KEEPALIVE_S,
+        ),
+    )
+
+
+def transport_codes(error):
+    """Include numeric OS diagnostics only, never chained exception text."""
+    if isinstance(error, httpx.TransportError):
+        for _ in range(8):
+            if isinstance(error, OSError):
+                return {
+                    key: code
+                    for key in ("errno", "winerror")
+                    if isinstance(code := getattr(error, key, None), int)
+                    and not isinstance(code, bool)
+                }
+            if error is None:
+                break
+            error = error.__cause__ or error.__context__
+    return {}
 
 
 class Timings:
@@ -69,6 +102,7 @@ class Timings:
                         at=now(),
                         reason=reason,
                         elapsed_ms=round((monotonic() - start) * 1000, 2),
+                        **transport_codes(exc),
                     )
                 )
             return None
@@ -558,9 +592,7 @@ class Phase:
         if not await drain(self.db, 180):
             raise RuntimeError("The cache queue did not drain before the next phase")
         await wait_audit(self.owner, 600)
-        async with httpx.AsyncClient(
-            base_url=SITE, trust_env=False, timeout=30
-        ) as visitor:
+        async with visitor_client() as visitor:
             self.clock = monotonic()
             self.start = now()
             psutil.cpu_percent()
