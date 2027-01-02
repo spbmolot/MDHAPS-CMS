@@ -20,6 +20,10 @@ export default function LanguageSwitcher() {
 
   useEffect(() => {
     if (!open) return;
+    if (!ready) {
+      setOpen(false);
+      return;
+    }
     const onPointerDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
@@ -32,7 +36,7 @@ export default function LanguageSwitcher() {
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, ready]);
 
   if (!mounted) {
     return <div className="w-10 h-10" aria-hidden="true" />;
@@ -47,10 +51,10 @@ export default function LanguageSwitcher() {
         disabled={!ready}
         onClick={() => setOpen((v) => !v)}
         aria-label={languageLabel}
-        aria-expanded={open}
+        aria-expanded={open && ready}
         aria-haspopup="listbox"
         title={languageLabel}
-        className="w-10 h-10 inline-flex items-center justify-center rounded-[11px] border border-border bg-surface text-muted hover:text-foreground hover:bg-foreground/5 transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+        className="w-10 h-10 inline-flex items-center justify-center rounded-[11px] border border-border bg-surface text-muted enabled:hover:text-foreground enabled:hover:bg-foreground/5 transition-colors focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
         <span className="text-sm font-bold uppercase tracking-wide">{locale}</span>
       </button>

@@ -7,6 +7,7 @@ type Preferences = {
   locale: string | null;
 };
 type Change = Partial<Preferences>;
+const fields = (change: Change) => Object.keys(change) as (keyof Preferences)[];
 type Profile = Preferences & { profile_key: string | null };
 type Status = 'loading' | 'saving' | 'saved' | 'error' | 'guest';
 type Picker = CustomElementConstructor & {
@@ -94,23 +95,28 @@ export function connectAccentProfile(request: RequestProfile) {
   let disposed = false;
   let server: Profile | undefined;
   let pending: Change = {};
+  // An unrelated choice must never silently retry an older failed edit.
+  let failed: Change = {};
   let saving = false;
   let revalidate = false;
   let reading: AbortController | undefined;
 
   function update(status: Status) {
-    const values = { ...server, ...pending };
+    if (status === 'saved' && fields(failed).length) status = 'error';
+    const values = { ...server, ...failed, ...pending };
     const profile = !!server?.profile_key;
     const color =
       values.accent_color ??
-      (profile || 'accent_color' in pending ? picker.defaultColor : picker.guestColor);
+      (profile || 'accent_color' in failed || 'accent_color' in pending
+        ? picker.defaultColor
+        : picker.guestColor);
     picker.display(color);
-    picker.showSaveError(status === 'error' && 'accent_color' in pending);
+    picker.showSaveError(status === 'error' && 'accent_color' in failed);
     snapshot = {
       color,
       status,
       profile,
-      preferenceError: status === 'error' && ('locale' in pending || 'theme' in pending),
+      preferenceError: status === 'error' && ('locale' in failed || 'theme' in failed),
       theme: values.theme ?? null,
       locale: values.locale ?? null,
     };
@@ -120,6 +126,7 @@ export function connectAccentProfile(request: RequestProfile) {
   function guest() {
     if ('accent_color' in pending) picker.saveGuest(pending.accent_color ?? picker.defaultColor);
     pending = {};
+    failed = {};
     update('guest');
   }
 
@@ -138,11 +145,16 @@ export function connectAccentProfile(request: RequestProfile) {
       const profile = await readProfile(await request(path, { signal }));
       if (controller.signal.aborted) return;
       // Never replay the previous account's edits after a login switch.
-      if (server && server.profile_key !== profile.profile_key) pending = {};
+      if (server && server.profile_key !== profile.profile_key) {
+        pending = {};
+        failed = {};
+      }
+      for (const key of fields(failed)) {
+        if (profile[key] === failed[key]) delete failed[key];
+      }
       server = profile;
       if (!server.profile_key) guest();
-      else if (!Object.keys(pending).length) update('saved');
-      else if (snapshot.status === 'error') update('error');
+      else if (!fields(pending).length) update('saved');
       else void save();
     } catch {
       if (controller.signal.aborted) return;
@@ -151,6 +163,41 @@ export function connectAccentProfile(request: RequestProfile) {
     } finally {
       if (reading === controller) reading = undefined;
     }
+  }
+
+  // A dropped connection may have lost the request or only its reply. Read
+  // back first, then retry at most once under an atomic server precondition.
+  // Keep one deadline for the entire operation, including recovery.
+  async function persist(before: Profile, sent: Change) {
+    const signal = AbortSignal.timeout(15000);
+    const patch = (changes: Change, expected?: Change) =>
+      request(path, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...changes, profile_key: before.profile_key, expected }),
+        keepalive: true,
+        signal,
+      });
+    let response: Response;
+    try {
+      response = await patch(sent);
+    } catch (error) {
+      if (disposed || signal.aborted || !(error instanceof TypeError)) throw error;
+      const current = await readProfile(await request(path, { signal }));
+      if (disposed || current.profile_key !== before.profile_key) return null;
+      const missing = fields(sent).filter(
+        (key) => pending[key] === sent[key] && current[key] !== sent[key]
+      );
+      if (!missing.length) return current;
+      if (missing.some((key) => current[key] !== before[key])) {
+        throw new Error('Preferences changed elsewhere');
+      }
+      const select = (source: Change) =>
+        Object.fromEntries(missing.map((key) => [key, source[key]]));
+      response = await patch(select(sent), select(current));
+    }
+    if (response.status === 401 || response.status === 409) return null;
+    return readProfile(response);
   }
 
   // Only send changed fields. An edit on another device must not be reverted
@@ -162,37 +209,33 @@ export function connectAccentProfile(request: RequestProfile) {
     const sent = { ...pending };
     update('saving');
     try {
-      const response = await request(path, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...sent, profile_key: server.profile_key }),
-        keepalive: true,
-        signal: AbortSignal.timeout(15000),
-      });
-      if (response.status === 401 || response.status === 409) {
+      const result = await persist(server, sent);
+      if (!result) {
         if (disposed) return;
         pending = {};
+        failed = {};
         saving = false;
         server = undefined;
         update('loading');
         await refresh();
         return;
       }
-      const result = await readProfile(response);
       notifyAccentChange();
       if (disposed) return;
       server = result;
       saving = false;
       // A later click may have superseded any subset of this request.
-      for (const key of Object.keys(sent) as (keyof Preferences)[]) {
+      for (const key of fields(sent)) {
         if (pending[key] === sent[key]) delete pending[key];
       }
-      if (Object.keys(pending).length) return void save();
+      if (fields(pending).length) return void save();
       update('saved');
       if (revalidate) void refresh();
     } catch {
       saving = false;
       if (!disposed) {
+        Object.assign(failed, pending);
+        pending = {};
         update('error');
         if (revalidate) void refresh();
       }
@@ -200,6 +243,7 @@ export function connectAccentProfile(request: RequestProfile) {
   }
 
   edit = (change) => {
+    for (const key of fields(change)) delete failed[key];
     Object.assign(pending, change);
     if (server && !server.profile_key) guest();
     else if (server && !saving) void save();
@@ -213,7 +257,7 @@ export function connectAccentProfile(request: RequestProfile) {
     if (server && !server.profile_key) guest();
   };
   retry = () => {
-    if (Object.keys(pending).length && server?.profile_key) void save();
+    if (fields(failed).length && server?.profile_key) edit?.({ ...failed });
     else void refresh();
   };
   const visible = () => {
@@ -248,6 +292,7 @@ export function connectAccentProfile(request: RequestProfile) {
     retry = () => {};
     server = undefined;
     pending = {};
+    failed = {};
     update('loading');
     cookies?.removeEventListener('change', changed);
     document.removeEventListener('visibilitychange', visible);

@@ -26,20 +26,23 @@ import {
   Users,
   X,
   ChevronRight,
+  CircleAlert,
   CircleUserRound,
   PanelLeft,
   Plus,
 } from 'lucide-react';
-import { connectProfile, notifyAccentChange } from '@/lib/accent-profile';
+import { connectProfile, notifyAccentChange, useAccentProfile } from '@/lib/accent-profile';
 import { apiFetch, BASE_PATH } from '@/lib/api';
 import { accessFor, AccessContext, type Account } from '@/lib/access';
 import { useI18n, useT } from '@/lib/i18n';
+import { profileAccentLabels } from '@/lib/i18n/profileAccent';
 import { workspaceLabels } from '@/lib/i18n/workspace';
 import { AccentPicker } from '@/components/AccentPicker';
 import { AgencyMark, brandChanged } from '@/components/fleet/Identity';
 import { SectionFinder, type NavItem } from '@/components/SectionFinder';
 import ThemeToggle from '@/components/ThemeToggle';
 import LanguageSwitcher from '@/components/LanguageSwitcher';
+import { btnSmSecondary } from '@/components/ui';
 
 const MAIN_NAV: NavItem[] = [
   { href: '/sites', labelKey: 'nav.sites', icon: PanelsTopLeft },
@@ -268,51 +271,55 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         />
       )}
       <div className="flex min-h-dvh flex-col lg:ps-[248px]" inert={sidebarOpen}>
-        <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur-md">
-          <div className="mx-auto flex h-[67px] max-w-[1500px] items-center gap-1 px-4 sm:gap-2 sm:px-6 xl:px-9">
-            <button
-              type="button"
-              ref={trigger}
-              aria-label={t('nav.openMenu')}
-              aria-expanded={sidebarOpen}
-              aria-controls="workspace-sidebar"
-              className="p-2 -ms-2 rounded-lg text-muted hover:bg-surface-muted lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu size={21} />
-            </button>
-            <div className="me-auto flex min-w-0 items-center gap-3 text-sm max-[375px]:[&>span]:hidden">
-              <PanelLeft size={17} className="hidden shrink-0 text-muted lg:block" />
-              <span className="hidden shrink-0 text-muted xl:inline">{t('nav.adminPanel')}</span>
-              <ChevronRight
-                size={15}
-                className="hidden shrink-0 text-muted/60 xl:inline rtl:rotate-180"
-              />
-              {current && <span className="truncate font-semibold">{t(current.labelKey)}</span>}
+        <AccessContext.Provider value={access}>
+          <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur-md">
+            <div className="mx-auto flex h-[67px] max-w-[1500px] items-center gap-1 px-4 sm:gap-2 sm:px-6 xl:px-9">
+              <button
+                type="button"
+                ref={trigger}
+                aria-label={t('nav.openMenu')}
+                aria-expanded={sidebarOpen}
+                aria-controls="workspace-sidebar"
+                className="p-2 -ms-2 rounded-lg text-muted hover:bg-surface-muted lg:hidden"
+                onClick={() => setSidebarOpen(true)}
+              >
+                <Menu size={21} />
+              </button>
+              <div className="me-auto flex min-w-0 items-center gap-3 text-sm max-[375px]:[&>span]:hidden">
+                <PanelLeft size={17} className="hidden shrink-0 text-muted lg:block" />
+                <span className="hidden shrink-0 text-muted xl:inline">{t('nav.adminPanel')}</span>
+                <ChevronRight
+                  size={15}
+                  className="hidden shrink-0 text-muted/60 xl:inline rtl:rotate-180"
+                />
+                {current && <span className="truncate font-semibold">{t(current.labelKey)}</span>}
+              </div>
+              <SectionFinder items={items} />
+              <div className="hidden h-5 border-e border-border sm:mx-2 sm:block" />
+              <LanguageSwitcher />
+              <AccentPicker locale={locale} />
+              <ThemeToggle />
+              {access.canCreate &&
+                pathname !== '/sites' &&
+                pathname !== '/forms' &&
+                pathname !== '/dashboard' &&
+                !pathname.startsWith('/content') && (
+                  <Link
+                    href="/content/new?type=post"
+                    aria-label={t('dashboard.createContent')}
+                    title={t('dashboard.createContent')}
+                    className="ms-1 hidden size-9 place-items-center rounded-[10px] bg-primary text-primary-foreground hover:bg-primary-hover sm:grid"
+                  >
+                    <Plus size={20} />
+                  </Link>
+                )}
             </div>
-            <SectionFinder items={items} />
-            <div className="hidden h-5 border-e border-border sm:mx-2 sm:block" />
-            <LanguageSwitcher />
-            <AccentPicker locale={locale} />
-            <ThemeToggle />
-            {access.canCreate &&
-              pathname !== '/sites' &&
-              pathname !== '/forms' &&
-              pathname !== '/dashboard' &&
-              !pathname.startsWith('/content') && (
-                <Link
-                  href="/content/new?type=post"
-                  aria-label={t('dashboard.createContent')}
-                  title={t('dashboard.createContent')}
-                  className="ms-1 hidden size-9 place-items-center rounded-[10px] bg-primary text-primary-foreground hover:bg-primary-hover sm:grid"
-                >
-                  <Plus size={20} />
-                </Link>
-              )}
-          </div>
-        </header>
-        <main className="mx-auto w-full min-w-0 max-w-[1500px] flex-1 px-4 py-6 sm:px-6 sm:py-8 xl:px-9">
-          <AccessContext.Provider value={access} key={access.account.id}>
+            {current?.href !== '/profile' && <PreferenceError />}
+          </header>
+          <main
+            key={access.account.id}
+            className="mx-auto w-full min-w-0 max-w-[1500px] flex-1 px-4 py-6 sm:px-6 sm:py-8 xl:px-9"
+          >
             {access.canVisit(pathname) ? (
               children
             ) : (
@@ -324,8 +331,40 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {t('access.denied')}
               </div>
             )}
-          </AccessContext.Provider>
-        </main>
+          </main>
+        </AccessContext.Provider>
+      </div>
+    </div>
+  );
+}
+
+function PreferenceError() {
+  const { locale } = useI18n();
+  const { profile, status, preferenceError, retry } = useAccentProfile();
+  // A failed initial read also needs a way to unlock the controls. The palette
+  // reports color-only errors itself, and /profile owns its own retry action.
+  if (!preferenceError && (profile || status !== 'error')) return null;
+  const labels = profileAccentLabels[locale];
+
+  return (
+    <div data-testid="preference-error" className="border-t border-danger/20 bg-danger/5">
+      <div className="mx-auto flex max-w-[1500px] items-center justify-end gap-3 px-4 py-1.5 text-sm sm:px-6 xl:px-9">
+        <p
+          id="preference-error-message"
+          role="alert"
+          className="flex min-w-0 items-center gap-2 text-start text-danger"
+        >
+          <CircleAlert size={16} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 [overflow-wrap:anywhere]">{labels.error}</span>
+        </p>
+        <button
+          type="button"
+          aria-describedby="preference-error-message"
+          onClick={retry}
+          className={`${btnSmSecondary} min-h-9 max-w-[45%] shrink-0 [overflow-wrap:anywhere]`}
+        >
+          {labels.retry}
+        </button>
       </div>
     </div>
   );
