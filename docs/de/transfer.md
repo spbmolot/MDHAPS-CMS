@@ -1,6 +1,6 @@
 # Import und Testumgebung
 
-**`2.0.0-rc.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-rc.1` ist ein Release Candidate. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 [MDHAPS 2.0.0-rc.1](releases.md) prüft vor dem Import über eine Domain, ob Sie die Quellwebsite kontrollieren. Während der Prüfung der Inhalte bleiben die Bilder privat. Installieren Sie API und Verwaltungsoberfläche aus derselben Version.
 

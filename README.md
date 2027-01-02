@@ -12,11 +12,11 @@
 
 The Windows and Linux installers now deploy Default or Studio. For a fresh local Studio site run `node install.js --theme studio` in a clean project copy. Studio listens on port `3012`. On a server select `MDHAPS_THEME=studio`. Setup creates six entries and 54 translations. Updates keep the theme and your edits.
 
-Upgrading from 1.9.1 or beta 2 requires migration `032`. Allow time and disk space for indexing tags across existing posts and published translations. Test [backup recovery](docs/en/recovery.md) before [upgrading](docs/en/production.md). See the [mixed load test](docs/en/seo.md) and the [WordPress transfer drill](tests/load/wordpress.md).There is no schema change from beta 3.
+Upgrading from 1.9.1 or beta 2 requires migration `032`. Allow time and disk space for indexing tags across existing posts and published translations. Test [backup recovery](docs/en/recovery.md) before [upgrading](docs/en/production.md). See the [mixed load test](docs/en/seo.md) and the [WordPress transfer drill](tests/load/wordpress.md). There is no schema change from beta 3.
 
 This preview is for an isolated site copy. The [launch report](docs/en/seo.md) brings together import, translation, submission, approval, queue, theme and plugin checks. A super administrator can document restore tests and exceptions approved by the owner. Read the [upgrade and rollback guide](docs/en/releases.md) for the paths from 1.3.1 and 1.9.1.
 
-The release candidate has not been published on GitHub. For a production installation, use the [published releases](https://github.com/spbmolot/MDHAPS-CMS/releases). Test upgrades on a separate database and file copy after verifying that you can restore them.
+[Download 2.0.0-rc.1 for Windows and Linux, the offline manual and checksums](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1). Use the [latest stable release](https://github.com/spbmolot/MDHAPS-CMS/releases/latest) for production. Test upgrades on a separate database and file copy after verifying that you can restore them.
 
 ## Run locally
 

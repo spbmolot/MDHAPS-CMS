@@ -1,6 +1,6 @@
 # Quellcode und Handbuch veröffentlichen
 
-**`2.0.0-rc.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-rc.1` ist ein Release Candidate. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 ## Umstieg auf den Release Candidate
 
@@ -12,7 +12,7 @@ Die Migration `032` erstellt einen Schlagwortindex für vorhandene Beiträge und
 
 ## Downloads auswählen
 
-Die folgenden Dateien stammen aus einem gemeinsamen lokalen Build von `2.0.0-rc.1`. Veröffentlichte Versionen finden Sie auf der [MDHAPS-Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Laden Sie die Dateien für `2.0.0-rc.1` von der [Release-Seite](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1) herunter. Überprüfen Sie vor dem Entpacken die Prüfsummen.
 
 | Datei                          | Zweck                                                                          |
 | ------------------------------ | ------------------------------------------------------------------------------ |
@@ -127,7 +127,7 @@ Prüfen Sie mit SQLite und PostgreSQL je drei Wege einschließlich Wiederherstel
 
 Jeder Schritt prüft Datenbankrevision, Beitrag, Übersetzung, Blöcke, Mediendatei, Formular und Anfragen. Hinzu kommen eine neue Veröffentlichung und eine neue Anfrage. Für die [Wiederherstellung](recovery.md) wird das ursprüngliche Archiv mit dem alten Code in eine separate leere Datenbank eingespielt. Die gesicherten Daten müssen erhalten bleiben und spätere Testeinträge verschwinden. Stoppen Sie im Produktivbetrieb vorab die Schreibzugriffe oder vereinbaren Sie die Übernahme späterer Änderungen.
 
-Vergleichen Sie `preflight_before` und `preflight_after`. Verbleibende Sperren oder ungeklärte Punkte führen zum Fehlschlag. Bei `--require-2` bestätigt `two_ready` alle sechs erfolgreichen Szenarien. GitHub benötigt ein veröffentlichtes Tag für die letzte 1.x ab 1.9.1. Für die Probe reicht eine lokale Kopie. Solange 1.3.1 das neueste Tag ist, bleibt die Veröffentlichung gesperrt. Für den Release Candidate wird ein Entwurf mit `--draft --prerelease` erstellt.
+Vergleichen Sie `preflight_before` und `preflight_after`. Verbleibende Sperren oder ungeklärte Punkte führen zum Fehlschlag. Bei `--require-2` bestätigt `two_ready` alle sechs erfolgreichen Szenarien. GitHub benötigt ein veröffentlichtes Tag für die letzte 1.x ab 1.9.1. Für die Probe reicht eine lokale Kopie. Für diesen Release Candidate prüft GitHub den Quellcode am Tag `v1.9.1`. Für den Release Candidate wird ein Entwurf mit `--draft --prerelease` erstellt.
 
 **Ergebnisse für Version 1.9.0.** Unter Windows waren alle sechs Upgrade- und Wiederherstellungstests mit SQLite 3.49.1 und PostgreSQL 17.6 erfolgreich. Bei 1.3.1 wies `schema_upgrade_required` auf Revision 028 hin. Nach der Migration auf 031 ergaben alle sechs Prüfungen `no_blockers_found`. Bei der Wiederherstellung blieben alle geprüften Beiträge und Anfragen aus den Sicherungen erhalten.
 

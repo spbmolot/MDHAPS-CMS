@@ -1,6 +1,6 @@
 # Publicación del código fuente y del manual
 
-**`2.0.0-rc.1` aún no se ha publicado. Use solo una copia de prueba aislada. Conserve el código anterior, haga una copia de seguridad de los datos y pruebe la reversión antes de actualizar.**
+**`2.0.0-rc.1` es una versión candidata. Use solo una copia de prueba aislada. Conserve el código anterior, haga una copia de seguridad de los datos y pruebe la reversión antes de actualizar.**
 
 ## Paso a la versión candidata
 
@@ -12,7 +12,7 @@ La migración `032` indexa las etiquetas de los contenidos existentes y de las t
 
 ## Qué descargar
 
-Los archivos siguientes pertenecen a una misma compilación local de `2.0.0-rc.1`. Las versiones publicadas están en la [página de versiones de MDHAPS](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Descargue los archivos de `2.0.0-rc.1` en la [página de la versión](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1). Compruebe las sumas de verificación antes de extraerlos.
 
 | Archivo                        | Finalidad                                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ Pruebe tres rutas en SQLite y PostgreSQL, incluida la restauración de la copia 
 
 Cada paso verifica la revisión de la base, el contenido, la traducción, los bloques, el archivo multimedia, el formulario y las solicitudes. También prueba una nueva publicación y una nueva solicitud. Para la [reversión](recovery.md), se restaura la copia inicial en otra base vacía con el código anterior. Los datos guardados deben permanecer y los registros de prueba posteriores deben desaparecer. En producción, pause antes las escrituras o acuerde cómo trasladar los cambios posteriores a la copia.
 
-Compare `preflight_before` y `preflight_after`. Los bloqueos o las dudas pendientes impiden superar la prueba. Con `--require-2`, `two_ready` confirma los seis escenarios. GitHub exige una etiqueta publicada de la última 1.x a partir de 1.9.1. Una copia local basta para el ensayo. Mientras la última etiqueta sea 1.3.1, la publicación estará bloqueada. El borrador de la versión candidata utiliza `--draft --prerelease`.
+Compare `preflight_before` y `preflight_after`. Los bloqueos o las dudas pendientes impiden superar la prueba. Con `--require-2`, `two_ready` confirma los seis escenarios. GitHub exige una etiqueta publicada de la última 1.x a partir de 1.9.1. Una copia local basta para el ensayo. Para esta versión candidata, GitHub comprueba el código fuente de la etiqueta `v1.9.1`. El borrador de la versión candidata utiliza `--draft --prerelease`.
 
 **Resultados de la versión 1.9.0.** En Windows se superaron las seis pruebas de actualización y reversión con SQLite 3.49.1 y PostgreSQL 17.6. En 1.3.1, `schema_upgrade_required` señalaba la revisión 028. Tras migrar a 031, las seis comprobaciones devolvieron `no_blockers_found`. La restauración conservó todos los registros y solicitudes verificados de las copias.
 

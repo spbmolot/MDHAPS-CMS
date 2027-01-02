@@ -63,7 +63,7 @@ In development, open `/docs` to inspect request bodies, responses and errors. Se
 | `GET` | `/api/content/{content_type}` | `page, limit, status, tag, locale` |
 | `POST` | `/api/content/{content_type}` | `—` |
 | `DELETE` | `/api/content/{content_type}/{slug}` | `expected_version` |
-| `GET` | `/api/content/{content_type}/{slug}` | `draft_token, studio_locale, require_preview` |
+| `GET` | `/api/content/{content_type}/{slug}` | `draft_token, studio_locale, include_translation, require_preview` |
 | `PUT` | `/api/content/{content_type}/{slug}` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/preview-token` | `—` |
 | `POST` | `/api/content/{content_type}/{slug}/publish` | `expected_version` |

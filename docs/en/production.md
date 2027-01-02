@@ -1,6 +1,6 @@
 # Server installation, updates and monitoring
 
-**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` is a release candidate. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 Use the service installers on an isolated server where MDHAPS can own the site, service names, selected ports and proxy configuration. For a workstation use the [local installer](installation.md). Schedule a maintenance window and prepare a [tested backup](recovery.md) before changing an existing installation.
 

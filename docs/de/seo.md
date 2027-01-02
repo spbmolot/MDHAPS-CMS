@@ -70,6 +70,8 @@ Starten Sie den Test mit drei API-Prozessen. Zwei bedienen die Redaktion, der dr
 
 Nur serverseitige Next.js-Anfragen verwenden die über `MDHAPS_API_URL` festgelegte alternative API-Adresse. Die Konfiguration für Browseranfragen, die öffentliche API, Formulare, Suche, Analysen, SEO und den Hintergrundprozess bleibt unverändert. Planen Sie bis zu zehn PostgreSQL-Verbindungen pro zusätzlichem Prozess ein. Vergleichen Sie `render_listener_workers`, `render_workers` und `api_processes` in den Berichten. Die Installationsprogramme starten standardmäßig einen Uvicorn-Prozess.
 
+GitHub führt den gemischten Lasttest für die Veröffentlichung mit `--render-workers 2` aus. Für beide Konfigurationen gelten dieselben Grenzwerte.
+
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
 python tests/load/scale_gate.py --require-mixed measurements-split/full.json

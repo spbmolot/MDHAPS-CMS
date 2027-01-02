@@ -1,6 +1,6 @@
 # MDHAPS de un vistazo
 
-**`2.0.0-rc.1` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-rc.1` es una versión candidata. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 

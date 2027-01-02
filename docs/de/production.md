@@ -1,6 +1,6 @@
 # Serverinstallation, Updates und Überwachung
 
-**`2.0.0-rc.1` wurde noch nicht veröffentlicht. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
+**`2.0.0-rc.1` ist ein Release Candidate. Verwenden Sie ausschließlich eine isolierte Testkopie. Bewahren Sie den bisherigen Code auf, sichern Sie die Daten und testen Sie die Rückkehr zur alten Version vor dem Update.**
 
 Verwenden Sie die Dienstinstaller auf einem isolierten Server, auf dem MDHAPS Website, Dienstnamen, ausgewählte Ports und Proxy-Konfiguration verwalten darf. Für Arbeitsplätze verwenden Sie den [lokalen Installer](installation.md). Planen Sie vor Änderungen ein Wartungsfenster und bereiten Sie eine [getestete Sicherung](recovery.md) vor.
 

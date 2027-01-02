@@ -70,6 +70,8 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 تستخدم طلبات خادم Next.js وحدها عنوان API البديل عبر `MDHAPS_API_URL`. تبقى إعدادات طلبات المتصفح وواجهة API العامة والنماذج والبحث والتحليلات وSEO وعامل الخلفية كما هي. خصّص لكل عملية إضافية ما يصل إلى عشرة اتصالات مع PostgreSQL. قارن قيم `render_listener_workers`، `render_workers` و`api_processes` في التقارير. تشغّل برامج التثبيت عملية Uvicorn واحدة افتراضيًا.
 
+يُجري GitHub اختبار الحمل المختلط قبل الإصدار باستخدام `--render-workers 2`. تنطبق حدود الأداء نفسها على كلا الإعدادين.
+
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
 python tests/load/scale_gate.py --require-mixed measurements-split/full.json

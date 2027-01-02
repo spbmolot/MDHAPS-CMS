@@ -89,7 +89,7 @@ jobs:
           pnpm turbo run build --filter=@mdhaps/theme-default --filter=@mdhaps/theme-studio
       - name: Run six full trials and verify the report
         run: |
-          python -u tests/load/scale_run.py --mixed --profile full --output measurements
+          python -u tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements
           python tests/load/scale_gate.py --require-mixed measurements/full.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()

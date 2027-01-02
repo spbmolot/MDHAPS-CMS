@@ -1,6 +1,6 @@
 # Instalação, atualização e monitoramento do servidor
 
-**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**`2.0.0-rc.1` é uma versão candidata. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 Use os instaladores de serviços em um servidor isolado onde o MDHAPS possa controlar o site, nomes de serviços, portas escolhidas e configuração do proxy. Em uma estação de trabalho, use o [instalador local](installation.md). Antes de alterar uma instalação existente, agende uma janela de manutenção e prepare um [backup testado](recovery.md).
 

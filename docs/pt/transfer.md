@@ -1,6 +1,6 @@
 # Importações e ambiente de testes
 
-**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**`2.0.0-rc.1` é uma versão candidata. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 O [MDHAPS 2.0.0-rc.1](releases.md) verifica se você controla o site de origem antes de importar pelo domínio. As imagens permanecem privadas durante a revisão. Instale a mesma versão da API e do painel de administração.
 

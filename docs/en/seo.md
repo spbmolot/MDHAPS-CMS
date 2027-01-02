@@ -70,6 +70,8 @@ Start with three API processes. Two serve editors and the third handles all othe
 
 Only server-side Next.js requests use the alternate API address via `MDHAPS_API_URL`. Browser and public API requests, forms, search, analytics, SEO and the background worker keep their existing configuration. Allow up to ten PostgreSQL connections per additional process. Compare `render_listener_workers`, `render_workers` and `api_processes` across reports. The installers start one Uvicorn process by default.
 
+The release workflow uses `--render-workers 2` for this mixed load test. The performance thresholds are the same for both configurations.
+
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
 python tests/load/scale_gate.py --require-mixed measurements-split/full.json

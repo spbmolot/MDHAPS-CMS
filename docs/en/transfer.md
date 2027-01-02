@@ -1,6 +1,6 @@
 # Imports and sandbox
 
-**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` is a release candidate. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 [MDHAPS 2.0.0-rc.1](releases.md) verifies control of the source site before importing by domain and keeps images private during review. Install the API and admin panel from the same release.
 

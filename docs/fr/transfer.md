@@ -1,6 +1,6 @@
 # Importations et bac à sable
 
-**`2.0.0-rc.1` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
+**`2.0.0-rc.1` est une version candidate. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
 
 [MDHAPS 2.0.0-rc.1](releases.md) vérifie que vous contrôlez le site source avant tout import par nom de domaine. Les images restent privées pendant la vérification du contenu. Installez la même version de l’API et du panneau d’administration.
 

@@ -1,6 +1,6 @@
 # Publication des sources et du guide
 
-**`2.0.0-rc.1` n’est pas encore publiée. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
+**`2.0.0-rc.1` est une version candidate. Utilisez uniquement une copie de test isolée. Conservez le code précédent, sauvegardez les données et vérifiez le retour en arrière avant la mise à jour.**
 
 ## Passage à la version candidate
 
@@ -12,7 +12,7 @@ La migration `032` indexe les étiquettes des contenus existants et des traducti
 
 ## Choisir les téléchargements
 
-Les fichiers ci-dessous proviennent d’une même compilation locale de `2.0.0-rc.1`. Les versions publiées figurent sur la [page des versions MDHAPS](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Téléchargez les fichiers de `2.0.0-rc.1` sur la [page de la version](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1). Vérifiez les sommes de contrôle avant de décompresser les archives.
 
 | Fichier                        | Rôle                                                                                            |
 | ------------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ Pour SQLite et PostgreSQL, vérifiez trois parcours avec restauration de la sauv
 
 Chaque étape vérifie la révision de la base, le contenu, sa traduction, les blocs, le fichier multimédia, le formulaire et les demandes reçues. Elle teste aussi une nouvelle publication et une nouvelle demande. Pour le [retour en arrière](recovery.md), l’archive initiale est restaurée dans une autre base vide avec l’ancien code. Les données de la sauvegarde doivent subsister et les enregistrements de test ultérieurs disparaître. En production, suspendez les écritures au préalable ou convenez du transfert des modifications postérieures à la sauvegarde.
 
-Comparez `preflight_before` et `preflight_after`. Les blocages ou inconnues restants font échouer le test. Avec `--require-2`, `two_ready` confirme la réussite des six scénarios. GitHub exige une étiquette publiée pour la dernière 1.x à partir de 1.9.1. Une copie locale suffit pour la répétition. Tant que 1.3.1 est la dernière étiquette, la publication reste bloquée. Le brouillon de la version candidate utilise `--draft --prerelease`.
+Comparez `preflight_before` et `preflight_after`. Les blocages ou inconnues restants font échouer le test. Avec `--require-2`, `two_ready` confirme la réussite des six scénarios. GitHub exige une étiquette publiée pour la dernière 1.x à partir de 1.9.1. Une copie locale suffit pour la répétition. Pour cette version candidate, GitHub vérifie le code source de l’étiquette `v1.9.1`. Le brouillon de la version candidate utilise `--draft --prerelease`.
 
 **Résultats de la version 1.9.0.** Sous Windows, les six essais de mise à niveau et de retour en arrière ont réussi avec SQLite 3.49.1 et PostgreSQL 17.6. En 1.3.1, `schema_upgrade_required` signalait la révision 028. Après migration vers 031, les six contrôles ont renvoyé `no_blockers_found`. La restauration a préservé tous les contenus et demandes vérifiés des sauvegardes.
 

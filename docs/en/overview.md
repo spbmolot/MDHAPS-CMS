@@ -1,6 +1,6 @@
 # MDHAPS at a glance
 
-**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` is a release candidate. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 [MIT](../../LICENSE) · [GitHub](https://github.com/spbmolot/MDHAPS-CMS)
 

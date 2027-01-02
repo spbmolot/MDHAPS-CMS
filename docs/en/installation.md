@@ -1,6 +1,6 @@
 # Installing and updating MDHAPS
 
-**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` is a release candidate. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 Use the local launcher on a workstation for development. It binds to the loopback interface and runs Next.js in development mode. For a public site use the Linux or Windows Server installer on a dedicated server. These scripts install packages, change service and proxy settings, and may issue a certificate.
 

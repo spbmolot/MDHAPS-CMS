@@ -70,6 +70,8 @@ Commencez avec trois processus API. Deux servent la rédaction, le troisième tr
 
 Seules les requêtes de Next.js côté serveur utilisent l’autre adresse de l’API via `MDHAPS_API_URL`. La configuration des requêtes du navigateur, de l’API publique, des formulaires, de la recherche, des statistiques, du SEO et du processus en arrière-plan reste inchangée. Prévoyez jusqu’à dix connexions PostgreSQL par processus supplémentaire. Comparez `render_listener_workers`, `render_workers` et `api_processes` dans les rapports. Par défaut, les programmes d’installation lancent un seul processus Uvicorn.
 
+Pour préparer la publication, GitHub exécute le test de charge mixte avec `--render-workers 2`. Les seuils sont identiques pour les deux configurations.
+
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
 python tests/load/scale_gate.py --require-mixed measurements-split/full.json

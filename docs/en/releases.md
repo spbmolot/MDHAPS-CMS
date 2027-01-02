@@ -1,6 +1,6 @@
 # Source and manual releases
 
-**`2.0.0-rc.1` has not been published. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
+**`2.0.0-rc.1` is a release candidate. Use an isolated test copy only. Keep the previous code, back up the data and test rollback before upgrading.**
 
 ## Moving to the release candidate
 
@@ -12,7 +12,7 @@ Migration `032` indexes tags on existing entries and published translations. The
 
 ## What to download
 
-The files below come from one local build of `2.0.0-rc.1`. Published versions are on the [MDHAPS releases page](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Download the files for `2.0.0-rc.1` from the [release page](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1). Verify the checksums before unpacking.
 
 | File                           | Purpose                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ On both SQLite and PostgreSQL test three routes including restoration from backu
 
 Each step checks the database revision, record, translation, blocks, media file, form and leads. It tests a new publication and lead. For [rollback](recovery.md) the original archive is restored to a separate empty database with the previous code. The snapshot data must survive and later test records must disappear. On a live site pause writes in advance or agree how to transfer changes made after the backup.
 
-Compare `preflight_before` and `preflight_after`. Remaining blockers or unknowns fail the check. With `--require-2`, `two_ready` confirms all six scenarios passed. A GitHub release needs a published tag for the last 1.x, at least 1.9.1. A local snapshot works for rehearsal. While 1.3.1 is the latest tag, release is blocked. A prerelease draft uses `--draft --prerelease`.
+Compare `preflight_before` and `preflight_after`. Remaining blockers or unknowns fail the check. With `--require-2`, `two_ready` confirms all six scenarios passed. A GitHub release needs a published tag for the last 1.x, at least 1.9.1. A local snapshot works for rehearsal. For this candidate, GitHub checks the source at tag `v1.9.1`. A prerelease draft uses `--draft --prerelease`.
 
 **Results for version 1.9.0.** All six upgrade and rollback runs passed on Windows with SQLite 3.49.1 and PostgreSQL 17.6. On 1.3.1, `schema_upgrade_required` flagged revision 028. After migration to 031 all six checks returned `no_blockers_found`. Restoring the snapshots preserved every checked record and lead.
 

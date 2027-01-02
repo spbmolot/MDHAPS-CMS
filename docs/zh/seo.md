@@ -70,6 +70,8 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 只有 Next.js 服务端请求通过 `MDHAPS_API_URL` 切换 API 地址。浏览器请求、公共 API、表单、搜索、分析、SEO 和后台任务进程的配置保持不变。每个新增进程最多需要十个 PostgreSQL 连接。请对比报告中的 `render_listener_workers`、`render_workers` 和 `api_processes`。安装程序默认启动一个 Uvicorn 进程。
 
+发布前，GitHub 使用 `--render-workers 2` 运行混合负载测试。两种配置采用相同的性能阈值。
+
 ```bash
 python tests/load/scale_run.py --mixed --render-workers 2 --profile full --output measurements-split
 python tests/load/scale_gate.py --require-mixed measurements-split/full.json

@@ -1,6 +1,6 @@
 # Publicação do código-fonte e do manual
 
-**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**`2.0.0-rc.1` é uma versão candidata. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 ## Transição para a versão candidata
 
@@ -12,7 +12,7 @@ A migração `032` indexa as tags dos conteúdos existentes e das traduções pu
 
 ## O que baixar
 
-Os arquivos a seguir pertencem à mesma compilação local de `2.0.0-rc.1`. As versões publicadas estão na [página de lançamentos do MDHAPS](https://github.com/spbmolot/MDHAPS-CMS/releases).
+Baixe os arquivos da versão `2.0.0-rc.1` na [página do lançamento](https://github.com/spbmolot/MDHAPS-CMS/releases/tag/v2.0.0-rc.1). Confira as somas de verificação antes de descompactar os arquivos.
 
 | Arquivo                        | Finalidade                                                                                        |
 | ------------------------------ | ------------------------------------------------------------------------------------------------- |
@@ -127,7 +127,7 @@ No SQLite e no PostgreSQL, verifique três caminhos com restauração da cópia 
 
 Cada etapa verifica a revisão do banco de dados, o conteúdo, a tradução, os blocos, o arquivo de mídia, o formulário e as solicitações. Também testa uma nova publicação e uma nova solicitação. Na [reversão](recovery.md), a cópia inicial é restaurada em outro banco vazio com o código anterior. Os dados salvos devem permanecer e os registros de teste posteriores devem desaparecer. Em produção, suspenda antes as gravações ou combine como transferir as alterações feitas após a cópia.
 
-Compare `preflight_before` e `preflight_after`. Bloqueios ou dúvidas pendentes fazem o teste falhar. Com `--require-2`, `two_ready` confirma o sucesso dos seis cenários. O GitHub exige uma tag publicada da última versão 1.x a partir da 1.9.1. Uma cópia local basta para o ensaio. Enquanto a última tag for 1.3.1, o lançamento ficará bloqueado. O rascunho da versão candidata usa `--draft --prerelease`.
+Compare `preflight_before` e `preflight_after`. Bloqueios ou dúvidas pendentes fazem o teste falhar. Com `--require-2`, `two_ready` confirma o sucesso dos seis cenários. O GitHub exige uma tag publicada da última versão 1.x a partir da 1.9.1. Uma cópia local basta para o ensaio. Para esta versão candidata, o GitHub verifica o código-fonte da tag `v1.9.1`. O rascunho da versão candidata usa `--draft --prerelease`.
 
 **Resultados da versão 1.9.0.** No Windows, os seis testes de atualização e reversão passaram com SQLite 3.49.1 e PostgreSQL 17.6. Na versão 1.3.1, `schema_upgrade_required` indicou a revisão 028. Após a migração para 031, as seis verificações retornaram `no_blockers_found`. A restauração preservou todos os registros e solicitações verificados das cópias.
 

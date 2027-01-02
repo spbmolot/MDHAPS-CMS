@@ -1,6 +1,6 @@
 # Instalación, actualización y supervisión del servidor
 
-**`2.0.0-rc.1` aún no se ha publicado. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
+**`2.0.0-rc.1` es una versión candidata. Usa solo una copia de prueba aislada. Conserva el código anterior, haz una copia de seguridad de los datos y prueba la reversión antes de actualizar.**
 
 Usa los instaladores de servicios en un servidor aislado donde MDHAPS pueda controlar el sitio, los nombres de servicios, los puertos elegidos y la configuración del proxy. En una estación de trabajo usa el [instalador local](installation.md). Antes de cambiar una instalación existente, programa una ventana de mantenimiento y prepara una [copia de seguridad probada](recovery.md).
 

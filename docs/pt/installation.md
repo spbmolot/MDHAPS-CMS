@@ -1,6 +1,6 @@
 # Instalação e atualização do MDHAPS
 
-**A versão `2.0.0-rc.1` ainda não foi publicada. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
+**`2.0.0-rc.1` é uma versão candidata. Use apenas uma cópia de teste isolada. Guarde o código anterior, faça uma cópia de segurança dos dados e teste a reversão antes de atualizar.**
 
 Para desenvolver em uma estação de trabalho, use o inicializador local. Ele escuta na interface de loopback e executa o Next.js em modo de desenvolvimento. Para um site público, use o instalador de Linux ou Windows Server em um servidor dedicado. Esses scripts instalam pacotes, alteram configurações de serviços e do proxy e podem emitir um certificado.
 
