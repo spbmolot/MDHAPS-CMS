@@ -56,6 +56,8 @@ Use `--require-mixed` for release checks. The report must cover both themes, sea
 
 Compare successful page loads, `/api/analytics/collect` requests, `204` responses and ClickHouse rows. The report distinguishes a delivery failure (`view delivery`) from a database discrepancy (`analytics reconciliation`). Investigate both.
 
+The `visitor_keepalive_s` report field shows the idle limit in the load test. The shared visitor HTTP client stops reusing a connection after 2 s of inactivity, below the API server’s 5 s idle limit. The timeout remains 30 s and the pool still allows up to 100 connections, including up to 20 idle ones. Scoring is unchanged. The test never retries `POST` requests and counts all attempts and undelivered views.
+
 Each editor must save at least 200 times per full mixed trial. Each reader requests Studio every fourth time. Each synthetic view has a unique ID. Matching IDs against ClickHouse reveals omissions and duplicates even when totals agree. The lab then opens a published article in each of the ten languages. For a separate check, keep `preflight-2.0.0.json` and `public-read.json` alongside `full.json`.
 
 Keep all three files together and unchanged. The `evidence_sha256` field in `full.json` ties the measurements to one run. The `--require-mixed` check rejects incomplete older bundles and files from different runs. Compare `recovered_s` for the site queue with `search_recovered_s` for the search queue. Both measure the time to clear jobs waiting at restart. The `mode_polls` field counts SEO status responses for each audit mode.

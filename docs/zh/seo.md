@@ -56,6 +56,8 @@ python tests/load/scale_gate.py --require-mixed measurements/full.json
 
 请核对页面成功加载次数、`/api/analytics/collect` 请求数、`204` 响应数和 ClickHouse 中的记录数。报告会区分发送失败（`view delivery`）和数据库记录不一致（`analytics reconciliation`）。两种情况都需要排查。
 
+报告中的 `visitor_keepalive_s` 表示负载测试中连接的空闲时限。访客共用的 HTTP 客户端在连接空闲 2 秒后停止复用该连接，API 服务器在连接空闲 5 秒后将其关闭。通信超时仍为 30 秒，连接池最多容纳 100 个连接，其中空闲连接最多 20 个。评估标准不变。测试不重试 `POST` 请求，并统计所有发送尝试和未送达的页面浏览事件。
+
 在每轮完整的混合测试中，每位编辑至少要保存 200 次。每位读者每四次请求中有一次访问 Studio。每次模拟浏览都有唯一标识符。即使总数一致，与 ClickHouse 逐条核对也能发现遗漏和重复。最后，测试会分别打开十种语言的已发布文章。重新验证时，请将 `preflight-2.0.0.json`、`public-read.json` 和 `full.json` 放在同一目录中。
 
 请将三个文件原样保存在同一目录中。`full.json` 中的 `evidence_sha256` 字段将测量结果与本次测试关联。`--require-mixed` 检查会拒绝缺少数据的旧版报告和来自不同测试的文件。请对比站点队列的 `recovered_s` 与搜索队列的 `search_recovered_s`。两者都表示处理完重启时积压的任务所需的时间。`mode_polls` 按 SEO 审核模式统计状态查询的响应次数。
