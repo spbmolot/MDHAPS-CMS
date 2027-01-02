@@ -11,6 +11,7 @@ import { readStyles } from '../../packages/visual/global';
 import { ADMIN_URL, API_URL, SITE_URL } from './env';
 import { apiHeaders, login } from './helpers';
 import { watchPrefetch } from './next-prefetch';
+import { expectPreviewHeadingSize } from './visual-style';
 
 const field = preset.page.fields.find((f) => f.name === 'blocks') as FieldDefinition;
 
@@ -134,8 +135,8 @@ test('edit nested grids, move sections, preview site defaults and publish', asyn
     await project('headingSize').fill('46');
     await project('maxWidth').fill('1152');
     await project('headingFont').selectOption('serif');
-    await expect(row('0').locator('h1')).toHaveCSS('font-size', '46px');
-    await expect(row('1.1.0').locator('h2').first()).toHaveCSS('font-size', '29px');
+    await expectPreviewHeadingSize(row('0').locator('h1'), 'project', 46);
+    await expectPreviewHeadingSize(row('1.1.0').locator('h2').first(), 'desktop', 29);
     expect((await (await request.get(config)).json()).globalStyles).toEqual(previous);
     await project('save').click();
     await expect(tool('sidebar').getByRole('status')).toContainText('Site style saved');

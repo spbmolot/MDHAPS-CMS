@@ -22,6 +22,7 @@ import {
 import { ADMIN_URL, API_URL, SITE_URL } from './env';
 import { apiHeaders, login } from './helpers';
 import { watchPrefetch } from './next-prefetch';
+import { expectPreviewHeadingSize } from './visual-style';
 
 test('responsive settings inherit by property, preserve explicit resets and reject untrusted styles', () => {
   const base = { padY: 15, color: '#ffffaa', backgroundImage: '/uploads/hero.jpg' };
@@ -141,7 +142,7 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
     await expect(page.locator('[id="field-visual.1.items.0.title"]')).toHaveValue('Kitchen');
     await tool('tab-design').click();
     await tool('headingSize').pressSequentially('48');
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '48px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'desktop', 48);
     await tool('padX').fill('25');
     await tool('background').fill('#ffccbb');
     await tool('color').fill('#081828');
@@ -159,7 +160,7 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
     await tool('headingSize').fill('36');
     const grid = block(1).locator('[data-visual-grid]');
     await expect(grid).toHaveCSS('gap', '18px');
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '36px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'tablet', 36);
     await tool('hidden').check();
     await expect(block(1).locator('[data-visual-hidden]')).toBeVisible();
     await tool('preview').click();
@@ -174,28 +175,28 @@ test('compose a page visually, undo, apply to the form and publish the styled bl
     await tool('columns-1').click();
     await tool('padX').fill('0');
     await tool('color').fill('#233445');
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '24px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'mobile', 24);
     await expect(block(1).locator('h3').first()).toHaveCSS('color', 'rgb(35, 52, 69)');
     await tool('clear-headingSize').click();
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '36px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'tablet', 36);
     await tool('headingSize').fill('24');
     await tool('width').fill('640');
     await expect(tool('tablet')).toHaveAttribute('aria-pressed', 'true');
     await expect(block(1).locator('[data-visual-hidden]')).toBeVisible();
     await tool('width').fill('639');
     await expect(tool('mobile')).toHaveAttribute('aria-pressed', 'true');
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '24px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'mobile', 24);
     await tool('reset-device').click();
     await expect(tool('hidden')).toBeChecked();
     await tool('undo').click();
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '24px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'mobile', 24);
     await tool('desktop').click();
     await expect(grid).toHaveCSS('gap', '28px');
-    await expect(block(1).locator('h2')).toHaveCSS('font-size', '48px');
+    await expectPreviewHeadingSize(block(1).locator('h2'), 'desktop', 48);
     await tool('copy-style').click();
     await tool('select').selectOption('0');
     await tool('paste-style').click();
-    await expect(block(0).locator('h1')).toHaveCSS('font-size', '48px');
+    await expectPreviewHeadingSize(block(0).locator('h1'), 'desktop', 48);
     await tool('undo').click();
     await tool('select').selectOption('1');
     await tool('tab-library').click();
