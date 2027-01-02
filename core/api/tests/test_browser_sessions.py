@@ -1,7 +1,9 @@
 """Readiness, revocation, expiry and server-side browser sessions on an isolated Redis."""
 
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from threading import Barrier
 from unittest.mock import AsyncMock, Mock
 
 import fakeredis
@@ -230,6 +232,9 @@ def test_accent_rejects_malformed_updates_and_account_switches(browser, api):
     ).status_code == 200
     assert browser.get(ACCENT, headers=HEADERS).json() == GUEST
     assert browser.put(ACCENT, headers=HEADERS, json=current).status_code == 401
+    assert browser.patch(
+        APPEARANCE, headers=HEADERS, json={**current, "expected": {"accent_color": "#123456"}}
+    ).status_code == 401
     sign_in(browser)
     assert browser.get(ACCENT, headers=HEADERS).json() == old
 
@@ -278,6 +283,85 @@ def test_appearance_shares_explicit_changes_without_overwriting_other_fields(bro
     assert browser.get(APPEARANCE, headers=HEADERS).json() == initial.json()
 
 
+def test_appearance_preconditions_cover_only_changed_fields_and_allow_resets(browser):
+    sign_in(browser)
+    initial = browser.get(APPEARANCE, headers=HEADERS).json()
+    key = initial["profile_key"]
+
+    def patch(expected, **changes):
+        data = {"profile_key": key, "expected": expected, **changes}
+        return browser.patch(APPEARANCE, headers=HEADERS, json=data)
+
+    assert patch({"theme": None}, theme="dark").status_code == 200
+    # A client that read the original snapshot can still change independent fields.
+    result = patch({"locale": None, "accent_color": None}, locale="ar", accent_color="#AbCdEf")
+    saved = {**initial, "theme": "dark", "locale": "ar", "accent_color": "#abcdef"}
+    assert result.status_code == 200 and result.json() == saved
+
+    # One stale comparison must also prevent the matching field from being updated.
+    for expected in ({"locale": None, "theme": "dark"}, {"locale": "ar", "theme": "light"}):
+        conflict = patch(expected, locale="ru", theme=None)
+        assert conflict.status_code == 412
+        assert conflict.json() == {"detail": "Display preferences have changed"}
+        assert browser.get(APPEARANCE, headers=HEADERS).json() == saved
+
+    reset = patch(
+        {"locale": "ar", "theme": "dark", "accent_color": "#ABCDEF"},
+        locale=None, theme=None, accent_color=None,
+    )
+    assert reset.status_code == 200 and reset.json() == initial
+    assert patch({"accent_color": "#abcdef"}, accent_color="#123456").status_code == 412
+    assert browser.get(APPEARANCE, headers=HEADERS).json() == initial
+
+
+def test_concurrent_appearance_writers_with_one_snapshot_have_one_winner(browser):
+    other = TestClient(browser.app, base_url=HEADERS["Origin"])
+    sign_in(browser)
+    sign_in(other)
+    initial = browser.get(APPEARANCE, headers=HEADERS).json()
+    assert other.get(APPEARANCE, headers=HEADERS).json() == initial
+    barrier = Barrier(2, timeout=15)
+
+    def save(client, locale):
+        data = {
+            "profile_key": initial["profile_key"],
+            "locale": locale,
+            "expected": {"locale": initial["locale"]},
+        }
+        barrier.wait()
+        return client.patch(APPEARANCE, headers=HEADERS, json=data)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        responses = pool.map(save, [browser, other], ["ar", "ru"])
+        winner, conflict = sorted(responses, key=lambda response: response.status_code)
+    assert (winner.status_code, conflict.status_code) == (200, 412)
+    assert winner.json()["locale"] in {"ar", "ru"}
+    assert browser.get(APPEARANCE, headers=HEADERS).json() == winner.json()
+
+
+def test_appearance_rejects_invalid_preconditions(browser):
+    sign_in(browser)
+    initial = browser.get(APPEARANCE, headers=HEADERS).json()
+    key = initial["profile_key"]
+    for expected in (
+        None, [], False, "ar", {}, {"theme": None}, {"locale": None, "theme": None},
+        {"locale": None, "profile_key": key}, {"locale": None, "extra": None},
+        {"locale": 1}, {"locale": "xx"}, {"locale": "EN"},
+    ):
+        data = {"profile_key": key, "locale": "ar", "expected": expected}
+        assert browser.patch(APPEARANCE, headers=HEADERS, json=data).status_code == 422, expected
+    for invalid in (
+        {"expected": {"locale": None}},
+        {"theme": None, "expected": {"theme": "system"}},
+        {"accent_color": None, "expected": {"accent_color": "#abc"}},
+        {"locale": "ar", "theme": None, "expected": {"locale": None}},
+        {"locale": "ar", "unknown": None, "expected": {"locale": None}},
+    ):
+        data = {"profile_key": key, **invalid}
+        assert browser.patch(APPEARANCE, headers=HEADERS, json=data).status_code == 422, invalid
+    assert browser.get(APPEARANCE, headers=HEADERS).json() == initial
+
+
 def test_appearance_rejects_invalid_or_stale_writes(browser, api):
     _, admin = api
     sign_in(browser)
@@ -304,6 +388,8 @@ def test_appearance_rejects_invalid_or_stale_writes(browser, api):
     second = browser.post(URL + "/login", headers=HEADERS, json={**LOGIN, "email": "second@example.com"})
     assert second.status_code == 200
     assert browser.patch(APPEARANCE, headers=HEADERS, json=update).status_code == 409
+    stale = {**update, "expected": {"locale": "ja", "theme": "dark"}}
+    assert browser.patch(APPEARANCE, headers=HEADERS, json=stale).status_code == 409
     second_key = browser.get(APPEARANCE, headers=HEADERS).json()["profile_key"]
     assert second_key and second_key != key
     assert browser.get(APPEARANCE, headers=HEADERS).json() == {**GUEST_APPEARANCE, "profile_key": second_key}

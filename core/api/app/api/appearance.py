@@ -39,17 +39,26 @@ class AccentUpdate(ProfileWrite):
     accent_color: Color | None
 
 
-class AppearancePatch(ProfileWrite):
-    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+class AppearanceValues(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     accent_color: Color | None = None
     theme: InterfaceTheme | None = None
     locale: InterfaceLocale | None = None
 
+
+class AppearancePatch(ProfileWrite, AppearanceValues):
+    model_config = ConfigDict(json_schema_extra={"minProperties": 2})
+
+    expected: AppearanceValues = Field(default_factory=AppearanceValues)
+
     @model_validator(mode="after")
-    def at_least_one_preference(self) -> Self:
-        if not self.model_fields_set - {"profile_key"}:
+    def validate_preferences(self) -> Self:
+        changed = self.model_fields_set - {"profile_key", "expected"}
+        if not changed:
             raise ValueError("Specify at least one display preference")
+        if "expected" in self.model_fields_set and self.expected.model_fields_set != changed:
+            raise ValueError("Expected values must cover exactly the changed preferences")
         return self
 
 
@@ -113,15 +122,21 @@ async def update_appearance(
     if not settings.is_development:
         await check_store(settings)
     # A field set to null is a reset. Omitted fields may have changed in another tab.
-    changes = value.model_dump(exclude_unset=True, exclude={"profile_key"})
+    changes = value.model_dump(exclude_unset=True, exclude={"profile_key", "expected"})
+    active_owner = (User.id == owner, User.is_active.is_(True))
+    # Match in the UPDATE itself so two requests with the same snapshot cannot race.
+    expected = value.expected.model_dump(exclude_unset=True)
+    statement = update(User).where(*active_owner)
+    for field, previous in expected.items():
+        statement = statement.where(getattr(User, field).is_not_distinct_from(previous))
     result = await session.execute(
-        update(User)
-        .where(User.id == owner, User.is_active.is_(True))
-        .values(**changes)
+        statement.values(**changes)
         .returning(User.accent_color, User.theme, User.locale)
     )
     row = result.mappings().one_or_none()
     if row is None:
+        if expected and await session.scalar(select(User.id).where(*active_owner)) is not None:
+            raise HTTPException(412, "Display preferences have changed")
         raise HTTPException(401, "Browser session expired")
     current = Appearance(profile_key=key, **row)
     await session.commit()
