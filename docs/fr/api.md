@@ -22,6 +22,14 @@ Pour `post` et `page`, ajoutez `?include_translation=ru` à l’adresse du conte
 - Pour intégrer un utilisateur, envoyez courriel et mot de passe en JSON à `POST /api/auth/login` via HTTPS. Envoyez le jeton d’accès comme jeton Bearer. À expiration, utilisez `POST /api/auth/refresh` avec `refresh_token` une seule fois, remplacez les deux jetons ensemble et sérialisez les renouvellements concurrents. Terminez la session avec `POST /api/auth/logout`.
 - L’administration utilise `apiFetch` de `core/admin/lib/api.ts`, les cookies de session, Redis et `X-MDHAPS-Session`. Réglez `ADMIN_ORIGINS` selon la [configuration](configuration.md). N’intégrez jamais les clés de service au code du navigateur ni aux variables d’environnement publiques.
 
+## Enregistrer les préférences du profil
+
+Lisez `profile_key` et les préférences actuelles avec `GET /api/auth/session/appearance`. Pour `PATCH /api/auth/session/appearance`, la clé, une session de navigateur valide, une origine autorisée et l’en-tête `X-MDHAPS-Session: 1` restent obligatoires. Si le compte a changé, l’API renvoie `409`.
+
+Le format des requêtes habituelles reste inchangé. Pour une mise à jour conditionnelle, ajoutez un objet `expected` contenant les anciennes valeurs des champs que vous modifiez, sans ajout ni omission (`accent_color`, `theme`, `locale`). Chaque préférence accepte `null`. Si vous changez uniquement le thème de `light` à `dark`, donnez à `expected` la valeur `{"theme":"light"}`.
+
+L’API vérifie et enregistre les valeurs en une seule opération atomique. En cas d’écart, elle renvoie `412` sans modifier aucun champ. Mettez à jour l’API avant les interfaces pour permettre les nouvelles tentatives conditionnelles.
+
 ## Écrire un brouillon sans écraser les modifications
 
 Utilisez un site de test doté du schéma standard `post`. Chargez une clé possédant `content:read` et `content:write` dans `MDHAPS_API_KEY`. Choisissez une adresse unique. Exécutez une seule fois la requête de création.

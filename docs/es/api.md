@@ -22,6 +22,14 @@ Para `post` y `page`, añade `?include_translation=ru` a la URL del elemento par
 - Para integrar a un usuario, envía el correo y la contraseña en JSON a `POST /api/auth/login` por HTTPS. Envía el token de acceso como Bearer. Al caducar, usa `POST /api/auth/refresh` con `refresh_token` una sola vez, reemplaza ambos tokens juntos y ejecuta en serie las renovaciones simultáneas. Cierra la sesión con `POST /api/auth/logout`.
 - El panel de administración usa `apiFetch` de `core/admin/lib/api.ts`, cookies de sesión, Redis y `X-MDHAPS-Session`. Define `ADMIN_ORIGINS` según la [configuración](configuration.md). Nunca incrustes claves de servicio en código del navegador ni variables de entorno públicas.
 
+## Guardar las preferencias del perfil
+
+Consulte `profile_key` y las preferencias actuales con `GET /api/auth/session/appearance`. Para `PATCH /api/auth/session/appearance` siguen siendo obligatorios la clave, una sesión de navegador válida, un origen autorizado y la cabecera `X-MDHAPS-Session: 1`. Si se cambia de cuenta, la API devuelve `409`.
+
+Las solicitudes habituales conservan su formato. Para una actualización condicional, añada el objeto `expected` con los valores anteriores de los campos que modifica, sin añadir ni omitir ninguno (`accent_color`, `theme`, `locale`). Cada preferencia admite `null`. Si solo cambia el tema de `light` a `dark`, asigne a `expected` el valor `{"theme":"light"}`.
+
+La API comprueba y guarda los valores en una operación atómica. Si alguno no coincide, devuelve `412` y deja todos los campos intactos. Para admitir reintentos condicionales, actualice primero la API y después las interfaces.
+
 ## Escribe un borrador sin sobrescribir cambios
 
 Usa un sitio de prueba con el esquema estándar `post`. Carga una clave con `content:read` y `content:write` en `MDHAPS_API_KEY`. Elige una dirección única. Ejecuta la solicitud de creación una sola vez.

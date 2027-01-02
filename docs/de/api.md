@@ -22,6 +22,14 @@ Bei `post` und `page` können Sie mit `?include_translation=ru` an der Adresse d
 - Für eine Benutzerintegration senden Sie E-Mail und Passwort als JSON per HTTPS an `POST /api/auth/login`. Senden Sie das Zugriffstoken als Bearer-Token. Verwenden Sie nach Ablauf einmalig `POST /api/auth/refresh` mit `refresh_token`, ersetzen Sie beide Tokens gemeinsam und führen Sie gleichzeitige Aktualisierungen nacheinander aus. Beenden Sie die Sitzung mit `POST /api/auth/logout`.
 - Der Adminbereich nutzt `apiFetch` aus `core/admin/lib/api.ts`, Sitzungscookies, Redis und `X-MDHAPS-Session`. Richten Sie `ADMIN_ORIGINS` gemäß [Konfiguration](configuration.md) ein. Hinterlegen Sie Dienstschlüssel nie im Browsercode oder in öffentlichen Umgebungsvariablen.
 
+## Profileinstellungen speichern
+
+Lesen Sie `profile_key` und die aktuellen Einstellungen mit `GET /api/auth/session/appearance` aus. Für `PATCH /api/auth/session/appearance` sind dieser Schlüssel, eine gültige Browsersitzung, ein zugelassener Ursprung und der Header `X-MDHAPS-Session: 1` weiterhin erforderlich. Bei einem Kontowechsel antwortet die API mit `409`.
+
+Das bisherige Anfrageformat bleibt gültig. Für eine bedingte Änderung ergänzen Sie das Objekt `expected` mit den bisherigen Werten genau der Felder, die Sie ändern (`accent_color`, `theme`, `locale`). Jede Einstellung kann den Wert `null` haben. Wechseln Sie nur das Farbschema von `light` auf `dark`, setzen Sie `expected` auf `{"theme":"light"}`.
+
+Die API prüft und speichert die Werte atomar. Bei einer Abweichung gibt sie `412` zurück und ändert kein Feld. Aktualisieren Sie zuerst die API und dann die Oberflächen, damit bedingte Wiederholungen funktionieren.
+
 ## Entwurf ohne Überschreiben fremder Änderungen speichern
 
 Nutzen Sie eine Testwebsite mit Standardschema `post`. Laden Sie einen Schlüssel mit `content:read` und `content:write` in `MDHAPS_API_KEY`. Wählen Sie eine eindeutige Adresse. Führen Sie die Erstellungsanfrage einmal aus.

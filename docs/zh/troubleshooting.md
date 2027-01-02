@@ -75,6 +75,8 @@ docker compose exec -T redis redis-cli ping
 
 - 连续登录失败后停止重试，等待配置的锁定期结束。默认每个 IP 和邮箱组合 15 分钟内最多失败五次。检查最初的管理员邮箱。重复安装不会重置已有密码。
 - 若会话变化后收到 `401`，请重新登录。遇到 `403` 时检查账号[权限](roles.md)、确切的浏览器来源和生产 HTTPS 配置。若仅生产界面失败，检查构建和运行时的 `ADMIN_BASE_PATH=/admin`。更改 `NEXT_PUBLIC_API_URL` 后重新构建。
+- 只有在发送用户选择的设置时网络中断，网站、Studio 和管理后台才会重新读取个人设置。如果选择已保存或账号已切换，就不会重新发送。仅当原值未变时，客户端才可在原超时时限内进行一次条件重试。
+- 如果主题或语言保存失败，请核对账号和当前设置，再手动重试。管理后台的顶部栏也提供重试操作。此机制不会重试表单提交、分析数据上报或发布操作的 `POST` 请求。
 - 页面未更新时先确认发布和语言状态。核对 `THEME_REVALIDATE_URL`、共享的 `REVALIDATE_SECRET` 及当前主题。Studio 若未配置缓存重新验证，请检查 `THEME_RUNTIME_URL`。重试失败操作前在管理后台查看待处理任务。
 - 若上传文件返回 `404`，将 `UPLOADS_DIR` 与 `/uploads/` 的代理映射比较。若沿用旧目录结构，请在 API 环境中运行 `python scripts/migrate_uploads.py --dry-run` 查看结果。移动文件前检查计划并备份。
 - 若插件钩子阻止保存，请检查 plugin-host 日志、`PLUGIN_HOST_SECRET` 是否一致以及 `plugins/approved.json` 中批准的版本。修改插件代码后重启服务并在管理后台同步注册表。

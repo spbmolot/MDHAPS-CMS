@@ -22,6 +22,14 @@ For `post` and `page`, add `?include_translation=ru` to the item URL to get the 
 - For a user integration, send the email and password as JSON to `POST /api/auth/login` over HTTPS. Send the access token as a Bearer token. On expiry use `POST /api/auth/refresh` with `refresh_token` once, replace both tokens together and serialize concurrent refreshes. End the session with `POST /api/auth/logout`.
 - The admin panel uses `apiFetch` from `core/admin/lib/api.ts`, session cookies, Redis and `X-MDHAPS-Session`. Configure `ADMIN_ORIGINS` as described in [configuration](configuration.md). Never embed service keys in browser code or public environment variables.
 
+## Save profile preferences
+
+Read `profile_key` and the current preferences with `GET /api/auth/session/appearance`. For `PATCH /api/auth/session/appearance`, the key, a valid browser session, a trusted origin and the `X-MDHAPS-Session: 1` header remain mandatory. If the account has changed, the API returns `409`.
+
+Ordinary requests keep their existing format. For a conditional update, add an `expected` object with the previous values of exactly the fields being changed (`accent_color`, `theme`, `locale`). Each preference can be `null`. When changing only the theme from `light` to `dark`, set `expected` to `{"theme":"light"}`.
+
+The API checks and writes the values atomically. Any mismatch returns `412` and leaves every field unchanged. Upgrade the API before the interfaces to support conditional retries.
+
 ## Write a draft without overwriting edits
 
 Use a test site with the standard `post` schema. Load a key with `content:read` and `content:write` into `MDHAPS_API_KEY`. Choose a unique address. Run the creation request once.

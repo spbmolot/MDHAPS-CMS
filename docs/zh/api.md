@@ -22,6 +22,14 @@ curl -fsS "$API/content/post?page=1&limit=10"
 - 用户集成时，通过 HTTPS 将邮箱和密码以 JSON 发送到 `POST /api/auth/login`。用 Bearer 方式传递访问令牌。到期时调用 `POST /api/auth/refresh`，将 `refresh_token` 使用一次，同时替换两枚令牌，并将并发刷新串行化。用 `POST /api/auth/logout` 结束会话。
 - 管理后台使用 `apiFetch`（位于 `core/admin/lib/api.ts`）、会话 Cookie、Redis 和 `X-MDHAPS-Session`。按[配置说明](configuration.md)设置 `ADMIN_ORIGINS`。切勿将服务密钥嵌入浏览器代码或公开环境变量。
 
+## 保存个人偏好设置
+
+通过 `GET /api/auth/session/appearance` 读取 `profile_key` 和当前设置。发送 `PATCH /api/auth/session/appearance` 时仍须提供该标识、有效的浏览器会话和 `X-MDHAPS-Session: 1` 请求头，且请求来源必须受信任。若已切换账号，API 返回 `409`。
+
+普通请求沿用原有格式。如需有条件地更新，请添加 `expected` 对象，填写本次要修改的所有字段（`accent_color`、`theme`、`locale`）的原值，不要添加其他字段。每项设置的值都可以是 `null`。例如，只把主题从 `light` 改为 `dark` 时，`expected` 应为 `{"theme":"light"}`。
+
+API 以原子方式比较并保存这些值。只要有一项不匹配，就会返回 `412`，所有字段均保持不变。为支持条件重试，请先更新 API，再更新各个用户界面。
+
 ## 写入草稿并避免覆盖他人的编辑
 
 使用具有标准 `post` 结构的测试站点。将具备 `content:read` 和 `content:write` 权限的密钥加载到 `MDHAPS_API_KEY`。选择唯一地址。创建请求只执行一次。

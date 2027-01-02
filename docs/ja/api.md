@@ -22,6 +22,14 @@ curl -fsS "$API/content/post?page=1&limit=10"
 - ユーザー連携ではメールアドレスとパスワードを HTTPS で `POST /api/auth/login` に JSON として送ります。アクセストークンは Bearer で渡します。期限切れ時は `POST /api/auth/refresh` に `refresh_token` を一度だけ渡して両トークンを同時に置換し、並行する更新は直列化します。`POST /api/auth/logout` でセッションを終えます。
 - 管理画面は `apiFetch`（`core/admin/lib/api.ts` 内）、セッション Cookie、Redis、`X-MDHAPS-Session` を使います。[設定方法](configuration.md)に従い `ADMIN_ORIGINS` を設定します。サービスキーをブラウザーのコードや公開環境変数に埋め込まないでください。
 
+## プロフィールの設定を保存する
+
+`GET /api/auth/session/appearance` で `profile_key` と現在の設定を取得します。`PATCH /api/auth/session/appearance` には引き続き、このキーと有効なブラウザーセッション、許可されたオリジン、`X-MDHAPS-Session: 1` ヘッダーが必要です。アカウントが切り替わっている場合は `409` が返ります。
+
+通常のリクエスト形式は変わりません。条件付きで更新するには、変更するフィールド（`accent_color`、`theme`、`locale`）の変更前の値だけを過不足なく `expected` オブジェクトに指定します。各設定の値には `null` を指定できます。テーマだけを `light` から `dark` に変える場合は `expected` に `{"theme":"light"}` を指定します。
+
+API は値の照合と保存を一つの不可分な操作として実行します。一つでも値が異なれば `412` を返し、どのフィールドも更新しません。条件付き再送を利用できるよう、先に API を更新してから各画面を更新してください。
+
 ## 編集中の内容を上書きせずに下書きを保存する
 
 標準の `post` スキーマがあるテストサイトを使います。`content:read` と `content:write` を持つキーを `MDHAPS_API_KEY` に読み込み、一意のアドレスを選びます。作成リクエストは一度だけ実行します。
